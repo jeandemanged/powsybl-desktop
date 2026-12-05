@@ -43,6 +43,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -61,6 +62,13 @@ import java.util.stream.Stream;
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 abstract class AbstractEquipmentTableController<T extends Identifiable<?>> extends AbstractDisposableController implements EmbeddableEquipmentTable {
+
+    // the load flow result columns (P, Q, I, V magnitude and angle), by fx:id: NaN (shown empty) until computed, so
+    // first fitted to hold 6 characters, sign and decimal separator included
+    private static final Set<String> RESULT_COLUMN_IDS = Set.of("pColumn", "qColumn", "iColumn", "vColumn", "angleColumn",
+            "pBoundaryColumn", "qBoundaryColumn", "iBoundaryColumn", "vBoundaryColumn", "angleBoundaryColumn",
+            "pNetColumn", "qNetColumn", "iNetColumn");
+    private static final String RESULT_FIT_SAMPLE = "-000.0";
 
     protected SceneModel sceneModel;
     protected MainModel mainModel;
@@ -142,6 +150,9 @@ abstract class AbstractEquipmentTableController<T extends Identifiable<?>> exten
         sorted.comparatorProperty().bind(tableView().comparatorProperty());
         tableView().setItems(sorted);
         TableAutoFitLimiter.install(tableView());
+        tableView().getColumns().stream()
+                .filter(column -> RESULT_COLUMN_IDS.contains(column.getId()))
+                .forEach(column -> TableAutoFitLimiter.fitAtLeast(column, RESULT_FIT_SAMPLE));
         TableColumnSupport.onEditApplied(tableView(), this::onEdited);
     }
 

@@ -98,7 +98,7 @@ class LogsViewControllerTest extends AbstractHeadlessApplicationTest {
     void followsNewLogsWhileShowingTheNewest(boolean newestOnTop) throws Exception {
         VirtualFlow<?> flow = reopenWithTallRows(newestOnTop);
         LOGGER.info("followed");
-        waitForRow("followed");
+        waitForRow(flow, "followed");
         assertEquals("followed", newestVisible(flow, newestOnTop).message());
     }
 
@@ -109,12 +109,12 @@ class LogsViewControllerTest extends AbstractHeadlessApplicationTest {
         interact(() -> controller.tableView.scrollTo(150));
         // partly scrolled out, to keep as well
         interact(() -> flow.scrollPixels(10));
-        WaitForAsyncUtils.waitForFxEvents();
+        waitForLayout(flow);
         Object onTop = flow.getFirstVisibleCell().getItem();
         double onTopY = flow.getFirstVisibleCell().getLayoutY();
 
         LOGGER.info("not followed");
-        waitForRow("not followed");
+        waitForRow(flow, "not followed");
         assertEquals(onTop, flow.getFirstVisibleCell().getItem());
         assertEquals(onTopY, flow.getFirstVisibleCell().getLayoutY(), 0.5);
     }
@@ -139,17 +139,22 @@ class LogsViewControllerTest extends AbstractHeadlessApplicationTest {
             stage.setScene(new Scene(root));
             return (VirtualFlow<?>) controller.tableView.lookup(".virtual-flow");
         }).get();
-        // the controller gives the table its rows, and scrolls to the newest, only once laid out in the scene: on a
-        // pulse, which waiting for FX events alone doesn't wait for
-        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(
-                () -> !controller.tableView.getItems().isEmpty() && !controller.tableView.isNeedsLayout()
-                        && flow.getFirstVisibleCell() != null).get());
-        WaitForAsyncUtils.waitForFxEvents();
+        // the controller gives the table its rows, and scrolls to the newest, only once laid out in the scene
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> !controller.tableView.getItems().isEmpty());
+        waitForLayout(flow);
         return flow;
     }
 
-    private void waitForRow(String message) throws TimeoutException {
+    private void waitForRow(VirtualFlow<?> flow, String message) throws TimeoutException {
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> isShown(message));
+        waitForLayout(flow);
+    }
+
+    // the flow lays its cells out again on a pulse, which waiting for FX events alone doesn't wait for: until then
+    // it may have no visible cell
+    private void waitForLayout(VirtualFlow<?> flow) throws TimeoutException {
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(
+                () -> !controller.tableView.isNeedsLayout() && flow.getFirstVisibleCell() != null).get());
         WaitForAsyncUtils.waitForFxEvents();
     }
 

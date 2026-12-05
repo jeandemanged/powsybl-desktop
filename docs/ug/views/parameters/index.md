@@ -12,10 +12,10 @@ its own page:
 | Tab | What it sets |
 |---|---|
 | [User Interface](user_interface.md) | The application itself: decimal places, map, network area diagrams, logs, reports, network editing and exit confirmation. |
-| [Network Import](network_import.md) | The parameters of each network import format. |
-| [Network Export](network_export.md) | The parameters of each network export format. |
 | [Single Line Diagram](single_line_diagram.md) | How single line diagrams are laid out and drawn. |
 | [Network Area Diagram](network_area_diagram.md) | How network area diagrams are laid out and drawn. |
+| [Network Import](network_import.md) | The parameters of each network import format. |
+| [Network Export](network_export.md) | The parameters of each network export format. |
 | [Load Flow](load_flow.md) | The load flow parameters (PowSyBl Open Load Flow). |
 | [Security Analysis](security_analysis.md) | The security analysis parameters. |
 | [Sensitivity Analysis](sensitivity_analysis.md) | The sensitivity analysis parameters, and whether it runs in AC or DC. |
@@ -32,10 +32,10 @@ maxdepth: 1
 hidden:
 ---
 user_interface
-network_import
-network_export
 single_line_diagram
 network_area_diagram
+network_import
+network_export
 load_flow
 security_analysis
 sensitivity_analysis

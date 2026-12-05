@@ -57,8 +57,13 @@ Other table shapes - read the closest one before adding a similar view:
   busy-lock binding); `SwitchesController` does too and implements `EmbeddableEquipmentTable` (embedded only, no
   standalone view).
 
-Large tables: `initializeTable()` installs `TableAutoFitLimiter`; do the same for any new large `TableView` (the Logs
-table uses it too).
+Table skin: `styles.css` gives every `TableView` `TableAutoFitLimiter.LimitedTableViewSkin` (`-fx-skin`), which caps
+the rows a column auto-fit scans and limits the automatic fit of an unconstrained table's columns, when first shown, to
+30 % of the window's width (long network ids and names); the user can still widen them beyond. A column given a sample
+text (`TableAutoFitLimiter.fitAtLeast`) is first fitted at least as wide as a cell showing it: `initializeTable()` gives
+the load flow result columns (P, Q, I, V and angle, by `fx:id`: `RESULT_COLUMN_IDS`) 6 characters, NaN showing empty
+until computed. `initializeTable()` also installs it, as does the Logs table, so that it holds before
+the stylesheet applies.
 
 Refreshing (editable tables): the rows (`data.setAll`) are reloaded only when they can be other objects - the selected
 network changes, or a structure change (`MainModel.structureChangeProperty()`, non-null) is published. A plain

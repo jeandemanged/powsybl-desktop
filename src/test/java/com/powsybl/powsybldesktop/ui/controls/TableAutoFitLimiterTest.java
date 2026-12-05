@@ -1,0 +1,106 @@
+/**
+ * Copyright (c) 2026, Artelys (https://www.artelys.com)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * SPDX-License-Identifier: MPL-2.0
+ */
+package com.powsybl.powsybldesktop.ui.controls;
+
+import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.scene.Scene;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
+import org.junit.jupiter.api.Test;
+import org.testfx.util.WaitForAsyncUtils;
+
+import java.util.List;
+import java.util.Objects;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
+ */
+class TableAutoFitLimiterTest extends AbstractHeadlessApplicationTest {
+
+    private static final String LONG_ID = "VERY_LONG_IDENTIFIER_".repeat(20);
+
+    private Stage stage;
+    private TableView<String> unconstrained;
+    private TableView<String> constrained;
+
+    @Override
+    public void start(Stage stage) {
+        this.stage = stage;
+        unconstrained = table();
+        constrained = table();
+        constrained.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        Scene scene = new Scene(new VBox(unconstrained, constrained), 800, 600);
+        // the stylesheet alone sets the skin, as for most of the application's tables
+        scene.getStylesheets().add(Objects.requireNonNull(TableAutoFitLimiterTest.class.getResource("/com/powsybl/powsybldesktop/styles.css")).toExternalForm());
+        stage.setScene(scene);
+        stage.show();
+    }
+
+    private static TableView<String> table() {
+        TableView<String> table = new TableView<>();
+        TableColumn<String, String> id = new TableColumn<>("Id");
+        id.setCellValueFactory(features -> new ReadOnlyStringWrapper(features.getValue()));
+        TableColumn<String, String> name = new TableColumn<>("Name");
+        name.setCellValueFactory(features -> new ReadOnlyStringWrapper("name"));
+        // as a load flow result column, empty while NaN
+        TableColumn<String, String> empty = new TableColumn<>("P");
+        empty.setCellValueFactory(features -> new ReadOnlyStringWrapper(""));
+        empty.getStyleClass().add("right-aligned-column");
+        TableAutoFitLimiter.fitAtLeast(empty, "-000.0");
+        TableColumn<String, String> computed = new TableColumn<>("P");
+        computed.setCellValueFactory(features -> new ReadOnlyStringWrapper("-123.4"));
+        computed.getStyleClass().add("right-aligned-column");
+        table.getColumns().setAll(List.of(id, name, empty, computed));
+        table.getItems().setAll(LONG_ID, "short");
+        return table;
+    }
+
+    private TableColumn<String, ?> idColumn(TableView<String> table) {
+        WaitForAsyncUtils.waitForFxEvents();
+        return table.getColumns().getFirst();
+    }
+
+    @Test
+    void columnFittedToLongContentWhenFirstShownIsCappedAtThirtyPercentOfTheWindow() {
+        assertInstanceOf(TableAutoFitLimiter.LimitedTableViewSkin.class, unconstrained.getSkin());
+        assertEquals(240, idColumn(unconstrained).getWidth(), 0.5);
+    }
+
+    @Test
+    void columnGivenASampleIsFirstFittedToHoldIt() {
+        TableColumn<String, ?> empty = unconstrained.getColumns().get(2);
+        TableColumn<String, ?> computed = unconstrained.getColumns().get(3);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(computed.getWidth() > unconstrained.getColumns().get(1).getWidth() - 10, "header alone would be narrower");
+        assertEquals(computed.getWidth(), empty.getWidth(), 0.5);
+    }
+
+    @Test
+    void columnCanBeWidenedByHandBeyondTheCap() {
+        interact(() -> unconstrained.resizeColumn(idColumn(unconstrained), 300));
+        assertEquals(540, idColumn(unconstrained).getWidth(), 0.5);
+    }
+
+    @Test
+    void capAppliesOnlyToTheFirstFit() {
+        interact(() -> stage.setWidth(500));
+        assertEquals(240, idColumn(unconstrained).getWidth(), 0.5);
+    }
+
+    @Test
+    void constrainedTableIsLeftAlone() {
+        assertTrue(constrained.getColumns().stream().mapToDouble(TableColumn::getWidth).sum() > 700);
+    }
+}

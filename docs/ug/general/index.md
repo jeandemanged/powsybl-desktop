@@ -42,7 +42,7 @@ From left to right:
 | **Results**                                                  | Open the [Load Flow Results](../views/results/loadflow_results.md), [Security Analysis Results](../views/results/security_analysis_results.md), [Sensitivity Analysis Results](../views/results/sensitivity_analysis_results.md), [Remedial Action Optimization Results](../views/results/rao_results.md) or [Violations](../views/results/violations.md). |
 | **Tables**                                                   | Open an [equipment table](../views/equipment/tables/index.md).                                                 |
 | **Parameters**                                               | Open the [Parameters](../views/parameters/index.md) view; its small arrow opens it at a given tab.             |
-| **Diagnostics**                                              | Open the [Logs](../views/diagnostics/logs.md) or the [Reports](../views/diagnostics/reports.md). Like **Inputs**, the button opens the last one used; its small arrow lists both. |
+| **Diagnostics**                                              | Open the [Reports](../views/diagnostics/reports.md) or the [Logs](../views/diagnostics/logs.md). Like **Inputs**, the button opens the last one used, the Reports at first; its small arrow lists both. |
 | Speech bubble, at the right end                              | Show or hide the [notifications panel](#notifications).                                                        |
 
 The views showing network content all show the network selected in the [Networks](../views/network/networks.md) view.

@@ -1088,8 +1088,8 @@ public class MainController extends AbstractDisposableController {
         separateWindows.addDragToOpen(parametersButton, PARAMETERS_WINDOW, this::detachParameters);
         initParametersMenu();
         initLastUsedViewButton(diagnosticsButton, List.of(
-                new MenuView(NavigationType.LOGS, "main.toolbar.logs", "mdi2f-file-alert", LOGS_WINDOW, this::onLogs, this::detachLogs),
-                new MenuView(NavigationType.REPORTS, "main.toolbar.reports", "mdi2f-file-check", REPORTS_WINDOW, this::onReports, this::detachReports)));
+                new MenuView(NavigationType.REPORTS, "main.toolbar.reports", "mdi2f-file-check", REPORTS_WINDOW, this::onReports, this::detachReports),
+                new MenuView(NavigationType.LOGS, "main.toolbar.logs", "mdi2f-file-alert", LOGS_WINDOW, this::onLogs, this::detachLogs)));
 
         FXMLLoader notificationsLoader = new FXMLLoader(getClass().getResource("ui/notification/notifications-view.fxml"), Messages.bundle());
         try {
@@ -1515,26 +1515,34 @@ public class MainController extends AbstractDisposableController {
     }
 
     private void initParametersMenu() {
-        List<String> titles = ParametersController.tabTitles();
-        for (int i = 0; i < titles.size(); i++) {
-            int index = i;
-            // a node to drag, which a plain MenuItem doesn't expose
-            CustomMenuItem item = FullRowMenuItems.create(titles.get(i), null);
-            Label label = FullRowMenuItems.label(item);
-            item.setOnAction(_ -> {
-                onParameters();
-                if (currentController instanceof ParametersController parameters) {
-                    parameters.selectTab(index);
-                }
-            });
-            parametersButton.getItems().add(item);
-            separateWindows.addDragToOpen(label, PARAMETERS_WINDOW, this::detachParameters, () -> {
-                parametersButton.hide();
-                if (separateWindows.controller(PARAMETERS_WINDOW).orElse(null) instanceof ParametersController parameters) {
-                    parameters.selectTab(index);
-                }
-            });
+        int index = 0;
+        for (List<String> group : ParametersController.tabTitleGroups()) {
+            if (!parametersButton.getItems().isEmpty()) {
+                parametersButton.getItems().add(new SeparatorMenuItem());
+            }
+            for (String title : group) {
+                addParametersMenuItem(title, index++);
+            }
         }
+    }
+
+    private void addParametersMenuItem(String title, int index) {
+        // a node to drag, which a plain MenuItem doesn't expose
+        CustomMenuItem item = FullRowMenuItems.create(title, null);
+        Label label = FullRowMenuItems.label(item);
+        item.setOnAction(_ -> {
+            onParameters();
+            if (currentController instanceof ParametersController parameters) {
+                parameters.selectTab(index);
+            }
+        });
+        parametersButton.getItems().add(item);
+        separateWindows.addDragToOpen(label, PARAMETERS_WINDOW, this::detachParameters, () -> {
+            parametersButton.hide();
+            if (separateWindows.controller(PARAMETERS_WINDOW).orElse(null) instanceof ParametersController parameters) {
+                parameters.selectTab(index);
+            }
+        });
     }
 
     private record MenuView(NavigationType type, String labelKey, String iconLiteral, String windowKey, Runnable open, Runnable detach) {
