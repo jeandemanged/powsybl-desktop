@@ -35,6 +35,7 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TablePosition;
 import javafx.scene.control.TableView;
+import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -109,8 +110,14 @@ class GeneratorsControllerTest extends AbstractHeadlessApplicationTest {
     void resultColumnIsFirstFittedToHoldSixCharactersWhileNaN() {
         WaitForAsyncUtils.waitForFxEvents();
         assertTrue(network.getGeneratorStream().allMatch(generator -> Double.isNaN(generator.getTerminal().getI())));
-        // its header alone ("I") would fit in about 30 pixels
-        assertTrue(controller.iColumn.getWidth() > 50, () -> String.valueOf(controller.iColumn.getWidth()));
+        // its header alone ("I") would be narrower; measured in the cells' own font, which differs by platform
+        TableCell<?, ?> cell = controller.generatorsTableView.lookupAll(".table-cell").stream()
+                .map(TableCell.class::cast).filter(c -> c.getTableColumn() == controller.iColumn)
+                .findFirst().orElseThrow();
+        Text sample = new Text("-000.0");
+        sample.setFont(cell.getFont());
+        double sampleWidth = sample.getLayoutBounds().getWidth();
+        assertTrue(controller.iColumn.getWidth() > sampleWidth, () -> controller.iColumn.getWidth() + " <= " + sampleWidth);
     }
 
     @Test
