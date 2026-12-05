@@ -42,13 +42,14 @@ create a `Stage` for a view elsewhere (`ArchitectureTest` allows only the shell 
   (`separateWindows.addDragToOpen(button, key, open)`): released over a separate window, the view opens as a new tab
   of it, elsewhere in a new window at the release point, a hint following the mouse telling which; if the view of `key`
   is already open, the drag moves it as its tab's would. The parameters button is a split button whose menu lists the
-  parameters tabs (`ParametersController.tabTitles()`, kept in the FXML's tab order): an entry shows the view at that
+  parameters tabs (`ParametersController.tabTitleGroups()`, kept in the FXML's tab order, a separator between
+  groups): an entry shows the view at that
   tab, and dragging it (its `CustomMenuItem` label, through `addDragToOpen(node, key, open, dropped)`) opens or moves
   the view as the button's drag does, then selects the tab (`SeparateWindows.controller(key)`). A drag pressed on a
   split button's arrow is ignored, the arrow opening the menu. The inputs (contingencies, limit scalings, sensitivity
-  factors) and diagnostics (logs, reports) split buttons (`MainController.initLastUsedViewButton`) list their views the
+  factors) and diagnostics (reports, logs) split buttons (`MainController.initLastUsedViewButton`) list their views the
   same way; the button itself opens, or drags (`addDragToOpen(button, Supplier<String> key, open)`, the key read at
-  release), the last one used: the last of them navigated to (read back from the history after a language reload) or
+  release), the last one used (the first listed until one is): the last of them navigated to (read back from the history after a language reload) or
   dragged from the menu. Its icon and tooltip show which. A plain mouse drag (scene filters), not platform drag and
   drop, whose "forbidden" cursor outside accepting targets would be misleading; tests call `dropToOpen` directly,
   since the headless platform doesn't deliver a drag leaving its window.

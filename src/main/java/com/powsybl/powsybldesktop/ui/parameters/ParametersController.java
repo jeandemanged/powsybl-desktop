@@ -49,11 +49,12 @@ public class ParametersController extends AbstractDisposableController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ParametersController.class);
 
-    // in the order of parameters-view.fxml's tabs, for the main toolbar's menu
-    private static final List<String> TAB_TITLE_KEYS = List.of("parameters.tab.gui", "parameters.tab.networkImport",
-            "parameters.tab.networkExport", "desktop.common.singleLineDiagram", "desktop.common.networkAreaDiagram",
-            "desktop.common.loadFlow", "desktop.common.securityAnalysis", "desktop.common.sensitivityAnalysis",
-            "desktop.common.rao", "parameters.tab.cracCreation", "parameters.tab.cracGenerator");
+    // in the order of parameters-view.fxml's tabs, grouped as the main toolbar's menu separates them
+    private static final List<List<String>> TAB_TITLE_KEY_GROUPS = List.of(
+            List.of("parameters.tab.gui", "desktop.common.singleLineDiagram", "desktop.common.networkAreaDiagram"),
+            List.of("parameters.tab.networkImport", "parameters.tab.networkExport"),
+            List.of("desktop.common.loadFlow", "desktop.common.securityAnalysis", "desktop.common.sensitivityAnalysis", "desktop.common.rao"),
+            List.of("parameters.tab.cracCreation", "parameters.tab.cracGenerator"));
 
     @FXML
     private Button saveButton;
@@ -114,7 +115,14 @@ public class ParametersController extends AbstractDisposableController {
     }
 
     public static List<String> tabTitles() {
-        return TAB_TITLE_KEYS.stream().map(Messages::get).toList();
+        return tabTitleGroups().stream().flatMap(List::stream).toList();
+    }
+
+    /**
+     * The tab titles, in tab order, grouped as the main toolbar's menu separates them.
+     */
+    public static List<List<String>> tabTitleGroups() {
+        return TAB_TITLE_KEY_GROUPS.stream().map(keys -> keys.stream().map(Messages::get).toList()).toList();
     }
 
     public void selectTab(int index) {

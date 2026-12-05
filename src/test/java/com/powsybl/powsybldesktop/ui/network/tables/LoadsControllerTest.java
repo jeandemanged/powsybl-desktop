@@ -205,15 +205,15 @@ class LoadsControllerTest extends AbstractHeadlessApplicationTest {
     void p0FieldRejectsUnparsableTextAndAppliesNumbers() {
         Load load = load("B3-L");
         double p0 = load.getP0();
-        TextField field = p0Field(load);
 
-        interact(() -> enter(field, "1,5"));
+        // looked up again after each edit: a layout pass may hand the cell to another row
+        interact(() -> enter(p0Field(load), "1,5"));
         assertEquals(p0, load.getP0());
-        assertEquals(String.format(Locale.ROOT, "%.1f", p0), field.getText());
+        assertEquals(String.format(Locale.ROOT, "%.1f", p0), p0Field(load).getText());
 
-        interact(() -> enter(field, " 12.5 "));
+        interact(() -> enter(p0Field(load), " 12.5 "));
         assertEquals(12.5, load.getP0());
-        assertEquals("12.5", field.getText());
+        assertEquals("12.5", p0Field(load).getText());
     }
 
     @Test

@@ -62,16 +62,6 @@
                     <fx:include fx:id="guiEmbedded" source="gui-parameters.fxml"/>
                 </content>
             </Tab>
-            <Tab text="%parameters.tab.networkImport">
-                <content>
-                    <fx:include fx:id="networkImportEmbedded" source="network-format-parameters.fxml"/>
-                </content>
-            </Tab>
-            <Tab text="%parameters.tab.networkExport">
-                <content>
-                    <fx:include fx:id="networkExportEmbedded" source="network-format-parameters.fxml"/>
-                </content>
-            </Tab>
             <Tab text="%desktop.common.singleLineDiagram">
                 <content>
                     <fx:include fx:id="sldEmbedded" source="sld-parameters.fxml"/>
@@ -80,6 +70,16 @@
             <Tab text="%desktop.common.networkAreaDiagram">
                 <content>
                     <fx:include fx:id="nadEmbedded" source="nad-parameters.fxml"/>
+                </content>
+            </Tab>
+            <Tab text="%parameters.tab.networkImport">
+                <content>
+                    <fx:include fx:id="networkImportEmbedded" source="network-format-parameters.fxml"/>
+                </content>
+            </Tab>
+            <Tab text="%parameters.tab.networkExport">
+                <content>
+                    <fx:include fx:id="networkExportEmbedded" source="network-format-parameters.fxml"/>
                 </content>
             </Tab>
             <Tab text="%desktop.common.loadFlow">

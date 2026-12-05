@@ -21,6 +21,12 @@
     -fx-font-weight: bold;
 }
 
+/* Every table: row scan of the column auto-fit capped, a column's fit when first shown at most 30 % of the window's
+   width (TableAutoFitLimiter). */
+.table-view {
+    -fx-skin: "com.powsybl.powsybldesktop.ui.controls.TableAutoFitLimiter$LimitedTableViewSkin";
+}
+
 /* Popup of a SearchableCheckComboBox: a plain popup has no background of its own. */
 .searchable-check-combo-box-popup {
     -fx-background-color: -fx-box-border, -fx-control-inner-background;

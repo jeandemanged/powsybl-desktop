@@ -38,6 +38,7 @@ import javafx.scene.control.TableView;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.testfx.util.WaitForAsyncUtils;
 
 import java.io.IOException;
 import java.util.Comparator;
@@ -102,6 +103,14 @@ class GeneratorsControllerTest extends AbstractHeadlessApplicationTest {
     private static <S, T> void fireEditCommit(TableView<S> tableView, TableColumn<S, T> column, int row, T newValue) {
         TablePosition<S, T> position = new TablePosition<>(tableView, row, column);
         column.getOnEditCommit().handle(new TableColumn.CellEditEvent<>(tableView, position, TableColumn.editCommitEvent(), newValue));
+    }
+
+    @Test
+    void resultColumnIsFirstFittedToHoldSixCharactersWhileNaN() {
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(network.getGeneratorStream().allMatch(generator -> Double.isNaN(generator.getTerminal().getI())));
+        // its header alone ("I") would fit in about 30 pixels
+        assertTrue(controller.iColumn.getWidth() > 50, () -> String.valueOf(controller.iColumn.getWidth()));
     }
 
     @Test

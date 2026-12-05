@@ -80,10 +80,10 @@ class ParametersControllerTest extends AbstractHeadlessApplicationTest {
         List<Tab> tabs = tabPane.getTabs();
         assertEquals(11, tabs.size());
         assertEquals("User Interface", tabs.getFirst().getText());
-        assertEquals("Network Import", tabs.get(1).getText());
-        assertEquals("Network Export", tabs.get(2).getText());
-        assertEquals("Single Line Diagram", tabs.get(3).getText());
-        assertEquals("Network Area Diagram", tabs.get(4).getText());
+        assertEquals("Single Line Diagram", tabs.get(1).getText());
+        assertEquals("Network Area Diagram", tabs.get(2).getText());
+        assertEquals("Network Import", tabs.get(3).getText());
+        assertEquals("Network Export", tabs.get(4).getText());
         assertEquals("Load Flow", tabs.get(5).getText());
         assertEquals("Security Analysis", tabs.get(6).getText());
         assertEquals("Sensitivity Analysis", tabs.get(7).getText());
@@ -126,14 +126,14 @@ class ParametersControllerTest extends AbstractHeadlessApplicationTest {
 
     @Test
     void networkImportTabListsIidmFirstAndCgmes() {
-        ListView<?> formatList = from(tabPane.getTabs().get(1).getContent()).lookup(".list-view").queryListView();
+        ListView<?> formatList = from(tabPane.getTabs().get(3).getContent()).lookup(".list-view").queryListView();
         assertEquals("IIDM", formatList.getItems().getFirst());
         assertTrue(formatList.getItems().contains("CGMES"));
     }
 
     @Test
     void networkExportTabGroupsIidmFormats() {
-        ListView<?> formatList = from(tabPane.getTabs().get(2).getContent()).lookup(".list-view").queryListView();
+        ListView<?> formatList = from(tabPane.getTabs().get(4).getContent()).lookup(".list-view").queryListView();
         assertEquals("IIDM", formatList.getItems().getFirst());
         assertFalse(formatList.getItems().contains("XIIDM"));
         assertFalse(formatList.getItems().contains("BIIDM"));
@@ -142,8 +142,8 @@ class ParametersControllerTest extends AbstractHeadlessApplicationTest {
 
     @Test
     void editingImportParameterWritesIntoMainModel() {
-        interact(() -> tabPane.getSelectionModel().select(1));
-        CheckBox checkBox = from(tabPane.getTabs().get(1).getContent()).lookup(".check-box").query();
+        interact(() -> tabPane.getSelectionModel().select(3));
+        CheckBox checkBox = from(tabPane.getTabs().get(3).getContent()).lookup(".check-box").query();
         boolean initial = checkBox.isSelected();
         clickOn(checkBox);
         assertEquals(String.valueOf(!initial), mainModel.getParametersModel().getNetworkImportParameters("IIDM").values().iterator().next());
@@ -151,13 +151,13 @@ class ParametersControllerTest extends AbstractHeadlessApplicationTest {
 
     @Test
     void editingDiagramParametersBumpsMainModelRevisions() {
-        interact(() -> tabPane.getSelectionModel().select(3));
-        clickOn(from(tabPane.getTabs().get(3).getContent()).lookup(".check-box").<CheckBox>query());
+        interact(() -> tabPane.getSelectionModel().select(1));
+        clickOn(from(tabPane.getTabs().get(1).getContent()).lookup(".check-box").<CheckBox>query());
         assertEquals(1, mainModel.getParametersModel().sldParametersRevisionProperty().get());
         assertEquals(0, mainModel.getParametersModel().nadParametersRevisionProperty().get());
 
-        interact(() -> tabPane.getSelectionModel().select(4));
-        clickOn(from(tabPane.getTabs().get(4).getContent()).lookup(".check-box").<CheckBox>query());
+        interact(() -> tabPane.getSelectionModel().select(2));
+        clickOn(from(tabPane.getTabs().get(2).getContent()).lookup(".check-box").<CheckBox>query());
         assertEquals(1, mainModel.getParametersModel().nadParametersRevisionProperty().get());
     }
 
@@ -178,18 +178,18 @@ class ParametersControllerTest extends AbstractHeadlessApplicationTest {
         assertTrue(saveButton.isDisabled());
         assertTrue(Files.exists(tempDir.resolve("config.json")));
 
-        interact(() -> tabPane.getSelectionModel().select(1));
-        clickOn(from(tabPane.getTabs().get(1).getContent()).lookup(".check-box").<CheckBox>query());
+        interact(() -> tabPane.getSelectionModel().select(3));
+        clickOn(from(tabPane.getTabs().get(3).getContent()).lookup(".check-box").<CheckBox>query());
         assertFalse(saveButton.isDisabled());
-        clickOn(from(tabPane.getTabs().get(1).getContent()).lookup(".check-box").<CheckBox>query());
+        clickOn(from(tabPane.getTabs().get(3).getContent()).lookup(".check-box").<CheckBox>query());
         assertTrue(saveButton.isDisabled());
     }
 
     @Test
     void importReplacesParametersAndRefreshesNetworkFormatForm() {
         Path path = tempDir.resolve("exported.json");
-        interact(() -> tabPane.getSelectionModel().select(1));
-        CheckBox checkBox = from(tabPane.getTabs().get(1).getContent()).lookup(".check-box").query();
+        interact(() -> tabPane.getSelectionModel().select(3));
+        CheckBox checkBox = from(tabPane.getTabs().get(3).getContent()).lookup(".check-box").query();
         boolean initial = checkBox.isSelected();
         clickOn(checkBox);
         mainModel.getParametersModel().loadFlowParametersProperty().get().setDc(true);
@@ -199,7 +199,7 @@ class ParametersControllerTest extends AbstractHeadlessApplicationTest {
         interact(() -> controller.importFrom(path));
 
         assertTrue(mainModel.getParametersModel().loadFlowParametersProperty().get().isDc());
-        CheckBox refreshed = from(tabPane.getTabs().get(1).getContent()).lookup(".check-box").query();
+        CheckBox refreshed = from(tabPane.getTabs().get(3).getContent()).lookup(".check-box").query();
         assertEquals(!initial, refreshed.isSelected());
     }
 
