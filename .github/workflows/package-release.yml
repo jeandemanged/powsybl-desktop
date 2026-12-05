@@ -1,9 +1,7 @@
 name: Package & pre-release
 
+# Run manually from the Actions tab ("Run workflow"), with "main" selected.
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch: {}
 
 permissions:
@@ -14,7 +12,7 @@ env:
 
 jobs:
   prep:
-    # workflow_dispatch can be run from any branch that has this file; only "main" actually publishes.
+    # The workflow can be dispatched from any branch that has this file; only "main" actually publishes.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
@@ -193,7 +191,7 @@ jobs:
           gh release create "$tag" dist/* \
             --repo "${{ github.repository }}" \
             --title "$tag" \
-            --notes "Automated pre-release build from commit ${{ github.sha }} on branch main." \
+            --notes "Pre-release build from commit ${{ github.sha }} on branch main." \
             --latest
 
       - name: Purge old pre-releases (keep newest 5)

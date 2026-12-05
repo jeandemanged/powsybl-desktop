@@ -183,7 +183,7 @@ How to use it (VS Code, IntelliJ IDEA, command line) is in the README's develope
 -DforkCount=1C` on Windows, Ubuntu and macOS with Temurin 25. In parallel, the `user-guide` jobs build the user's guide
 on the same three platforms, and `user-guide-artifact` merges them into one `user-guide` artifact with a `windows`,
 `linux` and `macos` folder, each holding `html/` and the PDF (from the platforms that succeeded).
-`.github/workflows/package-release.yml` (on every push to `main`; a manual dispatch publishes only from `main`):
+`.github/workflows/package-release.yml` (manual dispatch only, from the Actions tab; it publishes only when dispatched on `main`):
 derives a semver version from the Maven one (`X.Y.Z-SNAPSHOT` becomes `X.Y.Z-beta.YYYYMMDD.<short sha>`, a non-SNAPSHOT
 version is used as is), tags the commit `v<version>`, builds the user's guide and runs the three packaging scripts on Windows, Linux and macOS (Apple
 Silicon) runners with downloaded JavaFX jmods, archives the app-images as `powsybl-desktop-<version>-windows.zip`, `-linux.tar.gz` and `-macos.zip`, each holding a

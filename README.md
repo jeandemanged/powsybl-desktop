@@ -265,8 +265,8 @@ if present, and fall back to jpackage's default icon otherwise.
 
 #### Continuous integration and releases
 
-All three scripts are run on GitHub Actions by `.github/workflows/package-release.yml` on every push to `main`
-(merges included): it tags the commit with the version, packages the app-image on Windows, Linux and macOS (Apple Silicon) runners
+All three scripts are run on GitHub Actions by `.github/workflows/package-release.yml`, triggered manually from the Actions tab ("Run workflow" on `main`;
+pushes and merges do not release): it tags the commit with the version, packages the app-image on Windows, Linux and macOS (Apple Silicon) runners
 with the downloaded JavaFX jmods, archives each one as `powsybl-desktop-<version>-<platform>.zip` (`.tar.gz` on Linux), holding a `PowSyBl Desktop <version>` folder, and
 publishes them as a GitHub release. The version is semver, derived from the Maven one: `0.1.0-SNAPSHOT` gives
 `0.1.0-beta.YYYYMMDD.<short sha>`. Each packaging job builds
