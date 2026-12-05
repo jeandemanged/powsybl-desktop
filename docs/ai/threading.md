@@ -18,7 +18,8 @@ Paths `…/X.java` are relative to `src/main/java/com/powsybl/powsybldesktop/`.
    returns (even after a cancel, since most PowSyBl calls ignore interruption), released in the FX event reporting
    its result (before `setOnSucceeded`/`setOnFailed` handlers), so no edit can slip in between the end of the work and
    the handler storing its result (e.g. a search index missing a rename). It must be created on the FX thread,
-   i.e. inside `Service.createTask()`.
+   i.e. inside `Service.createTask()`. It also gives its thread the FX thread's working variant when an analysis has
+   made variants thread-local (see [domain-and-persistence](domain-and-persistence.md)).
 4. **Capture inputs on the FX thread** in `createTask()` (current container, parameter copies) and pass them into the
    task. Parameter objects edited in place by the parameters view must be copied first:
    `LoadFlowParameters.copy()`, `SecurityAnalysisRun.copyParameters(SecurityAnalysisParameters)`,

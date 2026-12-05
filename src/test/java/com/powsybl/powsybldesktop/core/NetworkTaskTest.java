@@ -9,6 +9,8 @@ package com.powsybl.powsybldesktop.core;
 
 import com.powsybl.ieeecdf.converter.IeeeCdfNetworkFactory;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.VariantManagerConstants;
+import com.powsybl.powsybldesktop.network.VariantMultiThreadAccess;
 import javafx.application.Platform;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -17,6 +19,7 @@ import org.testfx.util.WaitForAsyncUtils;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -118,5 +121,38 @@ class NetworkTaskTest {
         }).get();
 
         assertFalse(model.isBusy(network));
+    }
+
+    @Test
+    void taskReadsTheNetworkWhileAnAnalysisAllowsMultiThreadVariantAccess() throws Exception {
+        MainModel model = new MainModel();
+        model.addNetwork(network);
+        // as a security or sensitivity analysis running in the background does: variants become thread-local
+        VariantMultiThreadAccess access = WaitForAsyncUtils.asyncFx(() -> VariantMultiThreadAccess.allow(network)).get();
+        try {
+            CountDownLatch done = new CountDownLatch(1);
+            Object[] outcome = new Object[1];
+            WaitForAsyncUtils.asyncFx(() -> {
+                AbstractNetworkTask<String> task = new AbstractNetworkTask<>(model, network) {
+                    @Override
+                    protected String compute() {
+                        return network.getVariantManager().getWorkingVariantId();
+                    }
+                };
+                task.setOnSucceeded(_ -> {
+                    outcome[0] = task.getValue();
+                    done.countDown();
+                });
+                task.setOnFailed(_ -> {
+                    outcome[0] = task.getException();
+                    done.countDown();
+                });
+                new Thread(task).start();
+            }).get();
+            assertTrue(done.await(5, TimeUnit.SECONDS));
+            assertEquals(VariantManagerConstants.INITIAL_VARIANT_ID, outcome[0]);
+        } finally {
+            WaitForAsyncUtils.asyncFx(access::restore).get();
+        }
     }
 }
