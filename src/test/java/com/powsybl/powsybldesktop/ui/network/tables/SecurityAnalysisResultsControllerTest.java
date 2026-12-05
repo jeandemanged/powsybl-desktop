@@ -19,6 +19,7 @@ import com.powsybl.iidm.network.test.FourSubstationsNodeBreakerFactory;
 import com.powsybl.loadflow.LoadFlowResult;
 import com.powsybl.powsybldesktop.contingency.ContingencyNames;
 import com.powsybl.powsybldesktop.core.MainModel;
+import com.powsybl.powsybldesktop.network.ElementCandidate;
 import com.powsybl.powsybldesktop.security.SecurityAnalysisRun;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
@@ -26,27 +27,37 @@ import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.powsybldesktop.violations.FlowViolation;
 import com.powsybl.powsybldesktop.violations.Loading;
 import com.powsybl.powsybldesktop.violations.VoltageRange;
+import com.powsybl.powsybldesktop.violations.VoltageViolation;
 import com.powsybl.security.LimitViolationsResult;
 import com.powsybl.security.SecurityAnalysis;
 import com.powsybl.security.SecurityAnalysisResult;
 import com.powsybl.security.SecurityAnalysisRunParameters;
 import com.powsybl.security.results.BusResult;
+import com.powsybl.security.results.ConnectivityResult;
 import com.powsybl.security.results.NetworkResult;
 import javafx.fxml.FXMLLoader;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.layout.Region;
+import javafx.scene.text.Text;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -91,7 +102,10 @@ class SecurityAnalysisResultsControllerTest extends AbstractHeadlessApplicationT
         controller = loader.getController();
         controller.setSceneModel(SceneModel.main(mainModel));
 
-        stage.setScene(new Scene(root));
+        Scene scene = new Scene(root, 1400, 500);
+        // as the app's: the table skin, the theme's header metrics
+        scene.getStylesheets().add(Objects.requireNonNull(getClass().getResource("/com/powsybl/powsybldesktop/styles.css")).toExternalForm());
+        stage.setScene(scene);
         stage.show();
     }
 
@@ -116,6 +130,93 @@ class SecurityAnalysisResultsControllerTest extends AbstractHeadlessApplicationT
         assertEquals(60, rows.get(1).worst().violation().getAcceptableDuration());
         // LINE_1's own loss: no flow violation left
         assertNull(rows.get(2).worst());
+    }
+
+    @Test
+    void contingenciesShowTheirWorstVoltageViolationDistributedActivePowerAndIslanding() {
+        List<SecurityAnalysisResultsController.ContingencyRow> rows = controller.contingenciesTableView.getItems();
+        assertEquals("VLHV1", rows.getFirst().worstVoltage().violation().getSubjectId());
+        assertNotNull(rows.getFirst().distributedActivePower());
+        assertNull(rows.getFirst().connectivity());
+        // a parallel line's loss doesn't split the network
+        assertTrue(rows.stream().noneMatch(SecurityAnalysisResultsController.ContingencyRow::islanding));
+        assertEquals(List.of("contingency", "status", "flowCount", "voltageCount", "subject", "loading", "worstVoltage", "worstVoltageRange",
+                "distributedActivePower", "islanding", "lostLoad", "lostGeneration", "disconnectedElements"),
+                controller.contingenciesTableView.getColumns().stream().map(TableColumn::getId).toList());
+        // nothing else disconnected by a parallel line's loss
+        assertEquals(0, rows.get(1).disconnectedElementCount());
+        assertNull(rows.get(1).lostPower(true));
+
+        SecurityAnalysisResultsController.ContingencyRow islanding = new SecurityAnalysisResultsController.ContingencyRow(rows.get(1).state(), 0, 0,
+                null, null, null, new ConnectivityResult(1, 1, 10, 20, Set.of()), List.of());
+        assertTrue(islanding.islanding());
+        assertEquals(10, islanding.lostPower(true));
+        assertEquals(20, islanding.lostPower(false));
+    }
+
+    @Test
+    void aContingencySplittingTheNetworkListsTheElementsItDisconnectedButItsOwn() {
+        Network split = EurostagTutorialExample1Factory.createWithLFResults();
+        Contingency both = Contingency.builder("both").addLine(LINE_1).addLine(LINE_2).build();
+        SecurityAnalysisResult result = SecurityAnalysis.find("OpenLoadFlow").run(split, List.of(both), new SecurityAnalysisRunParameters()).getResult();
+        MainModel model = new MainModel();
+        model.addNetwork(split);
+        model.getStudy(split).setSecurityAnalysisResult(result);
+        SecurityAnalysisResultsController[] splitController = new SecurityAnalysisResultsController[1];
+        interact(() -> {
+            try {
+                FXMLLoader loader = new FXMLLoader(getClass().getResource(
+                        "/com/powsybl/powsybldesktop/ui/network/tables/security-analysis-results-view.fxml"), Messages.bundle());
+                loader.load();
+                splitController[0] = loader.getController();
+                splitController[0].setSceneModel(SceneModel.main(model));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        SecurityAnalysisResultsController.ContingencyRow row = splitController[0].contingenciesTableView.getItems().stream()
+                .filter(r -> "both".equals(r.state().contingencyId())).findFirst().orElseThrow();
+        assertTrue(row.islanding());
+        Set<String> disconnected = row.disconnectedElements().stream().map(ElementCandidate::id).collect(Collectors.toSet());
+        assertEquals(result.getPostContingencyResults().getFirst().getConnectivityResult().getDisconnectedElements().size() - 2, disconnected.size());
+        assertFalse(disconnected.contains(LINE_1) || disconnected.contains(LINE_2));
+        assertEquals(disconnected.size(), DisconnectedElementsDialog.table(row.disconnectedElements()).getItems().size());
+        interact(splitController[0]::dispose);
+    }
+
+    @Test
+    void contingenciesAreSortedFailedFirstThenByFlowsVoltagesIslandingAndDisconnectedElements() {
+        List<SecurityAnalysisResultsController.ContingencyRow> rows = controller.contingenciesTableView.getItems();
+        SecurityAnalysisResultsController.ContingencyRow flow = rows.get(1);
+        SecurityAnalysisResultsController.ContingencyRow voltage = rows.getFirst();
+        SecurityAnalysisResultsController.State state = flow.state();
+        SecurityAnalysisResultsController.State failedState = new SecurityAnalysisResultsController.State("failed", "failed", false, state.statusMessageKey(), true);
+        ConnectivityResult split = new ConnectivityResult(1, 0, 0, 0, Set.of());
+        SecurityAnalysisResultsController.ContingencyRow failed = row(failedState, null, null, null);
+        SecurityAnalysisResultsController.ContingencyRow islanding = row(state, null, split, List.of());
+        SecurityAnalysisResultsController.ContingencyRow twoDisconnected = row(state, null, ConnectivityResult.empty(),
+                List.of(new ElementCandidate("a", "a", ""), new ElementCandidate("b", "b", "")));
+        SecurityAnalysisResultsController.ContingencyRow oneDisconnected = row(state, null, ConnectivityResult.empty(), List.of(new ElementCandidate("a", "a", "")));
+        SecurityAnalysisResultsController.ContingencyRow none = row(state, null, ConnectivityResult.empty(), List.of());
+        SecurityAnalysisResultsController.ContingencyRow voltageOnly = row(state, voltage.worstVoltage(), ConnectivityResult.empty(), List.of());
+        SecurityAnalysisResultsController.ContingencyRow flowOnly = new SecurityAnalysisResultsController.ContingencyRow(state, 1, 0, flow.worstFlow(), null,
+                null, ConnectivityResult.empty(), List.of());
+        List<SecurityAnalysisResultsController.ContingencyRow> expected = List.of(failed, flowOnly, voltageOnly, islanding, twoDisconnected, oneDisconnected, none);
+        assertEquals(expected, expected.reversed().stream().sorted(SecurityAnalysisResultsController.CONTINGENCY_SEVERITY).toList());
+    }
+
+    private static SecurityAnalysisResultsController.ContingencyRow row(SecurityAnalysisResultsController.State state, VoltageViolation worstVoltage,
+                                                                        ConnectivityResult connectivity, List<ElementCandidate> disconnected) {
+        return new SecurityAnalysisResultsController.ContingencyRow(state, 0, worstVoltage == null ? 0 : 1, null, worstVoltage, null, connectivity, disconnected);
+    }
+
+    @Test
+    void columnTitlesAreNotTruncated() {
+        for (Node header : controller.contingenciesTableView.lookupAll(".column-header")) {
+            if (header.lookup(".text") instanceof Text text && header instanceof Region region && region.getWidth() > 0) {
+                assertFalse(text.getText().endsWith("..."), text.getText());
+            }
+        }
     }
 
     @Test

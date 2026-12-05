@@ -13,6 +13,7 @@ import com.powsybl.iidm.network.IdentifiableType;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
+import com.powsybl.powsybldesktop.ui.controls.ColumnTitles;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
@@ -54,6 +55,8 @@ final class ViolationColumns<S> {
     <T> TableColumn<S, T> add(String id, String headerKey, double prefWidth, String styleClass) {
         TableColumn<S, T> column = new TableColumn<>(Messages.get(headerKey));
         column.setId(id);
+        // many columns, most with long titles
+        ColumnTitles.twoLines(column);
         if (prefWidth > 0) {
             column.setPrefWidth(prefWidth);
         }
@@ -78,7 +81,14 @@ final class ViolationColumns<S> {
      * The violation's subject as a link to its container, sorted by name. Nothing for a null violation.
      */
     ViolationColumns<S> subject(String headerKey, Function<S, LimitViolation> violationGetter) {
-        TableColumn<S, S> column = add("subject", headerKey, 150, null);
+        return subject("subject", headerKey, violationGetter);
+    }
+
+    /**
+     * As {@link #subject(String, Function)}, for a table with several subject columns.
+     */
+    ViolationColumns<S> subject(String id, String headerKey, Function<S, LimitViolation> violationGetter) {
+        TableColumn<S, S> column = add(id, headerKey, 150, null);
         column.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue()));
         column.setCellFactory(_ -> new TableCell<>() {
             @Override
@@ -169,6 +179,14 @@ final class ViolationColumns<S> {
         return this;
     }
 
+    /**
+     * An active power, e.g. a state's distributed one, in MW.
+     */
+    ViolationColumns<S> power(String id, String headerKey, Function<S, Double> valueGetter) {
+        TableColumnSupport.configureNullableDoubleColumn(add(id, headerKey, 0, "right-aligned-column"), valueGetter, format(GuiParameters.Quantity.POWER));
+        return this;
+    }
+
     ViolationColumns<S> voltageValue(String id, String headerKey, Function<S, Double> valueGetter) {
         TableColumnSupport.configureNullableDoubleColumn(add(id, headerKey, 0, "right-aligned-column"), valueGetter, format(GuiParameters.Quantity.VOLTAGE));
         return this;
@@ -201,7 +219,14 @@ final class ViolationColumns<S> {
      * A voltage range, e.g. another state's.
      */
     ViolationColumns<S> voltageRange(String id, String headerKey, Function<S, VoltageRange> rangeGetter) {
-        TableColumnSupport.configureVoltageRangeColumn(add(id, headerKey, 310, null), rangeGetter, guiParameters);
+        return voltageRange(id, headerKey, 310, rangeGetter);
+    }
+
+    /**
+     * A voltage range, in a column of {@code width}: the bar and the percentage of the nominal voltage take 180.
+     */
+    ViolationColumns<S> voltageRange(String id, String headerKey, double width, Function<S, VoltageRange> rangeGetter) {
+        TableColumnSupport.configureVoltageRangeColumn(add(id, headerKey, width, null), rangeGetter, guiParameters);
         return this;
     }
 

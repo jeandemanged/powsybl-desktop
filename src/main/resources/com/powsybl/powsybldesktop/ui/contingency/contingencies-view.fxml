@@ -111,7 +111,7 @@
                             <columns>
                                 <TableColumn fx:id="nameColumn" text="%desktop.common.column.name"/>
                                 <TableColumn fx:id="elementsColumn" text="%contingencies.column.elements"/>
-                                <TableColumn fx:id="validColumn" prefWidth="70.0" resizable="false" styleClass="centered-column,contingencies-valid-column"
+                                <TableColumn fx:id="validColumn" prefWidth="70.0" resizable="false" styleClass="centered-column"
                                              text="%contingencies.column.valid"/>
                             </columns>
                         </TableView>

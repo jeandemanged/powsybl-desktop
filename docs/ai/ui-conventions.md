@@ -114,7 +114,7 @@ resources package. Tables, editors and detail views: [editing.md](editing.md); d
   `MapController.applyTheme` (see [diagrams-and-map.md](diagrams-and-map.md#basemap)).
   `AppTheme.resolveColor` resolves a theme variable to a CSS color for such pages (the themes' manifests lack the
   background colors).
-- `styles.css` adjusts the themes' metrics for a data-heavy desktop app: every table, tree and list is dense
+- `styles.css` adjusts the themes' metrics for a data-heavy desktop app: every table's column titles are centered, and every table, tree and list is dense
   (AtlantaFX's `dense` values: 2em rows; lists include the combo box popups and the pickers' checklists), and toolbar buttons and separators are compacted so that the main toolbar fits a usual
   window width. In-cell editors (`.table-cell .text-field`/`.choice-box`) are drawn as bordered fields, which the
   themes make transparent, so that editable cells stand out; the edit flashes are an outline around a tint. Its

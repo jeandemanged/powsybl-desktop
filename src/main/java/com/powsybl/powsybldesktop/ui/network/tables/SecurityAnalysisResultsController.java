@@ -7,6 +7,7 @@
  */
 package com.powsybl.powsybldesktop.ui.network.tables;
 
+import com.powsybl.contingency.ContingencyElement;
 import com.powsybl.contingency.violations.LimitViolation;
 import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.BusbarSection;
@@ -26,6 +27,7 @@ import com.powsybl.powsybldesktop.limitscaling.OlfLimitScalingSupport;
 import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
 import com.powsybl.powsybldesktop.navigation.NavigationEvent;
 import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.network.ElementCandidate;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
@@ -44,6 +46,7 @@ import com.powsybl.security.SecurityAnalysisResult;
 import com.powsybl.security.limitscaling.LimitScaling;
 import com.powsybl.security.results.BranchResult;
 import com.powsybl.security.results.BusResult;
+import com.powsybl.security.results.ConnectivityResult;
 import com.powsybl.security.results.NetworkResult;
 import com.powsybl.security.results.PostContingencyResult;
 import com.powsybl.security.results.PreContingencyResult;
@@ -56,15 +59,18 @@ import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.stage.Window;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -73,7 +79,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * The network's security analysis result, like the Violations view: its pre- and post-contingency states with their
@@ -89,6 +97,17 @@ import java.util.function.Predicate;
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public class SecurityAnalysisResultsController extends AbstractDisposableController implements SceneView {
+
+    // JavaFX's (TableColumnHeader): it fits only a column of this width to its content when first shown
+    private static final double DEFAULT_COLUMN_WIDTH = 80;
+
+    // most severe first: not converged, then by the worst flow violation, the worst voltage violation, islanding, and
+    // the number of elements disconnected
+    static final Comparator<ContingencyRow> CONTINGENCY_SEVERITY = Comparator.comparing((ContingencyRow row) -> !row.state().failed())
+            .thenComparing(ContingencyRow::worst, Comparator.nullsLast(FlowViolation.SEVERITY))
+            .thenComparing(ContingencyRow::worstVoltage, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(row -> !row.islanding())
+            .thenComparing(ContingencyRow::disconnectedElementCount, Comparator.nullsLast(Comparator.reverseOrder()));
 
     @FXML
     Label limitScalingsLabel;
@@ -122,6 +141,8 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
 
     private SceneModel sceneModel;
     private MainModel mainModel;
+    // the result the tables were last fitted to
+    private SecurityAnalysisResult fittedResult;
 
     /**
      * The pre-contingency state or a post-contingency one, and its computation status. A failed state has no
@@ -157,12 +178,35 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
     }
 
     /**
-     * A state, its violation counts (equipment with flow violations, buses with voltage violations) and its most
-     * severe flow violation's row, null if none.
+     * A state, its violation counts (equipment with flow violations, buses with voltage violations), its most severe
+     * flow violation's row and voltage violation, null if none, the active power its load flow distributed (MW, null
+     * if unknown) and, a contingency's, the network split it caused and the elements it disconnected besides its own
+     * (both null for the pre-contingency state).
      */
-    record ContingencyRow(State state, int flowCount, int voltageCount, ContingencyFlowRow worstFlow) {
+    record ContingencyRow(State state, int flowCount, int voltageCount, ContingencyFlowRow worstFlow, VoltageViolation worstVoltage,
+                          Double distributedActivePower, ConnectivityResult connectivity, List<ElementCandidate> disconnectedElements) {
         FlowViolation worst() {
             return worstFlow == null ? null : worstFlow.worst();
+        }
+
+        /**
+         * Whether the contingency split the network: connected or synchronous components created.
+         */
+        boolean islanding() {
+            return connectivity != null
+                    && (connectivity.getCreatedConnectedComponentCount() > 0 || connectivity.getCreatedSynchronousComponentCount() > 0);
+        }
+
+        /**
+         * The load (or generation) active power the contingency disconnected, MW; null when none.
+         */
+        Double lostPower(boolean load) {
+            double power = connectivity == null ? 0 : load ? connectivity.getDisconnectedLoadActivePower() : connectivity.getDisconnectedGenerationActivePower();
+            return power == 0 || Double.isNaN(power) ? null : power;
+        }
+
+        Integer disconnectedElementCount() {
+            return disconnectedElements == null ? null : disconnectedElements.size();
         }
     }
 
@@ -178,7 +222,21 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
                 .count("voltageCount", "securityAnalysisResults.column.voltageViolations", ContingencyRow::voltageCount)
                 .subject("securityAnalysisResults.column.worstFlowViolation", row -> row.worst() == null ? null : row.worst().violation())
                 .loading("securityAnalysisResults.column.worstLoading", ContingencyRow::worst,
-                        (window, row) -> showFlowViolations(window, row.worstFlow()));
+                        (window, row) -> showFlowViolations(window, row.worstFlow()))
+                .subject("worstVoltage", "securityAnalysisResults.column.worstVoltageViolation",
+                        row -> row.worstVoltage() == null ? null : row.worstVoltage().violation())
+                // as the Voltages tab's bar
+                .voltageRange("worstVoltageRange", "securityAnalysisResults.column.worstVoltageRange", 180, row -> {
+                    VoltageViolation violation = row.worstVoltage();
+                    VoltageLevel voltageLevel = violation == null ? null : contingencyColumns.voltageLevel(violation);
+                    return voltageLevel == null ? null : VoltageRange.of(violation.violation().getValue(), voltageLevel, violation);
+                })
+                .power("distributedActivePower", "securityAnalysisResults.column.distributedActivePower", ContingencyRow::distributedActivePower);
+        configureIslandingColumn(contingencyColumns.add("islanding", "securityAnalysisResults.column.islanding", 0, "centered-column"));
+        contingencyColumns
+                .power("lostLoad", "securityAnalysisResults.column.lostLoad", row -> row.lostPower(true))
+                .power("lostGeneration", "securityAnalysisResults.column.lostGeneration", row -> row.lostPower(false));
+        configureDisconnectedElementsColumn(contingencyColumns.add("disconnectedElements", "securityAnalysisResults.column.disconnectedElements", 0, null));
 
         install(flowByContingencyTableView, flowByContingencyData, row -> row.state().preContingency());
         new ViolationColumns<>(flowByContingencyTableView, () -> sceneModel, this::guiParameters)
@@ -222,6 +280,16 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
                 })
                 .moveBefore("preContingencyValue", "value")
                 .moveBefore("preContingencyVoltageRange", "voltageRange");
+
+        // compact: every column fitted to its content and two-line title, which JavaFX does for a column at its default
+        // width only
+        for (TableView<?> table : tables()) {
+            table.getColumns().forEach(column -> column.setPrefWidth(DEFAULT_COLUMN_WIDTH));
+        }
+    }
+
+    private List<TableView<?>> tables() {
+        return List.of(contingenciesTableView, flowByContingencyTableView, flowByEquipmentTableView, voltageTableView);
     }
 
     // the pre-contingency rows first, whichever the columns the table is sorted by
@@ -240,6 +308,96 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
         column.setCellFactory(_ -> new StatusTableCell());
         column.setComparator(Comparator.comparing((ContingencyRow row) -> !row.state().failed())
                 .thenComparing(row -> Messages.get(row.state().statusMessageKey())));
+    }
+
+    private void configureIslandingColumn(TableColumn<ContingencyRow, ContingencyRow> column) {
+        column.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue()));
+        column.setCellFactory(_ -> new IslandingTableCell());
+        column.setComparator(Comparator.comparing((ContingencyRow row) -> row.connectivity() == null ? 0 : row.connectivity().getCreatedConnectedComponentCount())
+                .thenComparing(row -> row.connectivity() == null ? 0 : row.connectivity().getCreatedSynchronousComponentCount()));
+    }
+
+    // an icon when the contingency split the network, its components created in its tooltip
+    private static final class IslandingTableCell extends TableCell<ContingencyRow, ContingencyRow> {
+        private final FontIcon icon = new FontIcon("mdi2l-link-variant-off");
+        private final Tooltip tooltip = new Tooltip();
+
+        private IslandingTableCell() {
+            icon.getStyleClass().add("islanding-icon");
+        }
+
+        @Override
+        protected void updateItem(ContingencyRow row, boolean empty) {
+            super.updateItem(row, empty);
+            if (empty || row == null || !row.islanding()) {
+                setGraphic(null);
+                setTooltip(null);
+            } else {
+                ConnectivityResult connectivity = row.connectivity();
+                tooltip.setText(Messages.get("securityAnalysisResults.islanding.tooltip",
+                        connectivity.getCreatedConnectedComponentCount(), connectivity.getCreatedSynchronousComponentCount()));
+                setGraphic(icon);
+                setTooltip(tooltip);
+            }
+        }
+    }
+
+    private static void configureDisconnectedElementsColumn(TableColumn<ContingencyRow, ContingencyRow> column) {
+        column.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue()));
+        column.setCellFactory(_ -> new DisconnectedElementsTableCell());
+        column.setComparator(Comparator.comparing(ContingencyRow::disconnectedElementCount, Comparator.nullsFirst(Comparator.naturalOrder())));
+    }
+
+    // their count, with an info button listing them when there are some
+    private static final class DisconnectedElementsTableCell extends TableCell<ContingencyRow, ContingencyRow> {
+        private final Label count = new Label();
+        private final Button infoButton = new Button();
+        private final HBox box = new HBox(6, infoButton, count);
+
+        private DisconnectedElementsTableCell() {
+            infoButton.setGraphic(new FontIcon("mdi2i-information-outline"));
+            infoButton.getStyleClass().add("icon-button");
+            infoButton.setTooltip(new Tooltip(Messages.get("securityAnalysisResults.disconnectedElements.details")));
+            infoButton.managedProperty().bind(infoButton.visibleProperty());
+            infoButton.setOnAction(_ -> {
+                ContingencyRow row = getItem();
+                if (row != null) {
+                    DisconnectedElementsDialog.show(infoButton.getScene().getWindow(), row.state().name(), row.disconnectedElements());
+                }
+            });
+            box.setAlignment(Pos.CENTER_RIGHT);
+        }
+
+        @Override
+        protected void updateItem(ContingencyRow row, boolean empty) {
+            super.updateItem(row, empty);
+            if (empty || row == null || row.disconnectedElements() == null) {
+                setGraphic(null);
+            } else {
+                count.setText(String.valueOf(row.disconnectedElements().size()));
+                infoButton.setVisible(!row.disconnectedElements().isEmpty());
+                setGraphic(box);
+            }
+        }
+    }
+
+    // the elements the contingency disconnected but its own, with their kind; an id no longer in the network as is
+    private static List<ElementCandidate> disconnectedElements(PostContingencyResult result, Network root) {
+        Set<String> own = result.getContingency().getElements().stream().map(ContingencyElement::getId).collect(Collectors.toSet());
+        List<String> ids = result.getConnectivityResult().getDisconnectedElements().stream().filter(id -> !own.contains(id)).sorted().toList();
+        List<Identifiable<?>> found = new ArrayList<>();
+        List<ElementCandidate> missing = new ArrayList<>();
+        for (String id : ids) {
+            Identifiable<?> identifiable = root.getIdentifiable(id);
+            if (identifiable != null) {
+                found.add(identifiable);
+            } else {
+                missing.add(new ElementCandidate(id, id, ""));
+            }
+        }
+        List<ElementCandidate> elements = new ArrayList<>(ElementCandidate.of(found.stream()));
+        elements.addAll(missing);
+        return elements;
     }
 
     private static final class StatusTableCell extends TableCell<ContingencyRow, ContingencyRow> {
@@ -461,7 +619,7 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
             State preContingency = new State(Messages.get("securityAnalysisResults.preContingency"), null, true,
                     preContingencyStatusMessageKey(preContingencyStatus), preContingencyStatus != LoadFlowResult.ComponentResult.Status.CONVERGED);
             contingencies.add(addState(preContingency, preContingencyResult.getLimitViolationsResult().getLimitViolations(), network,
-                    LimitScalings.limitsComputer(limitScalings), flows, voltages));
+                    LimitScalings.limitsComputer(limitScalings), flows, voltages, preContingencyResult.getDistributedActivePower(), null, null));
             flows.forEach(row -> preContingencyFlows.put(row.equipment().getId(), row));
             voltages.forEach(row -> preContingencyVoltageViolations.put(row.violation().busId(), row.violation()));
             if (!preContingency.failed()) {
@@ -472,14 +630,13 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
                             postContingencyStatusMessageKey(status),
                             status != PostContingencyComputationStatus.CONVERGED && status != PostContingencyComputationStatus.NO_IMPACT);
                     contingencies.add(addState(state, postContingencyResult.getLimitViolationsResult().getLimitViolations(), network,
-                            LimitScalings.limitsComputer(limitScalings, postContingencyResult.getContingency().getId()), flows, voltages));
+                            LimitScalings.limitsComputer(limitScalings, postContingencyResult.getContingency().getId()), flows, voltages,
+                            postContingencyResult.getDistributedActivePower(), postContingencyResult.getConnectivityResult(),
+                            disconnectedElements(postContingencyResult, network.getNetwork())));
                 }
             }
         }
-        contingenciesData.setAll(contingencies.stream()
-                .sorted(Comparator.comparing((ContingencyRow row) -> !row.state().failed())
-                        .thenComparing(ContingencyRow::worst, Comparator.nullsLast(FlowViolation.SEVERITY)))
-                .toList());
+        contingenciesData.setAll(contingencies.stream().sorted(CONTINGENCY_SEVERITY).toList());
         flowByContingencyData.setAll(flows.stream().sorted(Comparator.comparing(ContingencyFlowRow::worst)).toList());
         flowByEquipmentData.setAll(equipmentRows(flows));
         voltageData.setAll(voltages.stream().sorted(Comparator.comparing(VoltageRow::violation)).toList());
@@ -487,6 +644,11 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
         flowByContingencyTab.setText(Messages.get("securityAnalysisResults.tab.flowByContingency", flowByContingencyData.size()));
         flowByEquipmentTab.setText(Messages.get("securityAnalysisResults.tab.flowByEquipment", flowByEquipmentData.size()));
         voltageTab.setText(Messages.get("securityAnalysisResults.tab.voltage", voltageData.size()));
+        // a new analysis' rows, not those of an update of the same result: the user's widths kept then
+        if (result != fittedResult) {
+            fittedResult = result;
+            tables().forEach(TableAutoFitLimiter::fitToContent);
+        }
     }
 
     // Whether the result is outdated, the limit scalings having changed since, and whether Open Load Flow skipped or
@@ -509,10 +671,12 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
 
     private static ContingencyRow addState(State state, List<LimitViolation> violations, Network network,
                                            LimitsComputer<Identifiable<?>, LoadingLimits> limits,
-                                           List<ContingencyFlowRow> flows, List<VoltageRow> voltages) {
+                                           List<ContingencyFlowRow> flows, List<VoltageRow> voltages,
+                                           double distributedActivePower, ConnectivityResult connectivity,
+                                           List<ElementCandidate> disconnectedElements) {
         Network root = network.getNetwork();
         Map<String, List<FlowViolation>> flowViolations = new LinkedHashMap<>();
-        int voltageCount = 0;
+        List<VoltageViolation> stateVoltages = new ArrayList<>();
         for (LimitViolation violation : state.failed() ? List.<LimitViolation>of() : violations) {
             if (ViolationsController.shown(network, violation.getSubjectId()) == null) {
                 continue;
@@ -525,7 +689,7 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
                     VoltageViolation voltageViolation = VoltageViolation.of(violation, root);
                     if (voltageViolation != null) {
                         voltages.add(new VoltageRow(state, voltageViolation));
-                        voltageCount++;
+                        stateVoltages.add(voltageViolation);
                     }
                 }
                 default -> {
@@ -539,7 +703,9 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
                 .sorted(Comparator.comparing(ContingencyFlowRow::worst))
                 .toList();
         flows.addAll(stateFlows);
-        return new ContingencyRow(state, stateFlows.size(), voltageCount, stateFlows.isEmpty() ? null : stateFlows.getFirst());
+        return new ContingencyRow(state, stateFlows.size(), stateVoltages.size(), stateFlows.isEmpty() ? null : stateFlows.getFirst(),
+                stateVoltages.stream().min(Comparator.naturalOrder()).orElse(null),
+                Double.isNaN(distributedActivePower) ? null : distributedActivePower, connectivity, disconnectedElements);
     }
 
     private static List<EquipmentFlowRow> equipmentRows(List<ContingencyFlowRow> flows) {

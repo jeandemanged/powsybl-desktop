@@ -178,6 +178,24 @@
     -fx-alignment: CENTER-LEFT;
 }
 
+/* Every table's column titles centered above their column, whatever its cells' alignment. */
+.table-view .column-header > .label,
+.tree-table-view .column-header > .label {
+    -fx-alignment: CENTER;
+}
+
+/* A title on two lines (ColumnTitles): its header shows the two-line graphic alone, the column's text being one line
+   for the table menu's column list. */
+.column-header.multiline-header > .label {
+    -fx-content-display: graphic-only;
+}
+
+/* ... whose own padding is the header label's already, its lines centered too */
+.column-header.multiline-header > .label > .label {
+    -fx-padding: 0;
+    -fx-text-alignment: center;
+}
+
 /* Set on a TableColumn in FXML (styleClass="..."), applied to all its cells. */
 .centered-column {
     -fx-alignment: CENTER;
@@ -421,6 +439,12 @@
     -fx-font-style: italic;
 }
 
+/* A contingency that splits the network (SecurityAnalysisResultsController's Islanding column). */
+.islanding-icon {
+    -fx-icon-color: -color-warning-fg;
+    -fx-icon-size: 16px;
+}
+
 /* Negative CNEC margin, a constraint (RaoResultsController). */
 .rao-negative-margin {
     -fx-text-fill: -color-danger-fg;
@@ -605,11 +629,6 @@
 .contingencies-invalid-count {
     -fx-text-fill: -color-danger-fg;
     -fx-font-weight: bold;
-}
-
-/* Valid column of the instantiated contingencies (centered-column cells): its header centered above the icons too. */
-.column-header.contingencies-valid-column > .label {
-    -fx-alignment: CENTER;
 }
 
 /* Valid column of the instantiated contingencies: a green check or a red cross. */

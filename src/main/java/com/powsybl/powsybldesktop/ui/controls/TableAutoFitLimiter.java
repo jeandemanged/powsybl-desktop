@@ -48,6 +48,8 @@ import java.util.Set;
  *   computed.</li>
  *   <li>{@link #fitToContent} fits the columns again, as when first shown, for a table whose rows changed since: JavaFX
  *   fits a column only once, and not at all when the table has no rows then.</li>
+ *   <li>A column is made wide enough for its title when first laid out, its title never truncated then: JavaFX
+ *   fits only a column at its default width, and not at all when the table has no rows.</li>
  *   <li>A column marked by {@link #fill} takes the width the other columns leave, never less than its fit to its
  *   content: the columns after it end at the table's right edge.</li>
  * </ul>
@@ -240,8 +242,31 @@ public final class TableAutoFitLimiter {
     }
 
     private static final class LimitedTableColumnHeader extends TableColumnHeader {
+        // whether its title was checked to fit, once: the user may narrow it afterwards
+        private boolean titleChecked;
+
         LimitedTableColumnHeader(TableColumnBase<?, ?> tc) {
             super(tc);
+        }
+
+        // JavaFX fits only a column left at its default width, and only when the table has rows: a column given a
+        // width (a column of ids...) or a table empty when shown would otherwise truncate a longer title
+        @Override
+        protected void layoutChildren() {
+            super.layoutChildren();
+            TableColumnBase<?, ?> column = getTableColumn();
+            if (titleChecked || column == null || getWidth() <= 0 || !(lookup(".label") instanceof Label label)) {
+                return;
+            }
+            titleChecked = true;
+            if (!column.isResizable() || !(getTableSkin() instanceof LimitedTableViewSkin<?> skin)
+                    || skin.getSkinnable().getColumnResizePolicy() != TableView.UNCONSTRAINED_RESIZE_POLICY) {
+                return;
+            }
+            double titleWidth = Math.ceil(snappedLeftInset() + label.prefWidth(-1) + snappedRightInset());
+            if (column.getWidth() < titleWidth) {
+                column.setPrefWidth(titleWidth);
+            }
         }
 
         // maxRows <= 0 is the double-click gesture's "scan every row" request, any other the fit when first shown -
