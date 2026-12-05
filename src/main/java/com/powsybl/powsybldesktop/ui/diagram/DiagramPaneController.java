@@ -9,6 +9,7 @@ package com.powsybl.powsybldesktop.ui.diagram;
 
 import com.powsybl.powsybldesktop.core.UnexpectedErrors;
 import com.powsybl.powsybldesktop.ui.controls.FileChooserPreferences;
+import com.powsybl.powsybldesktop.ui.theme.AppTheme;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.DoubleProperty;
@@ -83,6 +84,46 @@ public class DiagramPaneController {
                         <div id="svgContainer"></div>
                     </body>
                 </html>
+            """;
+
+    // the page's part of the theme (applyTheme), in a style element of its own, replaced on each theme change: the
+    // background, %1$s
+    private static final String PAGE_THEME_CSS = """
+            html, body { background-color: %1$s; }
+            """;
+    // On a dark background, the colors the diagrams' own stylesheets (PowSyBl's SLD and NAD component styles) draw in
+    // black or another dark color: in the theme's text colors (%2$s default, %3$s muted, %4$s accent), the quantities
+    // (P, Q, I) in lighter tones of their own hues, the NAD's white text halos in the background (%1$s). Voltage level
+    // colors are kept. Prefixed by the container's id to win over the SVG's own rules.
+    private static final String DARK_DIAGRAM_CSS = """
+            #svgContainer .sld-label, #svgContainer .sld-node, #svgContainer .sld-flash, #svgContainer .sld-lock,
+            #svgContainer .sld-unknown, #svgContainer .sld-feeder-info.sld-active-power, #svgContainer .sld-bus-legend-info,
+            #svgContainer .sld-graph-label { fill: %2$s; }
+            #svgContainer .sld-feeder-info.sld-reactive-power { fill: #79c0ff; }
+            #svgContainer .sld-feeder-info.sld-current { fill: #d2a8ff; }
+            #svgContainer .sld-disconnector, #svgContainer .sld-pst-arrow, #svgContainer .sld-ground-disconnection .sld-sw-open,
+            #svgContainer .sld-ground-disconnection .sld-sw-closed, #svgContainer .sld-open .sld-ground-disconnection-ground { stroke: %2$s; }
+            #svgContainer .sld-breaker, #svgContainer .sld-load-break-switch { stroke: %4$s; fill: %1$s; }
+            #svgContainer .sld-wire.sld-feeder-disconnected, #svgContainer .sld-wire.sld-feeder-disconnected-connected { stroke: %3$s; }
+            #svgContainer .sld-grid { stroke: %3$s; }
+            #svgContainer .nad-text-nodes, #svgContainer .nad-unknown { fill: %2$s; }
+            #svgContainer .nad-text-nodes foreignObject { color: %2$s; }
+            #svgContainer .nad-text-edges { stroke: %3$s; }
+            #svgContainer .nad-edge-infos text, #svgContainer .nad-edge-label text { stroke: %1$s; }
+            #svgContainer .nad-active { fill: #b0bec5; }
+            #svgContainer .nad-reactive { fill: #4fc3f7; }
+            #svgContainer .nad-current { fill: #ff8a50; }
+            """;
+    private static final String PAGE_THEME_SCRIPT = """
+            (function() {
+                var style = document.getElementById('appTheme');
+                if (!style) {
+                    style = document.createElement('style');
+                    style.id = 'appTheme';
+                    document.head.appendChild(style);
+                }
+                style.textContent = window.appThemeCss;
+            })();
             """;
 
     // The SVG is drawn on a canvas by the page's own WebKit, so the PNG looks like the view without being limited to
@@ -168,6 +209,7 @@ public class DiagramPaneController {
         webView.getEngine().loadContent(DEFAULT_HTML_SHELL);
         webView.getEngine().getLoadWorker().stateProperty().addListener((_, _, newValue) -> {
             if (newValue == Worker.State.SUCCEEDED) {
+                applyTheme(AppTheme.current());
                 if (pendingContent != null) {
                     inject(pendingContent);
                     pendingContent = null;
@@ -218,6 +260,23 @@ public class DiagramPaneController {
      */
     public void loadShell(String html) {
         webView.getEngine().loadContent(html);
+    }
+
+    /**
+     * Styles the page after {@code theme} (none if null), which JavaFX stylesheets don't reach: its background and, in a
+     * dark theme, the diagram's dark colors (see {@link #DARK_DIAGRAM_CSS}). Applied
+     * on every page load; a caller following theme changes calls it again. Exports are unaffected: they draw the SVG
+     * alone, on white.
+     */
+    public void applyTheme(AppTheme theme) {
+        if (theme == null || webView.getEngine().getLoadWorker().getState() != Worker.State.SUCCEEDED) {
+            return;
+        }
+        String template = theme.isDark() ? PAGE_THEME_CSS + DARK_DIAGRAM_CSS : PAGE_THEME_CSS;
+        String css = template.formatted(AppTheme.resolveColor("-color-bg-default"), AppTheme.resolveColor("-color-fg-default"),
+                AppTheme.resolveColor("-color-fg-muted"), AppTheme.resolveColor("-color-accent-fg"));
+        ((JSObject) webView.getEngine().executeScript("window")).setMember("appThemeCss", css);
+        webView.getEngine().executeScript(PAGE_THEME_SCRIPT);
     }
 
     /** Called every time the page finishes loading: the initial shell, {@link #loadShell}, or a future reload. */

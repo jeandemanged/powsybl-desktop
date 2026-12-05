@@ -92,6 +92,7 @@ import com.powsybl.powsybldesktop.ui.rao.CracController;
 import com.powsybl.powsybldesktop.ui.report.ReportsController;
 import com.powsybl.powsybldesktop.ui.sensitivity.SensitivityFactorsController;
 import com.powsybl.powsybldesktop.ui.study.StudyCommands;
+import com.powsybl.powsybldesktop.ui.theme.AppTheme;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
 import com.powsybl.powsybldesktop.ui.window.SeparateWindows;
@@ -131,6 +132,7 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.SplitMenuButton;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.input.ContextMenuEvent;
@@ -183,6 +185,8 @@ public class MainController extends AbstractDisposableController {
     private Menu recentStudiesMenu;
     @FXML
     private Menu windowsMenu;
+    @FXML
+    private Menu themeMenu;
     @FXML
     public RadioMenuItem languageEnglishItem;
     @FXML
@@ -357,6 +361,19 @@ public class MainController extends AbstractDisposableController {
     @FXML
     protected void onLanguageFrench() {
         onLanguageChange(Locale.FRENCH);
+    }
+
+    // one radio item per AtlantaFX theme, applied live to every window (no shell reload: a theme is the user agent
+    // stylesheet, see AppTheme)
+    private void buildThemeMenu() {
+        ToggleGroup themeToggleGroup = new ToggleGroup();
+        for (AppTheme theme : AppTheme.values()) {
+            RadioMenuItem item = new RadioMenuItem(theme.displayName());
+            item.setToggleGroup(themeToggleGroup);
+            item.setSelected(theme == AppTheme.current());
+            item.setOnAction(_ -> theme.select());
+            themeMenu.getItems().add(item);
+        }
     }
 
     private void onLanguageChange(Locale locale) {
@@ -1161,6 +1178,7 @@ public class MainController extends AbstractDisposableController {
         } else {
             languageEnglishItem.setSelected(true);
         }
+        buildThemeMenu();
 
         NavigationEvent current = mainModel.getNavigationHistory().currentEventProperty().getValue();
         if (current == null) {

@@ -35,6 +35,7 @@
         <javafx.version>27.0.1</javafx.version>
         <controlsfx.version>11.2.6</controlsfx.version>
         <ikonli.version>12.4.0</ikonli.version>
+        <atlantafx.version>3.0.0</atlantafx.version>
         <lucene.version>10.6.0</lucene.version>
         <logback.version>1.6.6</logback.version>
         <leaflet.version>1.9.4</leaflet.version>
@@ -296,6 +297,11 @@
             <groupId>org.controlsfx</groupId>
             <artifactId>controlsfx</artifactId>
             <version>${controlsfx.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.mkpaz</groupId>
+            <artifactId>atlantafx-base</artifactId>
+            <version>${atlantafx.version}</version>
         </dependency>
         <dependency>
             <groupId>org.kordamp.ikonli</groupId>

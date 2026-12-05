@@ -80,7 +80,7 @@
                 </ToggleButton>
                 <ToggleButton mnemonicParsing="false" userData="WARN" toggleGroup="$severityToggleGroup">
                     <graphic>
-                        <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="16" iconColor="darkorange"/>
+                        <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="16" styleClass="alert-icon"/>
                     </graphic>
                     <tooltip>
                         <Tooltip text="%reports.filter.warn"/>
@@ -88,7 +88,7 @@
                 </ToggleButton>
                 <ToggleButton mnemonicParsing="false" userData="ERROR" toggleGroup="$severityToggleGroup">
                     <graphic>
-                        <FontIcon iconLiteral="mdi2a-alert-circle-outline" iconSize="16" iconColor="red"/>
+                        <FontIcon iconLiteral="mdi2a-alert-circle-outline" iconSize="16" styleClass="error-icon"/>
                     </graphic>
                     <tooltip>
                         <Tooltip text="%reports.filter.error"/>

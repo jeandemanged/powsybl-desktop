@@ -22,6 +22,7 @@ views side by side, open them in [separate windows](#separate-windows-and-tabs).
 |--------------|----------------------------------------------------------------------------------------------------|
 | **File**     | **Load Study…** and **Save Study…** load and save a [study](#studies), **Recent Studies** loads one of the last ten saved or loaded. **Exit** closes the application, with all its windows. With networks loaded, it first asks for confirmation, as their unsaved changes are lost; closing the main window does the same. Turn this off with **Confirm before exiting** in the parameters' **User Interface** tab. |
 | **Language** | **English** or **Français**. See [Language](#language).                                            |
+| **Theme**    | The look of the application, light or dark. See [Theme](#theme).                                  |
 | **Windows**  | One submenu per separate window. See [Separate windows and tabs](#separate-windows-and-tabs).     |
 | **Help**     | **User's Guide (PDF)** and **User's Guide (HTML)** open this guide with the system's PDF viewer or web browser, **Memory** opens the memory window, **About** shows links to PowSyBl, the versions of the PowSyBl modules, of Java, of the JVM and of the OS, and the third-party licenses. |
 
@@ -161,6 +162,15 @@ list when chosen. Loading a recent study asks for confirmation as **Load Study�
 The **Language** menu switches the user interface between English and French. The change applies immediately: loaded
 networks, open windows and tabs, history, notifications and reports are kept, only the views are rebuilt. The choice
 is remembered for the next start.
+
+## Theme
+
+The **Theme** menu changes the look of the application: **Primer Light** (the default), **Primer Dark**, **Nord
+Light**, **Nord Dark**, **Cupertino Light**, **Cupertino Dark** or **Dracula**. The change applies immediately to all
+windows, the single-line and network area diagrams included: with a dark theme, they are drawn on a dark background,
+their texts in light colors, and the map's offline basemap and buttons. OpenStreetMap tiles keep their own colors,
+and exported diagram images keep a white background. The
+choice is remembered for the next start.
 
 ## Memory
 

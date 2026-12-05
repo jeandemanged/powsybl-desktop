@@ -99,6 +99,29 @@ resources package. Tables, editors and detail views: [editing.md](editing.md); d
 
 ## Styling and icons
 
+- The look is an [AtlantaFX](https://github.com/mkpaz/atlantafx) theme (`atlantafx-base`), picked in the **Theme**
+  menu: `…/ui/theme/AppTheme.java` sets it as the JavaFX user agent stylesheet (`Application.setUserAgentStylesheet`),
+  so a change applies at once to every window, dialog and popup, with no shell reload; `MainApplication` applies the
+  persisted one at startup, and `AbstractHeadlessApplicationTest` (`@BeforeAll`, on the FX thread) the default one for
+  every UI test. A test measuring rows or sizes loads `styles.css` too, as the app does. Modena is
+  not used, so its looked-up colors (`-fx-base`, `-fx-accent`, `-fx-control-inner-background`, `CHART_COLOR_n`...)
+  are undefined: colors in `styles.css` use the themes' variables (`-color-fg-default`/`-muted`/`-subtle`,
+  `-color-bg-default`/`-subtle`/`-overlay`, `-color-border-default`, `-color-accent-*`, `-color-success-*`,
+  `-color-warning-*`, `-color-danger-*`, `-color-neutral-*`, `-color-chart-n`), so that they work in light and dark
+  themes alike. Literal colors only where they encode data identically in every theme (loading and voltage bars)
+  and on the splash screen. WebView pages are out of the stylesheets' reach: the diagrams follow the theme through
+  `DiagramPaneController.applyTheme` (see [diagrams-and-map.md](diagrams-and-map.md#diagrams-sld--nad)), the map through
+  `MapController.applyTheme` (see [diagrams-and-map.md](diagrams-and-map.md#basemap)).
+  `AppTheme.resolveColor` resolves a theme variable to a CSS color for such pages (the themes' manifests lack the
+  background colors).
+- `styles.css` adjusts the themes' metrics for a data-heavy desktop app: every table and tree is dense (AtlantaFX's
+  `dense` values: 2em rows), and toolbar buttons and separators are compacted so that the main toolbar fits a usual
+  window width. In-cell editors (`.table-cell .text-field`/`.choice-box`) are drawn as bordered fields, which the
+  themes make transparent, so that editable cells stand out; the edit flashes are an outline around a tint. Its
+  `.root` maps the few Modena variables ControlsFX's stylesheets use to theme colors.
+- Code that mimics a theme's metrics (`FullRowMenuItems`' padding copies the AtlantaFX `.menu-item` padding) must
+  follow it on an AtlantaFX upgrade; `TableAutoFitLimiter.fitSample` measures its sample inside a `table-row-cell`
+  so that the theme's cell padding (`.table-row-cell > .table-cell`) applies.
 - One global stylesheet, `src/main/resources/com/powsybl/powsybldesktop/styles.css`, added to the main scene, to
   each separate window and secondary window, to the notification overlay popup, to the `SearchableCheckComboBox`
   popup and to the splash screen. Dialogs owned by a window (`dialog.initOwner(...)`) and popups (tooltips, context

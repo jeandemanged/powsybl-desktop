@@ -8,6 +8,7 @@
 package com.powsybl.powsybldesktop.ui.controls;
 
 import javafx.beans.value.ObservableValue;
+import javafx.scene.Group;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumnBase;
@@ -160,8 +161,8 @@ public final class TableAutoFitLimiter {
         }
 
         // measured as JavaFX measures a cell for the fit (TableColumnHeader, JavaFX 27): styled by the table's
-        // stylesheets (styles.css' table cell font) and the column's style classes, plus the 10 pixels it adds
-        // (reading the padding of a cell with no skin yet)
+        // stylesheets (styles.css' table cell font, the theme's cell padding, set on a row's cells) and the column's
+        // style classes, plus the 10 pixels it adds (reading the padding of a cell with no skin yet)
         private void fitSample(LimitedTableViewSkin<?> skin, String sample) {
             TableColumnBase<?, ?> column = getTableColumn();
             if (!column.isResizable()) {
@@ -170,10 +171,12 @@ public final class TableAutoFitLimiter {
             Label cell = new Label(sample);
             cell.getStyleClass().add("table-cell");
             cell.getStyleClass().addAll(column.getStyleClass());
-            skin.getChildren().add(cell);
-            cell.applyCss();
+            Group row = new Group(cell);
+            row.getStyleClass().add("table-row-cell");
+            skin.getChildren().add(row);
+            row.applyCss();
             double width = cell.prefWidth(-1) + FIT_PADDING;
-            skin.getChildren().remove(cell);
+            skin.getChildren().remove(row);
             if (column.getWidth() < width) {
                 column.setPrefWidth(width);
             }

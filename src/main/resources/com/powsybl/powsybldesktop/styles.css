@@ -11,9 +11,31 @@
    (tooltips, context menus) inherit it from their owner's scene. Prefer a style class here over inline setStyle(...)
    or FXML style="...".
 
+   The look itself comes from the AtlantaFX theme the user picks (AppTheme, set as the user agent stylesheet): colors
+   here are the theme's looked-up -color-* variables (fg/bg/border, accent/success/warning/danger, chart), never
+   literal colors or Modena's -fx-base/-fx-accent, so that they follow light and dark themes alike. Literal colors are
+   kept only where they encode data the same way in every theme (loading and voltage bars) or match a non-themed
+   picture (splash screen) or a third-party stylesheet (ControlsFX notification popups, see .root below).
+
    Sections: generic classes, then table cells, then status markers, then one section per view. */
 
 /* ===== Generic ===== */
+
+/* Modena's looked-up colors that ControlsFX's own stylesheets use (CustomTextField of SearchableComboBox, the
+   Notifications popups of TableColumnSupport), undefined in AtlantaFX themes (which don't use them): mapped to the
+   theme's. The notification popup hardcodes a dark text color in its own stylesheet, which a scene stylesheet can't
+   override, so its card stays light in every theme. */
+.root {
+    -fx-text-inner-color: -color-fg-default;
+    -fx-control-inner-background: -color-bg-default;
+    -fx-text-box-border: -color-border-default;
+    -fx-accent: -color-accent-emphasis;
+    -fx-focus-color: -color-accent-emphasis;
+    -fx-faint-focus-color: -color-accent-subtle;
+    -fx-outer-border: -color-border-default;
+    -fx-inner-border: #fefefe;
+    -fx-body-color: #f6f8fa;
+}
 
 /* Bold heading label above a group of controls (notifications panel, map base voltages box, drop import dialog
    columns). */
@@ -29,18 +51,23 @@
 
 /* Popup of a SearchableCheckComboBox: a plain popup has no background of its own. */
 .searchable-check-combo-box-popup {
-    -fx-background-color: -fx-box-border, -fx-control-inner-background;
+    -fx-background-color: -color-border-default, -color-bg-default;
     -fx-background-insets: 0, 1;
     -fx-padding: 4px;
 }
 
 /* Warning text and icon next to a value (TableColumnSupport voltage violations, map's unreachable basemap label). */
 .alert-label {
-    -fx-text-fill: darkorange;
+    -fx-text-fill: -color-warning-fg;
 }
 
 .alert-icon {
-    -fx-icon-color: darkorange;
+    -fx-icon-color: -color-warning-fg;
+}
+
+/* Error counterpart of alert-icon (reports and logs views' error filter toggles). */
+.error-icon {
+    -fx-icon-color: -color-danger-fg;
 }
 
 /* Button meant to show only its icon graphic (e.g. a pencil edit affordance in a table cell),
@@ -53,14 +80,14 @@
 }
 
 .icon-button:hover {
-    -fx-background-color: derive(-fx-base, -10%);
+    -fx-background-color: -color-bg-subtle;
     -fx-background-radius: 3px;
 }
 
 /* Hyperlink navigating to an equipment's container (substation, voltage level, component...) from a table cell:
    link-colored without the Hyperlink padding/border, so it lines up with plain-text cells. */
 .container-link {
-    -fx-text-fill: #0000EE;
+    -fx-text-fill: -color-accent-fg;
     -fx-underline: true;
     -fx-padding: 0;
     -fx-border-width: 0;
@@ -68,8 +95,33 @@
 
 /* Search box field (SearchBoxController) when the query matches nothing. */
 .text-field:no-match {
-    -fx-border-color: red;
-    -fx-focus-color: red;
+    -fx-border-color: -color-danger-emphasis;
+}
+
+/* ===== Toolbars ===== */
+
+/* Compact toolbar buttons and separators: with the themes' paddings (8px 12px buttons, 0.75em separators), the main
+   toolbar doesn't fit in a usual window width. */
+.tool-bar > .container > .button,
+.tool-bar > .container > .toggle-button {
+    -fx-padding: 6px 8px 6px 8px;
+}
+
+.tool-bar > .container > .menu-button > .label,
+.tool-bar > .container > .split-menu-button > .label {
+    -fx-padding: 6px 4px 6px 8px;
+}
+
+.tool-bar > .container > .menu-button > .arrow-button {
+    -fx-padding: 6px 8px 6px 0;
+}
+
+.tool-bar > .container > .split-menu-button > .arrow-button {
+    -fx-padding: 6px 8px 6px 8px;
+}
+
+.tool-bar > .container > .separator:vertical {
+    -fx-padding: 0 0.25em 0 0.25em;
 }
 
 /* ===== Tables ===== */
@@ -81,6 +133,22 @@
 .table-view .table-cell {
     -fx-font-family: monospace;
     -fx-font-size: 13px;
+}
+
+/* Every table and tree is dense, as AtlantaFX's "dense" style class makes it (same values): the themes' default rows
+   (3em) show too few rows of the application's large tables. */
+.table-view > .column-header-background .column-header,
+.tree-table-view > .column-header-background .column-header {
+    -fx-size: 34px;
+}
+
+.table-view .table-row-cell,
+.tree-table-view .tree-table-row-cell {
+    -fx-cell-size: 2em;
+}
+
+.tree-view .tree-cell {
+    -fx-padding: 0.25em 0 0.25em 0;
 }
 
 /* The row cell itself too, so anything a row renders outside its table cells uses the same font. */
@@ -115,12 +183,12 @@
 
 /* Logs table rows (LogsViewController) by event level. */
 .table-row-cell.row-warn .table-cell {
-    -fx-text-fill: darkorange;
+    -fx-text-fill: -color-warning-fg;
     -fx-font-weight: bold;
 }
 
 .table-row-cell.row-error .table-cell {
-    -fx-text-fill: red;
+    -fx-text-fill: -color-danger-fg;
     -fx-font-weight: bold;
 }
 
@@ -128,6 +196,25 @@
    TableColumnSupport.SIDE_ROW_HEIGHT. */
 .table-cell .text-field {
     -fx-padding: 1 4 1 4;
+}
+
+/* In-cell editors drawn as fields, so that editable cells stand out from read-only ones: the themes make inputs in a
+   cell transparent (.cell .text-input, .cell .choice-box), as for a table edited by double-click. */
+.table-cell .text-field,
+.table-cell .choice-box {
+    -fx-background-color: -color-border-default, -color-bg-default;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 3px, 2px;
+}
+
+.table-cell .text-field:hover,
+.table-cell .choice-box:hover {
+    -fx-background-color: -color-accent-muted, -color-bg-default;
+}
+
+.table-cell .text-field:focused,
+.table-cell .choice-box:focused {
+    -fx-background-color: -color-accent-emphasis, -color-bg-default;
 }
 
 .table-cell .choice-box {
@@ -148,13 +235,20 @@
 
 /* Brief flash applied to a field or table cell after an edit, removed automatically after TableColumnSupport's
    EDIT_ERROR_FLASH_DURATION / EDIT_SUCCESS_FLASH_DURATION: red when the edit was rejected (e.g. an IIDM validation
-   exception), green when applied. */
-.edit-error {
-    -fx-background-color: derive(red, 60%);
+   exception), green when applied: a solid outline around a tint, visible in light and dark themes. Specific enough to
+   win over the in-cell field look above. */
+.edit-error,
+.table-cell .text-field.edit-error,
+.table-cell .choice-box.edit-error {
+    -fx-background-color: -color-danger-emphasis, -color-bg-default, -color-danger-muted;
+    -fx-background-insets: 0, 2px, 2px;
 }
 
-.edit-success {
-    -fx-background-color: derive(green, 60%);
+.edit-success,
+.table-cell .text-field.edit-success,
+.table-cell .choice-box.edit-success {
+    -fx-background-color: -color-success-emphasis, -color-bg-default, -color-success-muted;
+    -fx-background-insets: 0, 2px, 2px;
 }
 
 /* CellFields.IntStepper's increment/decrement pair: stacked to about half the height of the sibling field each, so
@@ -184,89 +278,89 @@
 
 /* Report tree (ReportNodeTreeCell), by report node severity. */
 .severity-marker.severity-trace {
-    -fx-background-color: gray;
+    -fx-background-color: -color-fg-subtle;
 }
 
 .severity-marker.severity-debug {
-    -fx-background-color: slategray;
+    -fx-background-color: -color-neutral-emphasis;
 }
 
 .severity-marker.severity-info {
-    -fx-background-color: steelblue;
+    -fx-background-color: -color-accent-fg;
 }
 
 .severity-marker.severity-detail {
-    -fx-background-color: dimgray;
+    -fx-background-color: -color-fg-muted;
 }
 
 .severity-marker.severity-warn {
-    -fx-background-color: darkorange;
+    -fx-background-color: -color-warning-fg;
 }
 
 .severity-marker.severity-error {
-    -fx-background-color: red;
+    -fx-background-color: -color-danger-fg;
 }
 
 /* Notifications (NotificationView), by notification status; a RUNNING one shows the spinning arc instead. */
 .notification-status-arc {
     -fx-fill: transparent;
-    -fx-stroke: gray;
+    -fx-stroke: -color-fg-muted;
     -fx-stroke-width: 2px;
     -fx-stroke-line-cap: round;
 }
 
 .notification-status-success {
-    -fx-background-color: green;
+    -fx-background-color: -color-success-fg;
 }
 
 .notification-status-partial_success {
-    -fx-background-color: linear-gradient(from 0% 0% to 100% 100%, green 50%, red 50%);
+    -fx-background-color: linear-gradient(from 0% 0% to 100% 100%, -color-success-fg 50%, -color-danger-fg 50%);
 }
 
 .notification-status-error {
-    -fx-background-color: red;
+    -fx-background-color: -color-danger-fg;
 }
 
 .notification-status-cancelled {
-    -fx-background-color: #f0ad4e;
+    -fx-background-color: -color-warning-fg;
 }
 
 /* Components table (ComponentsController) by load flow status; security analysis results
    (SecurityAnalysisResultsController) always use -other. */
 .component-status-converged {
-    -fx-background-color: green;
+    -fx-background-color: -color-success-fg;
 }
 
 .component-status-no-calculation {
-    -fx-background-color: gray;
+    -fx-background-color: -color-fg-subtle;
 }
 
 .component-status-other {
-    -fx-background-color: red;
+    -fx-background-color: -color-danger-fg;
 }
 
 /* ===== Notifications (NotificationView, NotificationOverlay) ===== */
 
 .notification-timestamp {
-    -fx-text-fill: gray;
+    -fx-text-fill: -color-fg-muted;
     -fx-font-size: 11px;
 }
 
 .notification-close {
-    -fx-text-fill: gray;
+    -fx-text-fill: -color-fg-muted;
     -fx-cursor: hand;
 }
 
 .notification-close:hover {
-    -fx-text-fill: -fx-text-base-color;
+    -fx-text-fill: -color-fg-default;
 }
 
 /* Popup card shown over the main window's bottom-right corner. */
 .notification-overlay {
-    -fx-background-color: derive(-fx-base, 20%);
-    -fx-border-color: derive(-fx-base, -20%);
-    -fx-border-radius: 4px;
-    -fx-background-radius: 4px;
+    -fx-background-color: -color-bg-overlay;
+    -fx-border-color: -color-border-default;
+    -fx-border-radius: 6px;
+    -fx-background-radius: 6px;
     -fx-padding: 8px 12px;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.3), 8, 0, 0, 2);
 }
@@ -274,7 +368,7 @@
 /* ===== Networks view (networks-view.fxml, DropImportDialog) ===== */
 
 .networks-empty-state-icon {
-    -fx-icon-color: gray;
+    -fx-icon-color: -color-fg-muted;
 }
 
 .networks-empty-state-title {
@@ -283,39 +377,39 @@
 }
 
 .networks-empty-state-hint {
-    -fx-text-fill: gray;
+    -fx-text-fill: -color-fg-muted;
 }
 
 /* Shown over the networks list while files are dragged over it. */
 .networks-drop-overlay {
-    -fx-border-color: -fx-accent;
+    -fx-border-color: -color-accent-emphasis;
     -fx-border-width: 2px;
     -fx-border-style: dashed;
     -fx-border-insets: 4px;
-    -fx-background-color: rgba(0, 150, 201, 0.12);
+    -fx-background-color: -color-accent-subtle;
     -fx-background-insets: 4px;
 }
 
 /* Replaces the network information pane when no network, or several, are selected. */
 .networks-selection-placeholder {
-    -fx-background-color: derive(-fx-base, 10%);
+    -fx-background-color: -color-bg-subtle;
 }
 
 /* Dropped file or folder that no importer recognizes, and will be skipped. */
 .drop-import-unsupported {
-    -fx-text-fill: gray;
+    -fx-text-fill: -color-fg-muted;
     -fx-font-style: italic;
 }
 
 /* Sensitivity value below the thresholds or not computed (SensitivityAnalysisResultsController). */
 .sensitivity-missing {
-    -fx-text-fill: gray;
+    -fx-text-fill: -color-fg-muted;
     -fx-font-style: italic;
 }
 
 /* Negative CNEC margin, a constraint (RaoResultsController). */
 .rao-negative-margin {
-    -fx-text-fill: red;
+    -fx-text-fill: -color-danger-fg;
 }
 
 /* The names of a CRAC object's details (CracController). */
@@ -327,8 +421,8 @@
 
 /* Follows the mouse while a main toolbar button is dragged, telling where its view will open. */
 .drag-to-open-hint {
-    -fx-background-color: derive(-fx-base, 20%);
-    -fx-border-color: -fx-accent;
+    -fx-background-color: -color-bg-overlay;
+    -fx-border-color: -color-accent-emphasis;
     -fx-border-radius: 4px;
     -fx-background-radius: 4px;
     -fx-padding: 4px 8px;
@@ -339,7 +433,7 @@
 
 /* Catch-all tree group ("no area", "no substation", "no subnetwork"), as opposed to an actual area/subnetwork. */
 .substations-tree-group-placeholder {
-    -fx-text-fill: gray;
+    -fx-text-fill: -color-fg-muted;
 }
 
 /* ===== Map view (map-view.fxml) ===== */
@@ -347,7 +441,7 @@
 /* Panel floating over the Leaflet map (search box, basemap warning, base voltages, loading indicator), opaque so
    it stays readable over any basemap. Padding is set per panel in the FXML. */
 .map-overlay {
-    -fx-background-color: white;
+    -fx-background-color: -color-bg-default;
     -fx-background-radius: 4px;
 }
 
@@ -356,7 +450,7 @@
 /* Loading bar (TableColumnSupport.LoadingBar), from 0 to 200 %: the part beyond the 100 % marker (mid-width) in the
    alert color, all green when not violated. */
 .violation-bar {
-    -fx-background-color: #e0e0e0;
+    -fx-background-color: -color-neutral-muted;
 }
 
 .violation-bar-fill {
@@ -368,7 +462,7 @@
 }
 
 .violation-bar-marker {
-    -fx-background-color: black;
+    -fx-background-color: -color-fg-default;
 }
 
 .violation-bar-ok .violation-bar-fill,
@@ -378,18 +472,18 @@
 
 /* Chevron at the end of a loading or voltage bar whose value is beyond its scale */
 .bar-overflow {
-    -fx-fill: white;
-    -fx-stroke: black;
+    -fx-fill: -color-bg-default;
+    -fx-stroke: -color-fg-default;
     -fx-stroke-width: 1;
 }
 
 /* Voltage bar (TableColumnSupport.VoltageBar): the nominal voltage at the center, the allowed band between the limits */
 .voltage-bar {
-    -fx-background-color: #f4c7c3;
+    -fx-background-color: -color-danger-muted;
 }
 
 .voltage-bar-band {
-    -fx-background-color: #e0e0e0;
+    -fx-background-color: -color-neutral-muted;
 }
 
 .voltage-bar-fill {
@@ -401,11 +495,11 @@
 }
 
 .voltage-bar-nominal {
-    -fx-background-color: black;
+    -fx-background-color: -color-fg-default;
 }
 
 .voltage-bar-limit {
-    -fx-background-color: dimgray;
+    -fx-background-color: -color-fg-muted;
 }
 
 /* The violation an equipment's loading shows, in FlowViolationsDialog */
@@ -418,47 +512,47 @@
 .capability-chart .solved-crosshair.chart-line-symbol,
 .capability-chart .chart-legend-item-symbol.series2 {
     -fx-shape: "M4.4,0 H5.6 V4.4 H10 V5.6 H5.6 V10 H4.4 V5.6 H0 V4.4 H4.4 Z";
-    -fx-background-color: CHART_COLOR_3;
+    -fx-background-color: -color-chart-3;
     -fx-background-insets: 0;
     -fx-background-radius: 0;
     -fx-padding: 8px;
 }
 
 .capability-chart .capability-p-limit {
-    -fx-stroke: #d32f2f;
+    -fx-stroke: -color-danger-fg;
     -fx-stroke-width: 1.5px;
 }
 
 .capability-chart .capability-p-limit-label {
-    -fx-fill: #d32f2f;
+    -fx-fill: -color-danger-fg;
 }
 
 /* PhaseTapChangerDiagram: the voltage phasors of a phase tap changer's steps, the current one colored */
 .phase-diagram-axis,
 .phase-diagram-angle {
-    -fx-stroke: gray;
+    -fx-stroke: -color-fg-muted;
     -fx-fill: transparent;
 }
 
 .phase-diagram-vector,
 .phase-diagram-locus {
-    -fx-stroke: #333333;
+    -fx-stroke: -color-fg-default;
     -fx-fill: transparent;
 }
 
 .phase-diagram-arrow-head,
 .phase-diagram-step {
-    -fx-fill: #333333;
+    -fx-fill: -color-fg-default;
 }
 
 .phase-diagram-label {
-    -fx-fill: #333333;
+    -fx-fill: -color-fg-default;
     -fx-font-size: 0.9em;
 }
 
 .phase-diagram-current,
 .phase-diagram-current-label {
-    -fx-fill: #1e88e5;
+    -fx-fill: -color-accent-fg;
 }
 
 .phase-diagram-current-label {
@@ -471,7 +565,7 @@
 }
 
 .limits-group {
-    -fx-border-color: lightgray;
+    -fx-border-color: -color-border-default;
     -fx-border-radius: 4px;
     -fx-padding: 6px;
 }
@@ -482,17 +576,13 @@
 
 /* A selected operational limits group holding one of the equipment's violations */
 .limits-group-violated {
-    -fx-border-color: darkorange;
+    -fx-border-color: -color-warning-emphasis;
     -fx-border-width: 2px;
 }
 
 /* The limit a violation crossed, in an OperationalLimitsPane limits table */
 .table-row-cell.limit-crossed {
-    -fx-background-color: #ffd9b3;
-}
-
-.table-row-cell.limit-crossed .table-cell {
-    -fx-text-fill: black;
+    -fx-background-color: -color-warning-muted;
 }
 
 /* ===== Equipment detail views (ui/network/detail, equipment-detail-view.fxml) ===== */
@@ -514,7 +604,7 @@
 /* ===== Memory window (memory-view.fxml) ===== */
 
 .memory-usage-bar .bar {
-    -fx-background-color: green;
+    -fx-background-color: -color-success-emphasis;
 }
 
 /* ===== Splash screen (SplashScreen) ===== */

@@ -64,7 +64,10 @@ class ParametersControllerTest extends AbstractHeadlessApplicationTest {
         controller.setMainModel(mainModel);
         controller.setConfigPath(tempDir.resolve("config.json"));
 
-        stage.setScene(new Scene(root));
+        // within the 1000 x 1000 headless screen (see AbstractHeadlessApplicationTest)
+        Scene scene = new Scene(root, 900, 700);
+        scene.getStylesheets().add(getClass().getResource("/com/powsybl/powsybldesktop/styles.css").toExternalForm());
+        stage.setScene(scene);
         stage.show();
         // toolbar items are only in the scene graph once the ToolBar skin is created, on show
         saveButton = (Button) root.lookup("#saveButton");

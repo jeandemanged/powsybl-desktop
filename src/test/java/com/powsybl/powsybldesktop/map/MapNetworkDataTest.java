@@ -271,7 +271,7 @@ class MapNetworkDataTest {
         double scale = Math.pow(2, 10);
         int tileX = (int) (MapNetworkData.projectX(2.3) * scale / MapTileRenderer.TILE_SIZE);
         int tileY = (int) (MapNetworkData.projectY(48) * scale / MapTileRenderer.TILE_SIZE);
-        assertNotNull(MapTileRenderer.render(data, false, Set.of(), ALL_VIOLATIONS, false, 10, tileX, tileY, 1));
+        assertNotNull(MapTileRenderer.render(data, null, Set.of(), ALL_VIOLATIONS, false, 10, tileX, tileY, 1));
     }
 
     @Test
@@ -323,12 +323,12 @@ class MapNetworkDataTest {
         int pixelY = (int) (MapNetworkData.projectY(bubble[0]) * scale) - tileY * MapTileRenderer.TILE_SIZE;
 
         BufferedImage shown = ImageIO.read(new ByteArrayInputStream(
-                MapTileRenderer.render(withViolations, false, Set.of(), ALL_VIOLATIONS, false, zoom, tileX, tileY, 1)));
+                MapTileRenderer.render(withViolations, null, Set.of(), ALL_VIOLATIONS, false, zoom, tileX, tileY, 1)));
         // the bubble's color, beside its exclamation mark
         assertEquals(0xD32F2F, shown.getRGB(pixelX - 4, pixelY) & 0xFFFFFF);
         // S3 itself is still drawn in the tile
         BufferedImage hidden = ImageIO.read(new ByteArrayInputStream(
-                MapTileRenderer.render(withViolations, false, Set.of(), Set.of(), false, zoom, tileX, tileY, 1)));
+                MapTileRenderer.render(withViolations, null, Set.of(), Set.of(), false, zoom, tileX, tileY, 1)));
         assertEquals(0, hidden.getRGB(pixelX - 4, pixelY) >>> 24);
     }
 
@@ -380,7 +380,7 @@ class MapNetworkDataTest {
         int pixelY = (int) (MapNetworkData.projectY(bubble[0]) * scale) - tileY * MapTileRenderer.TILE_SIZE;
 
         BufferedImage image = ImageIO.read(new ByteArrayInputStream(
-                MapTileRenderer.render(withViolations, false, Set.of(), ALL_VIOLATIONS, false, zoom, tileX, tileY, 1)));
+                MapTileRenderer.render(withViolations, null, Set.of(), ALL_VIOLATIONS, false, zoom, tileX, tileY, 1)));
         assertEquals(0xF57C00, image.getRGB(pixelX - 4, pixelY) & 0xFFFFFF);
     }
 
@@ -457,7 +457,7 @@ class MapNetworkDataTest {
 
     private static BufferedImage tileImage(MapNetworkData data, boolean showFlows, int tileX, int tileY) throws IOException {
         return ImageIO.read(new ByteArrayInputStream(
-                MapTileRenderer.render(data, false, Set.of(), Set.of(), showFlows, FLOW_ZOOM, tileX, tileY, 1)));
+                MapTileRenderer.render(data, null, Set.of(), Set.of(), showFlows, FLOW_ZOOM, tileX, tileY, 1)));
     }
 
     // power enters LF at S3 and leaves it at S4: all chevrons point east, along the route, then all west
