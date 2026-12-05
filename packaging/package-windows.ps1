@@ -55,6 +55,12 @@ if (-not $mainJar) { throw "Main jar not found in $appLibs - did the build run?"
 $version = $mainJar.BaseName -replace '^powsybl-desktop-', '' -replace '-SNAPSHOT$', ''
 Write-Host "==> App version for jpackage: $version"
 
+# OR-Tools (OpenRAO's solver) ships its native libraries as one jar per platform: keep only Windows x64's.
+Write-Host "==> Removing other platforms' OR-Tools jars"
+Get-ChildItem "$appLibs\ortools-*.jar" |
+    Where-Object { $_.Name -notmatch '^ortools-(java|win32-x86-64)-' } |
+    Remove-Item
+
 Write-Host "==> Resolving java.home"
 # java writes -XshowSettings to stderr; merge via cmd so PowerShell doesn't treat it as a terminating error.
 $javaHomeLine = cmd /c "java -XshowSettings:properties -version 2>&1" | Select-String 'java\.home'
