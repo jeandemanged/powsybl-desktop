@@ -170,7 +170,8 @@ exclusion.
 #### Running the packaging scripts
 
 One script per OS under `packaging/`, each running the same pipeline
-(`mvn package` → `jdeps` → `jlink` → user's guide copy → `jpackage --type app-image`):
+(`mvn package` → removal of other platforms' OR-Tools jars → `jdeps` → `jlink` → user's guide copy →
+`jpackage --type app-image`):
 
 **Windows (PowerShell):**
 ```powershell
@@ -229,6 +230,9 @@ paths shown; swap `;` → `:` and backslashes → forward slashes on Linux/macOS
 ```
 mvn clean package -DskipTests
 # -> target/app-libs/powsybl-desktop-<version>.jar + all runtime dependency jars (no javafx-*.jar)
+
+del target\app-libs\ortools-<other platforms>-*.jar
+# -> keep ortools-java and this platform's ortools-<platform> jar (e.g. ortools-win32-x86-64)
 
 jdeps --multi-release 25 --ignore-missing-deps --print-module-deps ^
       --class-path "target/app-libs/*" target/app-libs/powsybl-desktop-<version>.jar

@@ -205,6 +205,10 @@ and some have HTTPS certificate chains `curl` can't verify.
 `packaging/package-windows.ps1`, `package-linux.sh`, `package-macos.sh` (all run by the release workflow):
 `mvn clean package -DskipTests` → `jdeps` → `jlink` (JDK + separately downloaded JavaFX 27 jmods) →
 `jpackage --type app-image`. Full details in `README.md`.
+- After the build, the scripts delete the `ortools-<platform>` jars (OR-Tools, OpenRAO's solver, native libraries
+  shipped as one jar per platform, 11-20 MB each) other than this platform's (Linux and macOS pick it with `uname -m`;
+  Windows is x64 only). Jars themselves are never modified: dependencies bundling every platform's natives in a single
+  jar (JNA, zstd-jni, powsybl-math-native) are shipped as is.
 - Before `jpackage`, the scripts copy the user's guide, if built in `docs/ug/_build` (see `docs/ug/README.md`), to
   `target/app-libs/user-guide` (the PDF and the `html` directory), which lands next to the jar in the app-image.
   `utils/UserGuide` looks for it there (or in `docs/ug/_build` when not packaged), and the Help menu's

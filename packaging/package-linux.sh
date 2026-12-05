@@ -56,6 +56,23 @@ fi
 VERSION="$(basename "$MAIN_JAR" .jar | sed -E 's/^powsybl-desktop-//; s/-SNAPSHOT$//')"
 echo "==> App version for jpackage: $VERSION"
 
+# OR-Tools (OpenRAO's solver) ships its native libraries as one jar per platform: keep only this platform's.
+echo "==> Removing other platforms' OR-Tools jars"
+case "$(uname -m)" in
+    x86_64) ORTOOLS_PLATFORM="linux-x86-64" ;;
+    aarch64) ORTOOLS_PLATFORM="linux-aarch64" ;;
+    *)
+        echo "Unsupported architecture: $(uname -m)" >&2
+        exit 1 ;;
+esac
+for jar in "$APP_LIBS"/ortools-*.jar; do
+    [ -e "$jar" ] || continue
+    case "$(basename "$jar")" in
+        ortools-java-*|"ortools-$ORTOOLS_PLATFORM-"*) ;;
+        *) rm "$jar" ;;
+    esac
+done
+
 JAVA_HOME_RESOLVED="$(java -XshowSettings:properties -version 2>&1 | grep 'java.home' | sed -E 's/.*= *//')"
 JDK_JMODS="$JAVA_HOME_RESOLVED/jmods"
 echo "    JDK jmods: $JDK_JMODS"
