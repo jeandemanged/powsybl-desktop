@@ -59,7 +59,7 @@ The loading columns draw the flow as a percentage of the permanent limit, on a b
 the part beyond 100 % in the alert color, with the acceptable duration of the violated limit. Hover it to read the
 violation. The voltage range columns place the voltage within the limits of the voltage level. The pre-contingency
 columns of a contingency row give the value and loading of the same equipment or bus before the contingency, for
-comparison. See [Violations](violations.md), which uses the same columns for the current state of the network.
+comparison. See [Load Flow Violations](violations.md), which uses the same columns for the current state of the network.
 
 ## What you can do
 

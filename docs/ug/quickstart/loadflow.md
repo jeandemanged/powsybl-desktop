@@ -45,14 +45,14 @@ The computed values are also in the equipment tables: **Tables** > **Lines** for
 
 ## Look at the limit violations
 
-Open **Results** > **Violations**. The **Flows** tab lists the branches loaded beyond their limits, and the
+Open **Results** > **Load Flow Violations**. The **Flows** tab lists the branches loaded beyond their limits, and the
 **Voltages** tab the buses out of their voltage limits.
 
 ![Limit violations after the load flow](../_generated/images/quickstart-loadflow-violations.png)
 
 On SmallGrid, two lines are overloaded. The **Loading** column shows how far beyond its permanent limit each one is,
 and for how long it may stay so (here 1 and 15 minutes). The info button next to the bar opens the details of the
-line's violations, and its limits with the crossed ones highlighted. See [Violations](../views/results/violations.md).
+line's violations, and its limits with the crossed ones highlighted. See [Load Flow Violations](../views/results/violations.md).
 
 The **Voltages** tab is empty: all bus voltages are within the limits of their voltage level.
 
