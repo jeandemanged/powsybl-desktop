@@ -139,6 +139,11 @@ class LogsViewControllerTest extends AbstractHeadlessApplicationTest {
             stage.setScene(new Scene(root));
             return (VirtualFlow<?>) controller.tableView.lookup(".virtual-flow");
         }).get();
+        // the controller gives the table its rows, and scrolls to the newest, only once laid out in the scene: on a
+        // pulse, which waiting for FX events alone doesn't wait for
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(
+                () -> !controller.tableView.getItems().isEmpty() && !controller.tableView.isNeedsLayout()
+                        && flow.getFirstVisibleCell() != null).get());
         WaitForAsyncUtils.waitForFxEvents();
         return flow;
     }
