@@ -253,6 +253,21 @@ public class LimitScalingFormController {
         loading = false;
     }
 
+    /**
+     * Offers {@code contingencyIds} for a specific contingency context, the contingency chosen or typed kept.
+     */
+    public void setContingencyIds(List<String> contingencyIds) {
+        boolean wasLoading = loading;
+        loading = true;
+        try {
+            String value = contingencyComboBox.getValue();
+            contingencyComboBox.setItems(FXCollections.observableArrayList(contingencyIds));
+            contingencyComboBox.setValue(value);
+        } finally {
+            loading = wasLoading;
+        }
+    }
+
     private static Set<String> groupIds(Network network) {
         Set<String> ids = new TreeSet<>();
         for (Branch<?> branch : network.getBranches()) {

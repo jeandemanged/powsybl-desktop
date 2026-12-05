@@ -149,6 +149,22 @@ class ContingenciesControllerTest extends AbstractHeadlessApplicationTest {
         assertFalse(invalidCount.isVisible());
     }
 
+    @Test
+    void aValidContingencyKeepsTheIdAnAnalysisGivesItWhenAnInvalidOneHasItToo() {
+        String lineId = network.getLineStream().findFirst().orElseThrow().getId();
+        mutate(() -> {
+            mainModel.getStudy(network).getContingencyLists().add(new DefaultContingencyList("first", List.of(
+                    Contingency.builder("X").addLine("does-not-exist").build())));
+            mainModel.getStudy(network).getContingencyLists().add(new DefaultContingencyList("second", List.of(
+                    Contingency.builder("X").addLine(lineId).build())));
+        });
+
+        interact(controller.showValidToggle::fire);
+        assertEquals(List.of("X"), shownIds());
+        interact(controller.showInvalidToggle::fire);
+        assertEquals(List.of("X (1)"), shownIds());
+    }
+
     private List<String> shownIds() {
         return controller.contingenciesTableView.getItems().stream().map(Contingency::getId).toList();
     }

@@ -238,7 +238,14 @@ Maven cache may contain unrelated versions.
   `ContingencyElements.contingencies(list, network)` gives what an analysis runs (security, sensitivity, the
   sensitivity checks, the limit scalings' contingency choices), an explicit list's invalid contingencies left out,
   nested `ListOfContingencyLists` included; `contingenciesWithInvalid` keeps them, for what reports them (the view,
-  the CRAC's additions through `CracEdits.resolve`).
+  the CRAC's additions through `CracEdits.resolve`). `ContingencyElements.analysisIds` gives the deduplicated ids an
+  analysis runs, for the contingency choices (sensitivity factors, limit scalings). The view deduplicates the valid
+  contingencies on their own first, then adds the invalid ones: deduplicating them all together would rename a valid
+  contingency whose id an invalid one took first, unlike the analysis (given the valid ones only).
+- The sensitivity analysis refuses factors Open Load Flow would fail on (`SensitivityAnalysisRun.problems`) in its
+  task, before running (`SensitivityAnalysisRun.UnsupportedFactorsException`, shown in an alert by
+  `MainController.onSensitivityAnalysis`), not on the FX thread before starting it: the check needs the contingencies,
+  seconds to evaluate on a large network.
 - Explicit lists pick elements from the network with `ElementPickerDialog` over `ContingencyElements.candidates`, as
   the CRAC view's `ContingencyForm` does; `ContingencyElements.element` gives the element of the picked object's type.
   Switches are hidden until their kind is checked: a node-breaker network has more of them than all the rest.
@@ -248,9 +255,9 @@ Maven cache may contain unrelated versions.
   lists the first `SUMMARY_MAX_ELEMENTS` elements, then their count, since a cell showing all of them (and the column
   fitted to it) would stall the UI.
 - `ContingenciesController` computes the instantiated contingencies (criterion lists evaluated, deduplication,
-  validity) in an `AbstractNetworkTask`, a latest-wins `Service` restarted on every change of the lists (seconds on such
-  a network, after every edit); its result is dropped when the network changed meanwhile. Tests wait for it
-  (`ContingenciesControllerTest.mutate`).
+  validity) off the FX thread, with a `CoalescedNetworkComputation` requested on every change of the lists (seconds on
+  such a network, after every edit; see [threading](threading.md#canonical-patterns)); its result is dropped when the
+  network changed meanwhile. Tests wait for it (`ContingenciesControllerTest.mutate`).
 - JSON import/export: `…/contingency/ContingencyListsIO.java` (Jackson + PowSyBl `ContingencyJsonModule`), kept
   toolkit-free for testing.
 

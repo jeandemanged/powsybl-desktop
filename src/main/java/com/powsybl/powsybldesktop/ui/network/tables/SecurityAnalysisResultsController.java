@@ -72,6 +72,7 @@ import javafx.scene.layout.Region;
 import javafx.stage.Window;
 import org.kordamp.ikonli.javafx.FontIcon;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -97,9 +98,6 @@ import java.util.stream.Collectors;
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public class SecurityAnalysisResultsController extends AbstractDisposableController implements SceneView {
-
-    // JavaFX's (TableColumnHeader): it fits only a column of this width to its content when first shown
-    private static final double DEFAULT_COLUMN_WIDTH = 80;
 
     // most severe first: not converged, then by the worst flow violation, the worst voltage violation, islanding, and
     // the number of elements disconnected
@@ -141,8 +139,8 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
 
     private SceneModel sceneModel;
     private MainModel mainModel;
-    // the result the tables were last fitted to
-    private SecurityAnalysisResult fittedResult;
+    // the result the tables were last fitted to; weak, not to keep a large result once replaced or its network closed
+    private WeakReference<SecurityAnalysisResult> fittedResult = new WeakReference<>(null);
 
     /**
      * The pre-contingency state or a post-contingency one, and its computation status. A failed state has no
@@ -280,12 +278,6 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
                 })
                 .moveBefore("preContingencyValue", "value")
                 .moveBefore("preContingencyVoltageRange", "voltageRange");
-
-        // compact: every column fitted to its content and two-line title, which JavaFX does for a column at its default
-        // width only
-        for (TableView<?> table : tables()) {
-            table.getColumns().forEach(column -> column.setPrefWidth(DEFAULT_COLUMN_WIDTH));
-        }
     }
 
     private List<TableView<?>> tables() {
@@ -644,9 +636,11 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
         flowByContingencyTab.setText(Messages.get("securityAnalysisResults.tab.flowByContingency", flowByContingencyData.size()));
         flowByEquipmentTab.setText(Messages.get("securityAnalysisResults.tab.flowByEquipment", flowByEquipmentData.size()));
         voltageTab.setText(Messages.get("securityAnalysisResults.tab.voltage", voltageData.size()));
-        // a new analysis' rows, not those of an update of the same result: the user's widths kept then
-        if (result != fittedResult) {
-            fittedResult = result;
+        // compact: every column fitted to its content and two-line title (the width given to a column is for no rows).
+        // A new analysis' rows, not those of an update of the same result: the user's widths kept then. A table in a tab
+        // not shown yet is fitted when first shown
+        if (result != fittedResult.get()) {
+            fittedResult = new WeakReference<>(result);
             tables().forEach(TableAutoFitLimiter::fitToContent);
         }
     }

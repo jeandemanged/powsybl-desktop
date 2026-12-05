@@ -79,6 +79,13 @@ class ElementPickerDialogTest extends AbstractHeadlessApplicationTest {
 
         interact(() -> dialog[0].kindCheckBoxes.forEach((kind, checkBox) -> checkBox.setSelected(kind.equals(switchKind))));
         assertEquals(nodeBreaker.getSwitchCount(), dialog[0].listView.getItems().size());
+
+        // checked, then hidden again: not added unseen
+        interact(() -> {
+            dialog[0].selectShownButton.fire();
+            dialog[0].kindCheckBoxes.get(switchKind).setSelected(false);
+        });
+        assertTrue(dialog[0].getResultConverter().call(ButtonType.OK).stream().noneMatch(id -> nodeBreaker.getSwitch(id) != null));
     }
 
     @Test

@@ -109,7 +109,26 @@ public final class SensitivityAnalysisRun {
     }
 
     /**
+     * Thrown by {@link #compute} when Open Load Flow would fail on, or skip, some factors ({@link #problems}): a single
+     * factor it doesn't support fails the whole analysis, so it is refused beforehand, with every reason.
+     */
+    public static final class UnsupportedFactorsException extends Exception {
+        private final List<String> problems;
+
+        UnsupportedFactorsException(List<String> problems) {
+            super(String.join("\n", problems));
+            this.problems = List.copyOf(problems);
+        }
+
+        public List<String> problems() {
+            return problems;
+        }
+    }
+
+    /**
      * Runs the sensitivity analysis, to be called off the FX thread; interrupting the calling thread cancels it.
+     *
+     * @throws UnsupportedFactorsException before running it, when some factors would fail it
      */
     public SensitivityAnalysisResultAndReport compute() throws Exception {
         variantAccess.setWorkingVariant();
@@ -119,6 +138,12 @@ public final class SensitivityAnalysisRun {
                 .withTimestamp()
                 .build();
         List<Contingency> contingencies = ContingencyNames.deduplicate(ContingencyElements.contingencies(contingencyList, network));
+        // here rather than on the FX thread before starting: evaluating the contingencies takes seconds on a large network
+        List<String> problems = problems(network, matrices, variableSets, contingencies.stream().map(Contingency::getId).toList(),
+                parameters.getLoadFlowParameters());
+        if (!problems.isEmpty()) {
+            throw new UnsupportedFactorsException(problems);
+        }
         List<SensitivityFactor> factors = matrices.stream().flatMap(matrix -> matrix.factors().stream()).toList();
         SensitivityAnalysisRunParameters runParameters = SensitivityAnalysisRunParameters.getDefault()
                 .setParameters(parameters)

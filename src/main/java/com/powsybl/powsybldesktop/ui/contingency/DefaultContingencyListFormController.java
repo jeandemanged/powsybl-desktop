@@ -25,6 +25,7 @@ import com.powsybl.powsybldesktop.ui.controls.FormGrid;
 import com.powsybl.powsybldesktop.ui.form.CellFields;
 import com.powsybl.powsybldesktop.ui.form.ElementPickerDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -139,7 +140,12 @@ public class DefaultContingencyListFormController {
             event.getRowValue().idProperty().set(event.getNewValue());
             commitElements();
         });
-        elementNameColumn.setCellValueFactory(cellData -> cellData.getValue().idProperty().map(this::elementName));
+        // again on every network change: the object renamed, removed or created (the binding observes them weakly)
+        elementNameColumn.setCellValueFactory(cellData -> {
+            ContingencyElementRow row = cellData.getValue();
+            return mainModel == null ? Bindings.createStringBinding(() -> elementName(row.getId()), row.idProperty())
+                    : Bindings.createStringBinding(() -> elementName(row.getId()), row.idProperty(), mainModel.updateProperty());
+        });
         removeElementButton.disableProperty().bind(elementsTableView.getSelectionModel().selectedItemProperty().isNull());
         addElementButton.disableProperty().bind(contingenciesTableView.getSelectionModel().selectedItemProperty().isNull());
         addElementsFromNetworkButton.disableProperty().bind(contingenciesTableView.getSelectionModel().selectedItemProperty().isNull());

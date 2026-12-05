@@ -100,6 +100,22 @@ class TableAutoFitLimiterTest extends AbstractHeadlessApplicationTest {
     }
 
     @Test
+    void tableFittedBeforeItsFirstLayoutIsFittedThen() {
+        TableView<String> hidden = new TableView<>();
+        TableColumn<String, String> id = new TableColumn<>("Id");
+        id.setCellValueFactory(features -> new ReadOnlyStringWrapper(features.getValue()));
+        // as a column given a width for no rows
+        id.setPrefWidth(300);
+        hidden.getColumns().add(id);
+        hidden.getItems().add("short");
+        // no skin yet, as a table in a tab never shown
+        interact(() -> TableAutoFitLimiter.fitToContent(hidden));
+        interact(() -> ((VBox) stage.getScene().getRoot()).getChildren().add(hidden));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(id.getWidth() < 150, () -> "id column " + id.getWidth());
+    }
+
+    @Test
     void constrainedTableIsLeftAlone() {
         assertTrue(constrained.getColumns().stream().mapToDouble(TableColumn::getWidth).sum() > 700);
     }

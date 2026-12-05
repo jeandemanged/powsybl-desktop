@@ -19,9 +19,8 @@ import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.contingency.ContingencyListKind;
 import com.powsybl.powsybldesktop.contingency.ContingencyListsIO;
 import com.powsybl.powsybldesktop.contingency.ContingencyNames;
-import com.powsybl.powsybldesktop.core.AbstractNetworkTask;
+import com.powsybl.powsybldesktop.core.CoalescedNetworkComputation;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.core.UnexpectedErrors;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.controls.FileChooserPreferences;
 import com.powsybl.powsybldesktop.ui.controls.TableAutoFitLimiter;
@@ -35,8 +34,6 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.FilteredList;
 import javafx.collections.transformation.SortedList;
-import javafx.concurrent.Service;
-import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
@@ -65,6 +62,7 @@ import java.io.UncheckedIOException;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -153,23 +151,8 @@ public class ContingenciesController extends AbstractDisposableController implem
     private boolean applyingReplace;
 
     // Off the FX thread: evaluating the criterion lists and checking every contingency against the network take seconds
-    // on a large network (a million contingencies or more), after every edit of a list. Restarted on each change, which
-    // drops the result of a computation still running.
-    private final Service<Instantiated> refreshService = new Service<>() {
-        @Override
-        protected Task<Instantiated> createTask() {
-            Network target = network;
-            List<ContingencyList> enabledLists = mainModel.getStudy(target).getContingencyLists().stream()
-                    .filter(list -> enabledProperty(list).get())
-                    .toList();
-            return new AbstractNetworkTask<>(mainModel, target) {
-                @Override
-                protected Instantiated compute() {
-                    return instantiate(target, enabledLists);
-                }
-            };
-        }
-    };
+    // on a large network (a million contingencies or more), after every edit of a list. Set with the scene model.
+    private CoalescedNetworkComputation<Instantiated> refresh;
 
     @FXML
     private void initialize() {
@@ -196,8 +179,6 @@ public class ContingenciesController extends AbstractDisposableController implem
         sorted.comparatorProperty().bind(contingenciesTableView.comparatorProperty());
         contingenciesTableView.setItems(sorted);
         TableAutoFitLimiter.fill(elementsColumn);
-        refreshService.setOnSucceeded(_ -> showInstantiated(refreshService.getValue()));
-        refreshService.setOnFailed(_ -> UnexpectedErrors.report(refreshService.getException()));
         invalidCountLabel.managedProperty().bind(invalidCountLabel.visibleProperty());
         validityFilterToggleGroup.selectedToggleProperty().addListener((_, oldToggle, newToggle) -> {
             // clicking the selected toggle would otherwise leave none selected
@@ -234,6 +215,12 @@ public class ContingenciesController extends AbstractDisposableController implem
     public void setSceneModel(SceneModel sceneModel) {
         this.sceneModel = Objects.requireNonNull(sceneModel);
         this.mainModel = sceneModel.getMainModel();
+        refresh = new CoalescedNetworkComputation<>(mainModel, target -> {
+            List<ContingencyList> enabledLists = mainModel.getStudy(target).getContingencyLists().stream()
+                    .filter(list -> enabledProperty(list).get())
+                    .toList();
+            return () -> instantiate(target, enabledLists);
+        }, (_, result) -> showInstantiated(result));
         listenerManager.listen(sceneModel.networkProperty(), (_, _, newValue) -> refreshForNetwork(newValue));
         refreshForNetwork(sceneModel.getNetwork());
     }
@@ -273,20 +260,23 @@ public class ContingenciesController extends AbstractDisposableController implem
     }
 
     private void refreshInstantiatedTable() {
+        if (refresh == null) {
+            return;
+        }
         if (network == null) {
-            refreshService.cancel();
+            refresh.cancel();
             validContingencyIds = Set.of();
             instantiated.clear();
             instantiatedTitleLabel.setText(Messages.get("contingencies.instantiated.title"));
             invalidCountLabel.setVisible(false);
             return;
         }
-        refreshService.restart();
+        refresh.request(network);
     }
 
     // whether the instantiated contingencies are being computed; for a test to wait for them
     boolean refreshing() {
-        return refreshService.isRunning();
+        return refresh != null && refresh.isPending();
     }
 
     private void showInstantiated(Instantiated result) {
@@ -309,14 +299,15 @@ public class ContingenciesController extends AbstractDisposableController implem
     private record Instantiated(Network network, List<Contingency> contingencies, Set<String> validIds) {
     }
 
+    // The valid ones deduplicated on their own first, as an analysis does (which is given those only): their ids are
+    // then the analysis'. The invalid ones follow, an id taken by a valid one renamed.
     private static Instantiated instantiate(Network network, List<ContingencyList> lists) {
-        List<Contingency> contingencies = ContingencyNames.deduplicate(lists.stream()
+        Map<Boolean, List<Contingency>> byValidity = lists.stream()
                 .flatMap(list -> contingenciesOf(list, network))
-                .toList());
-        Set<String> validIds = contingencies.stream()
-                .filter(contingency -> ContingencyElements.isValid(contingency, network))
-                .map(Contingency::getId)
-                .collect(Collectors.toSet());
+                .collect(Collectors.partitioningBy(contingency -> ContingencyElements.isValid(contingency, network)));
+        List<Contingency> valid = ContingencyNames.deduplicate(byValidity.get(true));
+        List<Contingency> contingencies = ContingencyNames.deduplicate(Stream.concat(valid.stream(), byValidity.get(false).stream()).toList());
+        Set<String> validIds = valid.stream().map(Contingency::getId).collect(Collectors.toSet());
         return new Instantiated(network, contingencies, validIds);
     }
 
@@ -456,7 +447,9 @@ public class ContingenciesController extends AbstractDisposableController implem
 
     @Override
     public void dispose() {
-        refreshService.cancel();
+        if (refresh != null) {
+            refresh.cancel();
+        }
         super.dispose();
     }
 

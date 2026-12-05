@@ -183,9 +183,14 @@ public final class ElementPickerDialog extends Dialog<List<String>> {
         content.setPrefSize(560, 480);
         getDialogPane().setContent(content);
         getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
-        setResultConverter(button -> button == ButtonType.OK
-                ? entries.stream().filter(entry -> entry.checked().get()).map(entry -> entry.candidate().id()).toList()
-                : List.of());
+        // not those of a kind unchecked, hidden: checked before, they would be added unseen
+        setResultConverter(button -> {
+            if (button != ButtonType.OK) {
+                return List.of();
+            }
+            Predicate<Entry> kindShown = kindShown();
+            return entries.stream().filter(entry -> entry.checked().get() && kindShown.test(entry)).map(entry -> entry.candidate().id()).toList();
+        });
     }
 
     /**
@@ -254,17 +259,22 @@ public final class ElementPickerDialog extends Dialog<List<String>> {
     private void applyFilter() {
         searchDelay.stop();
         String text = searchField.getText() == null ? "" : searchField.getText().strip().toLowerCase(Locale.ROOT);
-        // every kind when there's only one
+        Predicate<Entry> kindShown = kindShown();
+        shown.setPredicate(entry -> kindShown.test(entry) && (text.isEmpty() || entry.searchText().contains(text)));
+    }
+
+    // whether an entry's kind is checked; every kind when there's only one
+    private Predicate<Entry> kindShown() {
+        if (kindCheckBoxes.isEmpty()) {
+            return _ -> true;
+        }
         Set<String> kinds = new HashSet<>();
         kindCheckBoxes.forEach((kind, checkBox) -> {
             if (checkBox.isSelected()) {
                 kinds.add(kind);
             }
         });
-        boolean allKinds = kindCheckBoxes.isEmpty();
-        Predicate<Entry> predicate = entry -> (allKinds || kinds.contains(entry.candidate().kind()))
-                && (text.isEmpty() || entry.searchText().contains(text));
-        shown.setPredicate(predicate);
+        return entry -> kinds.contains(entry.candidate().kind());
     }
 
     static String label(ElementCandidate candidate) {

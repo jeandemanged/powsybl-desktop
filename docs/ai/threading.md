@@ -78,7 +78,14 @@ controller only wires it to the `Service`, the notifications and the study.
 (`restart()` drops the previous result); rendering is lazy (only while the diagram is shown).
 `MapController.networkDataService` follows the same shape.
 
-`ContingenciesController.refreshService` (the instantiated contingencies) follows it too.
+**Coalesced computations** — `…/core/CoalescedNetworkComputation.java`: for a view's computation reading the
+network, requested again on every edit of what it depends on (`ContingenciesController`'s instantiated contingencies,
+the contingency ids `SensitivityFactorsController` and `LimitScalingsController` offer). Not latest-wins: a restarted
+`AbstractNetworkTask` keeps the network busy until its work returns, so restarting on every edit (country check boxes
+ticked one after the other, on a network where each evaluation takes seconds) would pile them up and keep analyses and
+edits refused all along. It never restarts a running computation: the requests made meanwhile are coalesced into one
+computation after it (its result dropped), and requests in quick succession wait until they pause (`DELAY`); the first
+request for a network computes at once. Tests wait while `isPending()` (`ContingenciesControllerTest.mutate`).
 
 **Large candidate lists** — `…/ui/form/ElementPickerDialog.java`: given a loader (`ElementPickerDialog.fromNetwork`,
 an `AbstractNetworkTask` reading the network's candidates), the dialog opens at once, disabled with a "reading"

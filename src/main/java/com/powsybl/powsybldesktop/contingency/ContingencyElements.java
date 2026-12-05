@@ -7,6 +7,7 @@
  */
 package com.powsybl.powsybldesktop.contingency;
 
+import com.google.re2j.PatternSyntaxException;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.ContingencyElement;
@@ -17,7 +18,10 @@ import com.powsybl.contingency.list.ListOfContingencyLists;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.powsybldesktop.utils.Messages;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -28,6 +32,8 @@ import java.util.stream.Stream;
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public final class ContingencyElements {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ContingencyElements.class);
 
     private ContingencyElements() {
     }
@@ -83,6 +89,24 @@ public final class ContingencyElements {
      */
     public static List<Contingency> contingenciesWithInvalid(ContingencyList list, Network network) {
         return contingencies(list, network, false);
+    }
+
+    /**
+     * The ids of the contingencies an analysis is given for {@code lists} (the enabled ones), deduplicated as it does
+     * ({@link ContingencyNames#deduplicate}): those offered for a specific contingency context. A list that can't be
+     * evaluated is skipped (an imported list the contingencies view tells about). Slow on a large network: off the FX
+     * thread.
+     */
+    public static List<String> analysisIds(List<ContingencyList> lists, Network network) {
+        List<Contingency> contingencies = new ArrayList<>();
+        for (ContingencyList list : lists) {
+            try {
+                contingencies.addAll(contingencies(list, network));
+            } catch (PowsyblException | IllegalArgumentException | PatternSyntaxException e) {
+                LOGGER.warn("Contingency list '{}' could not be evaluated: {}", list.getName(), e.toString());
+            }
+        }
+        return ContingencyNames.deduplicate(contingencies).stream().map(Contingency::getId).toList();
     }
 
     private static List<Contingency> contingencies(ContingencyList list, Network network, boolean validOnly) {
