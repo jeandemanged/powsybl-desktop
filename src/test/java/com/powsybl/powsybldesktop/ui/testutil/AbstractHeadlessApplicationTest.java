@@ -48,6 +48,8 @@ public abstract class AbstractHeadlessApplicationTest extends ApplicationTest {
 
     // The headless platform never positions a stage, and the primary stage is shared by every test class of a JVM: left
     // at NaN unless an earlier test placed it, it would make every robot click miss, depending on test order.
+    // Likewise a size a test sets is explicit, kept when the next test class sets its scene: sized to the scene start(Stage)
+    // just set (this runs after ApplicationTest's own @BeforeEach), the stage doesn't depend on which test ran before.
     @BeforeEach
     void positionPrimaryStage() {
         Stage stage = FxToolkit.toolkitContext().getRegisteredStage();
@@ -56,6 +58,7 @@ public abstract class AbstractHeadlessApplicationTest extends ApplicationTest {
                 stage.setX(0);
                 stage.setY(0);
             }
+            stage.sizeToScene();
         });
     }
 
