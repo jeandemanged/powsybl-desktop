@@ -78,6 +78,15 @@ controller only wires it to the `Service`, the notifications and the study.
 (`restart()` drops the previous result); rendering is lazy (only while the diagram is shown).
 `MapController.networkDataService` follows the same shape.
 
+`ContingenciesController.refreshService` (the instantiated contingencies) follows it too.
+
+**Large candidate lists** — `…/ui/form/ElementPickerDialog.java`: given a loader (`ElementPickerDialog.fromNetwork`,
+an `AbstractNetworkTask` reading the network's candidates), the dialog opens at once, disabled with a "reading"
+placeholder; a second, plain `Task` builds its entries (search text lower-cased once per candidate, not on every
+search); both are cancelled when the dialog closes. Above `INSTANT_FILTER_MAX` candidates the search applies once the
+typing pauses (`PauseTransition`). Every picker of the network's elements uses the loader (CRAC view, sensitivity
+factors, explicit contingency lists); the sensitivity variable sets, read from the study, are passed as a list.
+
 **Tracked services**: services that must survive a language reload or be cancelled when a network is removed are
 registered on the `NetworkStudy` (`trackComputation`, `trackSearchIndexBuild`), not held only by a controller.
 Controller-owned services are cancelled in the controller's `dispose()`.

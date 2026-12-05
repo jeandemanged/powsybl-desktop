@@ -12,6 +12,7 @@ import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.list.ContingencyList;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.loadflow.LoadFlowParameters;
+import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.contingency.ContingencyNames;
 import com.powsybl.powsybldesktop.network.VariantMultiThreadAccess;
 import com.powsybl.powsybldesktop.utils.Futures;
@@ -117,7 +118,7 @@ public final class SensitivityAnalysisRun {
                 .withMessageTemplate("desktop.sensitivityAnalysis")
                 .withTimestamp()
                 .build();
-        List<Contingency> contingencies = ContingencyNames.deduplicate(contingencyList.getContingencies(network));
+        List<Contingency> contingencies = ContingencyNames.deduplicate(ContingencyElements.contingencies(contingencyList, network));
         List<SensitivityFactor> factors = matrices.stream().flatMap(matrix -> matrix.factors().stream()).toList();
         SensitivityAnalysisRunParameters runParameters = SensitivityAnalysisRunParameters.getDefault()
                 .setParameters(parameters)

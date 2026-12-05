@@ -15,6 +15,7 @@ import com.powsybl.contingency.list.ContingencyList;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.loadflow.LoadFlowParameters;
+import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.contingency.ContingencyNames;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.NetworkStudy;
@@ -84,9 +85,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
  * The current root network's sensitivity factor matrices and variable sets: a list of each, the selected one's form
@@ -240,7 +241,7 @@ public class SensitivityFactorsController extends AbstractDisposableController i
         for (ContingencyList list : study.getContingencyLists()) {
             if (study.contingencyListEnabledProperty(list).get()) {
                 try {
-                    contingencies.addAll(list.getContingencies(root));
+                    contingencies.addAll(ContingencyElements.contingencies(list, root));
                 } catch (PowsyblException | IllegalArgumentException e) {
                     LOGGER.warn("Contingency list '{}' could not be evaluated: {}", list.getName(), e.toString());
                 }
@@ -347,7 +348,10 @@ public class SensitivityFactorsController extends AbstractDisposableController i
 
         ChoiceBox<SensitivityFunctionType> functionTypeBox = choiceBox(SensitivityFunctionType.values(), SensitivityTexts::function, matrix.functionType());
         ElementList functions = new ElementList(Messages.get("sensitivityFactors.matrix.functions"), matrix.functionIds(), this::elementName,
-                () -> SensitivityElements.candidates(network, current[0].functionType()),
+                (title, present) -> {
+                    SensitivityFunctionType type = current[0].functionType();
+                    return pickFromNetwork(title, target -> SensitivityElements.candidates(target, type), present);
+                },
                 ids -> update.accept(current[0].withFunctions(current[0].functionType(), ids)));
         functionTypeBox.valueProperty().addListener((_, _, type) -> update.accept(current[0].withFunctions(type, current[0].functionIds())));
 
@@ -356,7 +360,14 @@ public class SensitivityFactorsController extends AbstractDisposableController i
         variableSetBox.setSelected(matrix.variableSet());
         ElementList variables = new ElementList(Messages.get("sensitivityFactors.matrix.variables"), matrix.variableIds(),
                 id -> current[0].variableSet() ? id : elementName(id),
-                () -> current[0].variableSet() ? variableSetCandidates() : SensitivityElements.candidates(network, current[0].variableType()),
+                (title, present) -> {
+                    if (current[0].variableSet()) {
+                        // the study's variable sets: read on the FX thread
+                        return pick(title, variableSetCandidates(), present);
+                    }
+                    SensitivityVariableType type = current[0].variableType();
+                    return pickFromNetwork(title, target -> SensitivityElements.candidates(target, type), present);
+                },
                 ids -> update.accept(current[0].withVariables(current[0].variableType(), ids, current[0].variableSet())));
         variableTypeBox.valueProperty().addListener((_, _, type) ->
                 update.accept(current[0].withVariables(type, current[0].variableIds(), current[0].variableSet())));
@@ -600,6 +611,12 @@ public class SensitivityFactorsController extends AbstractDisposableController i
         return new ElementPickerDialog(formHost.getScene().getWindow(), title, candidates, present).showAndWait().orElse(List.of());
     }
 
+    // the network's candidates read off the FX thread
+    private List<String> pickFromNetwork(String title, Function<Network, List<ElementCandidate>> candidates, Set<String> present) {
+        return new ElementPickerDialog(formHost.getScene().getWindow(), title, ElementPickerDialog.fromNetwork(mainModel, network, candidates), present, Set.of())
+                .showAndWait().orElse(List.of());
+    }
+
     /**
      * An editable list of element ids: added from a picker, removed by selection.
      */
@@ -607,7 +624,10 @@ public class SensitivityFactorsController extends AbstractDisposableController i
         private final ListView<String> listView = new ListView<>();
         private final VBox node;
 
-        ElementList(String title, List<String> ids, Function<String, String> name, Supplier<List<ElementCandidate>> candidates,
+        /**
+         * @param picker the ids picked, given the list's title and the ids already in it
+         */
+        ElementList(String title, List<String> ids, Function<String, String> name, BiFunction<String, Set<String>, List<String>> picker,
                     Consumer<List<String>> onChange) {
             listView.getItems().setAll(ids);
             listView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
@@ -621,7 +641,7 @@ public class SensitivityFactorsController extends AbstractDisposableController i
             });
             Button add = new Button(Messages.get("sensitivityFactors.add.elements"));
             add.setOnAction(_ -> {
-                List<String> picked = pick(title, candidates.get(), new HashSet<>(listView.getItems()));
+                List<String> picked = picker.apply(title, new HashSet<>(listView.getItems()));
                 if (!picked.isEmpty()) {
                     listView.getItems().addAll(picked);
                     onChange.accept(List.copyOf(listView.getItems()));

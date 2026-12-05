@@ -114,8 +114,8 @@ resources package. Tables, editors and detail views: [editing.md](editing.md); d
   `MapController.applyTheme` (see [diagrams-and-map.md](diagrams-and-map.md#basemap)).
   `AppTheme.resolveColor` resolves a theme variable to a CSS color for such pages (the themes' manifests lack the
   background colors).
-- `styles.css` adjusts the themes' metrics for a data-heavy desktop app: every table and tree is dense (AtlantaFX's
-  `dense` values: 2em rows), and toolbar buttons and separators are compacted so that the main toolbar fits a usual
+- `styles.css` adjusts the themes' metrics for a data-heavy desktop app: every table, tree and list is dense
+  (AtlantaFX's `dense` values: 2em rows; lists include the combo box popups and the pickers' checklists), and toolbar buttons and separators are compacted so that the main toolbar fits a usual
   window width. In-cell editors (`.table-cell .text-field`/`.choice-box`) are drawn as bordered fields, which the
   themes make transparent, so that editable cells stand out; the edit flashes are an outline around a tint. Its
   `.root` maps the few Modena variables ControlsFX's stylesheets use to theme colors.
@@ -130,7 +130,10 @@ resources package. Tables, editors and detail views: [editing.md](editing.md); d
   (generic, tables, status markers, then one section per view), with a short comment saying where it is used and why,
   and apply it with `getStyleClass().add(...)` / `styleClass="..."`. Padding that varies per instance of a shared class
   stays a layout property (`<padding><Insets/></padding>`, as for the `map-overlay` panels).
-- Shared classes: `section-title`, `detail-title`, `right-aligned-column`, `centered-column`, `no-header-table`,
+- Label/field forms are `ui/controls/FormGrid`s: labels in a column never truncated, fields filling the rest, each
+  row on a common baseline, fields compacted by the `form-grid` class (the contingency list forms, the limit scaling
+  criteria).
+- Shared classes: `section-title`, `form-grid`, `detail-title`, `right-aligned-column`, `centered-column`, `no-header-table`,
   `edit-error`/`edit-success`, `icon-button`, `stepper-button`, `container-link`, `alert-label`/`alert-icon`,
   `severity-marker`, `map-overlay`, `notification-*`; the search field's `:no-match` pseudo-class. Table cell buttons
   usable while the network is busy carry `CopyButtons.NON_EDITING_BUTTON` (see

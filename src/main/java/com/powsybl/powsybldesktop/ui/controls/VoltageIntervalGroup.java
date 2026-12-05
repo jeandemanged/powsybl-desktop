@@ -9,16 +9,16 @@ package com.powsybl.powsybldesktop.ui.controls;
 
 import com.powsybl.iidm.criteria.VoltageInterval;
 import com.powsybl.powsybldesktop.utils.Messages;
-import javafx.scene.Node;
+import javafx.geometry.VPos;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.GridPane;
 
 /**
- * A titled nominal voltage interval of an equipment criterion (contingency lists, limit scalings): low and high
- * bounds, each optional and inclusive or not. {@code onCommit} is told of every committed change.
+ * A labeled nominal voltage interval of an equipment criterion (contingency lists, limit scalings), a row of a
+ * {@link FormGrid}: low and high bounds, each optional and inclusive or not, their fields aligned one above the other.
+ * {@code onCommit} is told of every committed change.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
@@ -27,22 +27,31 @@ public final class VoltageIntervalGroup {
     private final CheckBox lowClosedCheckBox = new CheckBox(Messages.get("contingencies.criterion.voltage.inclusive"));
     private final TextField highField = new TextField();
     private final CheckBox highClosedCheckBox = new CheckBox(Messages.get("contingencies.criterion.voltage.inclusive"));
-    private final Node root;
+    private final Label label;
+    private final GridPane bounds = new GridPane();
 
     public VoltageIntervalGroup(String titleKey, Runnable onCommit) {
+        label = new Label(Messages.get(titleKey));
         lowClosedCheckBox.setSelected(true);
         highClosedCheckBox.setSelected(true);
-        HBox lowBox = new HBox(4, new Label(Messages.get("contingencies.criterion.voltage.lowBound")), lowField, lowClosedCheckBox);
-        HBox highBox = new HBox(4, new Label(Messages.get("contingencies.criterion.voltage.highBound")), highField, highClosedCheckBox);
-        root = new VBox(4, new Label(Messages.get(titleKey)), lowBox, highBox);
+        lowField.setPrefColumnCount(8);
+        highField.setPrefColumnCount(8);
+        bounds.setHgap(8);
+        bounds.setVgap(4);
+        bounds.addRow(0, new Label(Messages.get("contingencies.criterion.voltage.lowBound")), lowField, lowClosedCheckBox);
+        bounds.addRow(1, new Label(Messages.get("contingencies.criterion.voltage.highBound")), highField, highClosedCheckBox);
+        bounds.getChildren().forEach(node -> GridPane.setValignment(node, VPos.BASELINE));
         commitOnChange(lowField, onCommit);
         commitOnChange(highField, onCommit);
         lowClosedCheckBox.selectedProperty().addListener((_, _, _) -> onCommit.run());
         highClosedCheckBox.selectedProperty().addListener((_, _, _) -> onCommit.run());
     }
 
-    public Node root() {
-        return root;
+    /**
+     * Adds the interval as a row of {@code grid}, a {@link FormGrid}.
+     */
+    public void addTo(GridPane grid) {
+        FormGrid.addRow(grid, label, bounds, false);
     }
 
     public void setValue(VoltageInterval interval) {

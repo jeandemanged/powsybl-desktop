@@ -14,6 +14,7 @@ import com.powsybl.contingency.list.ContingencyList;
 import com.powsybl.iidm.network.Container;
 import com.powsybl.iidm.network.LimitType;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.contingency.ContingencyNames;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.NetworkStudy;
@@ -329,7 +330,7 @@ public class LimitScalingsController extends AbstractDisposableController implem
         NetworkStudy study = study();
         List<ContingencyList> lists = study.getContingencyLists().stream().filter(list -> study.contingencyListEnabledProperty(list).get()).toList();
         try {
-            return ContingencyNames.deduplicate(lists.stream().flatMap(list -> list.getContingencies(network).stream()).toList()).stream()
+            return ContingencyNames.deduplicate(lists.stream().flatMap(list -> ContingencyElements.contingencies(list, network).stream()).toList()).stream()
                     .map(Contingency::getId)
                     .sorted()
                     .toList();

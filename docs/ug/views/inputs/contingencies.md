@@ -16,8 +16,10 @@ The view has three parts:
   checkbox telling whether it is enabled;
 - bottom left, the form of the selected list;
 - right, **Instantiated Contingencies** (with their count): the contingencies that the enabled lists create on the
-  network, duplicates removed, with the columns **Name**, **Elements** (the equipment lost) and **Valid** (checked
-  when every element exists in the network).
+  network, duplicates removed, with the columns **Name**, **Elements** (the equipment lost) and **Valid** (a green
+  check when every element exists in the network, a red cross otherwise). The number of invalid contingencies, if
+  any, shows in red next to the title: they are left out of the analyses. **All**, **Valid** and **Invalid** above
+  the table choose which contingencies it shows.
 
 ![A line criterion list and its contingencies](../../_generated/images/quickstart-sa-contingencies.png)
 
@@ -36,21 +38,28 @@ The view has three parts:
 ### Explicit list form
 
 - **Name** of the list.
-- A table of contingencies (**Id**, **Elements**), with buttons to add and remove a contingency.
-- The elements of the selected contingency (**Type**, **Id**), with **Add Element** and a remove button.
+- **Contingencies** (**Id**, **Elements**), with buttons to add an empty contingency, to add contingencies
+  **From Network…** (one per network element picked) and to remove the selected one. **Elements** lists the first
+  ten elements of a contingency, then how many more it has.
+- **From Network…** opens the same picker as the [sensitivity factors](sensitivity_factors.md#pick-the-functions-and-variables)'
+  **Add…**. Switches are hidden at first, as a node-breaker network has more of them than all other equipment: check
+  **Switch** in **Kinds** to list them.
+- **Elements** of the selected contingency (**Type**, **Id**, and **Name** in the network, "(not in the network)"
+  when missing), with buttons to add an element to type in, to add elements **From Network…** and to remove the
+  selected one.
 
 ### Criterion list form
 
 - **Name** of the list.
+- **Equipment Type**, for injection criterion lists only.
 - Countries: **Country** for the equipment with a single country criterion (injections, transformers), or
   **Country (Side 1)** and **Country (Side 2)** for lines, tie lines and HVDC lines.
 - Nominal voltages: **Nominal Voltage** for injections and tie lines, or **Nominal Voltage (Side 1)**,
   **(Side 2)** (and **(Side 3)** for three-winding transformers) for the others. Each is an interval with a
   **Low Bound (kV)** and a **High Bound (kV)**, each with an **Inclusive** checkbox.
-- **Equipment Type**, for injection criterion lists only.
+- **Regex**: a regular expression the equipment id must match.
 - **Property Criteria**: a table of conditions on equipment properties, with the columns **Key**, **Values**
   (comma-separated), **Equipment To Check** and **Side To Check**.
-- **Regex**: a regular expression the equipment id must match.
 
 An empty criterion doesn't filter: a new criterion list, with all criteria empty, selects every equipment of its kind.
 

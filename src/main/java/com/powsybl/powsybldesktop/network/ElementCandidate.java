@@ -11,8 +11,9 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.VscConverterStation;
 import com.powsybl.powsybldesktop.utils.Messages;
 
+import java.util.HashMap;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.stream.Stream;
 
 /**
@@ -26,10 +27,21 @@ public record ElementCandidate(String id, String name, String kind) {
      * The candidates of {@code identifiables}, with their kind.
      */
     public static List<ElementCandidate> of(Stream<? extends Identifiable<?>> identifiables) {
-        return identifiables.map(identifiable -> new ElementCandidate(identifiable.getId(), identifiable.getNameOrId(), kind(identifiable))).toList();
+        // each kind's label looked up once: a large network has over a million candidates
+        Map<String, String> labels = new HashMap<>();
+        return identifiables.map(identifiable -> new ElementCandidate(identifiable.getId(), identifiable.getNameOrId(),
+                labels.computeIfAbsent(kindKey(identifiable), ElementCandidate::label))).toList();
     }
 
-    private static String kind(Identifiable<?> identifiable) {
+    /**
+     * The kind of the switches, which outnumber all other candidates of a node-breaker network.
+     */
+    public static String switchKind() {
+        return label("switch");
+    }
+
+    // the message key of its kind, or its IIDM type when it has none
+    private static String kindKey(Identifiable<?> identifiable) {
         String key = switch (identifiable.getType()) {
             case LINE -> "line";
             case TIE_LINE -> "tieLine";
@@ -48,6 +60,10 @@ public record ElementCandidate(String id, String name, String kind) {
             case SWITCH -> "switch";
             default -> null;
         };
-        return key == null ? Objects.toString(identifiable.getType()) : Messages.get("desktop.common.equipment." + key);
+        return key == null ? "#" + identifiable.getType() : key;
+    }
+
+    private static String label(String kindKey) {
+        return kindKey.startsWith("#") ? kindKey.substring(1) : Messages.get("desktop.common.equipment." + kindKey);
     }
 }

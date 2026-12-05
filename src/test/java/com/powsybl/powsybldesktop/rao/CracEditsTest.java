@@ -16,6 +16,7 @@ import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
+import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.utils.Messages;
 import org.junit.jupiter.api.Test;
 
@@ -77,7 +78,7 @@ class CracEditsTest {
     void addsContingencies() {
         Crac crac = CracEdits.newCrac("c", null, List.of("curative"));
         assertEquals("Contingency 1", CracEdits.newContingencyId(crac, "Contingency"));
-        Contingency contingency = CracEdits.addContingency(crac, "Contingency 1", " ", List.of(CracEdits.element(network.getLine("L1"))));
+        Contingency contingency = CracEdits.addContingency(crac, "Contingency 1", " ", List.of(ContingencyElements.element(network.getLine("L1"))));
         // OpenRAO names it by its id
         assertEquals(Optional.of("Contingency 1"), contingency.getName());
         assertEquals(ContingencyElementType.LINE, contingency.getElements().getFirst().getType());
@@ -85,14 +86,14 @@ class CracEditsTest {
         assertEquals(Messages.get("cracEdits.contingency.exists", "Contingency 1"),
                 assertThrows(IllegalArgumentException.class, () -> CracEdits.addContingency(crac, "Contingency 1", null, List.of())).getMessage());
         // a voltage level can't be a contingency element
-        assertThrows(IllegalArgumentException.class, () -> CracEdits.element(network.getVoltageLevel("VL1")));
+        assertThrows(IllegalArgumentException.class, () -> ContingencyElements.element(network.getVoltageLevel("VL1")));
     }
 
     @Test
     void changesTheElementsInPlace() {
         Crac crac = RaoTestCases.crac(network);
         Contingency contingency = crac.getContingency(RaoTestCases.CONTINGENCY);
-        CracEdits.setElements(contingency, List.of(CracEdits.element(network.getLine("L1")), CracEdits.element(network.getLoad("LD2"))));
+        CracEdits.setElements(contingency, List.of(ContingencyElements.element(network.getLine("L1")), ContingencyElements.element(network.getLoad("LD2"))));
 
         assertSame(contingency, crac.getContingency(RaoTestCases.CONTINGENCY));
         assertSame(contingency, crac.getFlowCnec("L1 curative").getState().getContingency().orElseThrow());
@@ -109,7 +110,7 @@ class CracEditsTest {
         // unchanged: no rename
         assertSame(referenced, CracEdits.rename(crac, referenced, RaoTestCases.CONTINGENCY + " ", ""));
 
-        Contingency free = CracEdits.addContingency(crac, "free", null, List.of(CracEdits.element(network.getLine("L1"))));
+        Contingency free = CracEdits.addContingency(crac, "free", null, List.of(ContingencyElements.element(network.getLine("L1"))));
         assertTrue(CracEdits.references(crac, "free").isEmpty());
         assertThrows(IllegalArgumentException.class, () -> CracEdits.rename(crac, free, RaoTestCases.CONTINGENCY, null));
         Contingency renamed = CracEdits.rename(crac, free, "renamed", "Renamed");
@@ -161,7 +162,7 @@ class CracEditsTest {
         Crac crac = CracEdits.newCrac("c", null, List.of());
         Contingency contingency = CracEdits.addContingency(crac, "c", null, List.of());
         assertEquals(Optional.of(Messages.get("cracEdits.contingency.empty")), CracEdits.contingencyProblem(network, contingency));
-        CracEdits.setElements(contingency, List.of(CracEdits.element(network.getLine("L1"))));
+        CracEdits.setElements(contingency, List.of(ContingencyElements.element(network.getLine("L1"))));
         assertEquals(Optional.empty(), CracEdits.contingencyProblem(network, contingency));
         network.getLine("L1").remove();
         assertEquals(Optional.of(Messages.get("crac.missingElements", "L1")), CracEdits.contingencyProblem(network, contingency));

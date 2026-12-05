@@ -32,6 +32,7 @@ import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.crac.api.threshold.BranchThreshold;
 import com.powsybl.openrao.data.crac.api.threshold.Threshold;
+import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.contingency.ContingencyNames;
 import com.powsybl.powsybldesktop.core.AbstractNetworkTask;
 import com.powsybl.powsybldesktop.core.MainModel;
@@ -500,15 +501,18 @@ public class CracController extends AbstractDisposableController implements Scen
 
     // the ids of the branches picked; overridable by a test, which can't answer a modal dialog
     List<String> pickBranches(String title) {
-        return new ElementPickerDialog(detailsHost.getScene().getWindow(), title, ElementCandidate.of(network.getBranchStream().map(branch -> (Identifiable<?>) branch)), Set.of())
-                .showAndWait().orElse(List.of());
+        return new ElementPickerDialog(detailsHost.getScene().getWindow(), title,
+                ElementPickerDialog.fromNetwork(mainModel, network, target -> ElementCandidate.of(target.getBranchStream().map(branch -> (Identifiable<?>) branch))),
+                Set.of(), Set.of()).showAndWait().orElse(List.of());
     }
 
     // the ids of the network objects picked to be added to a contingency; overridable by a test, which can't answer a
     // modal dialog
     List<String> pickContingencyElements(Set<String> present) {
+        // switches, which outnumber everything else on a node-breaker network, only once asked for
         return new ElementPickerDialog(detailsHost.getScene().getWindow(), Messages.get("crac.contingency.addElements.title"),
-                ElementCandidate.of(CracElements.contingencyElementCandidates(network)), present).showAndWait().orElse(List.of());
+                ElementPickerDialog.fromNetwork(mainModel, network, target -> ElementCandidate.of(ContingencyElements.candidates(target))),
+                present, Set.of(ElementCandidate.switchKind())).showAndWait().orElse(List.of());
     }
 
     private void cnecDetails(Cnec<?> cnec, List<String[]> rows) {
@@ -695,7 +699,8 @@ public class CracController extends AbstractDisposableController implements Scen
         List<Contingency> contingencies = new ArrayList<>();
         for (ContingencyList list : lists) {
             try {
-                contingencies.addAll(list.getContingencies(network));
+                // the invalid ones too: CracEdits.resolve tells them, skipped
+                contingencies.addAll(ContingencyElements.contingenciesWithInvalid(list, network));
             } catch (PowsyblException | IllegalArgumentException e) {
                 LOGGER.warn("Contingency list '{}' could not be evaluated: {}", list.getName(), e.toString());
             }
@@ -860,7 +865,8 @@ public class CracController extends AbstractDisposableController implements Scen
     // answer a modal dialog
     List<String> pickRangeActionElements(RangeActionEdits.Type type, Set<String> present) {
         return new ElementPickerDialog(detailsHost.getScene().getWindow(), Messages.get("crac.rangeAction.pick.title", type.label()),
-                ElementCandidate.of(RangeActionEdits.elementCandidates(network, type)), present).showAndWait().orElse(List.of());
+                ElementPickerDialog.fromNetwork(mainModel, network, target -> ElementCandidate.of(RangeActionEdits.elementCandidates(target, type))),
+                present, Set.of()).showAndWait().orElse(List.of());
     }
 
     // the country of a counter-trade; overridable by a test
@@ -880,8 +886,10 @@ public class CracController extends AbstractDisposableController implements Scen
 
     // the ids of the network elements picked to be acted on; overridable by a test, which can't answer a modal dialog
     List<String> pickActionElements(Set<String> present) {
+        // switches shown: topological actions are the most common
         return new ElementPickerDialog(detailsHost.getScene().getWindow(), Messages.get("crac.networkAction.addActions.title"),
-                ElementCandidate.of(NetworkActionEdits.elementCandidates(network)), present).showAndWait().orElse(List.of());
+                ElementPickerDialog.fromNetwork(mainModel, network, target -> ElementCandidate.of(NetworkActionEdits.elementCandidates(target))),
+                present, Set.of()).showAndWait().orElse(List.of());
     }
 
     // ----- import, export, removal -----

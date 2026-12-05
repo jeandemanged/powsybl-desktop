@@ -7,6 +7,7 @@
   SPDX-License-Identifier: MPL-2.0
 -->
 
+<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
@@ -15,9 +16,13 @@
 <?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.control.TableColumn?>
 <?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.ToggleGroup?>
 <?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
@@ -66,17 +71,48 @@
                 <SplitPane dividerPositions="0.45" orientation="VERTICAL">
                     <items>
                         <ListView fx:id="contingencyListsListView"/>
-                        <StackPane fx:id="formHost"/>
+                        <StackPane fx:id="formHost" alignment="TOP_LEFT">
+                            <padding>
+                                <Insets bottom="8.0" left="8.0" right="8.0" top="8.0"/>
+                            </padding>
+                        </StackPane>
                     </items>
                 </SplitPane>
-                <VBox spacing="4">
+                <VBox spacing="6">
+                    <padding>
+                        <Insets bottom="8.0" left="8.0" right="8.0" top="8.0"/>
+                    </padding>
                     <children>
-                        <Label fx:id="instantiatedTitleLabel" text="%contingencies.instantiated.title"/>
+                        <HBox alignment="CENTER_LEFT" spacing="8">
+                            <children>
+                                <Label fx:id="instantiatedTitleLabel" styleClass="section-title" text="%contingencies.instantiated.title"/>
+                                <Label fx:id="invalidCountLabel" styleClass="contingencies-invalid-count">
+                                    <tooltip>
+                                        <Tooltip text="%contingencies.invalid.tooltip" wrapText="true" maxWidth="400"/>
+                                    </tooltip>
+                                </Label>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <fx:define>
+                                    <ToggleGroup fx:id="validityFilterToggleGroup"/>
+                                </fx:define>
+                                <HBox>
+                                    <children>
+                                        <ToggleButton fx:id="showAllToggle" mnemonicParsing="false" selected="true" styleClass="small,left-pill"
+                                                      text="%contingencies.filter.all" toggleGroup="$validityFilterToggleGroup"/>
+                                        <ToggleButton fx:id="showValidToggle" mnemonicParsing="false" styleClass="small,center-pill"
+                                                      text="%contingencies.filter.valid" toggleGroup="$validityFilterToggleGroup"/>
+                                        <ToggleButton fx:id="showInvalidToggle" mnemonicParsing="false" styleClass="small,right-pill"
+                                                      text="%contingencies.filter.invalid" toggleGroup="$validityFilterToggleGroup"/>
+                                    </children>
+                                </HBox>
+                            </children>
+                        </HBox>
                         <TableView fx:id="contingenciesTableView" VBox.vgrow="ALWAYS">
                             <columns>
                                 <TableColumn fx:id="nameColumn" text="%desktop.common.column.name"/>
                                 <TableColumn fx:id="elementsColumn" text="%contingencies.column.elements"/>
-                                <TableColumn fx:id="validColumn" text="%contingencies.column.valid"/>
+                                <TableColumn fx:id="validColumn" prefWidth="70.0" resizable="false" styleClass="centered-column,contingencies-valid-column"
+                                             text="%contingencies.column.valid"/>
                             </columns>
                         </TableView>
                     </children>

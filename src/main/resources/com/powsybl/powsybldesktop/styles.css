@@ -56,6 +56,14 @@
     -fx-padding: 4px;
 }
 
+/* Fields of a FormGrid (contingency list forms, limit scaling criteria): less padding than the themes' (8px 12px), so
+   that a form of several rows fits beside the tables, at the same font size (unlike AtlantaFX's "small"). */
+.form-grid .text-field,
+.form-grid .choice-box,
+.form-grid .button {
+    -fx-padding: 4px 8px 4px 8px;
+}
+
 /* Warning text and icon next to a value (TableColumnSupport voltage violations, map's unreachable basemap label). */
 .alert-label {
     -fx-text-fill: -color-warning-fg;
@@ -149,6 +157,12 @@
 
 .tree-view .tree-cell {
     -fx-padding: 0.25em 0 0.25em 0;
+}
+
+/* Every list too (AtlantaFX's "dense" list value): the contingency lists, the element pickers, the country pickers'
+   popups... */
+.list-view .list-cell {
+    -fx-cell-size: 2em;
 }
 
 /* The row cell itself too, so anything a row renders outside its table cells uses the same font. */
@@ -583,6 +597,30 @@
 /* The limit a violation crossed, in an OperationalLimitsPane limits table */
 .table-row-cell.limit-crossed {
     -fx-background-color: -color-warning-muted;
+}
+
+/* ===== Contingencies view (contingencies-view.fxml) ===== */
+
+/* Count of the instantiated contingencies tripping an element missing from the network, next to the table title. */
+.contingencies-invalid-count {
+    -fx-text-fill: -color-danger-fg;
+    -fx-font-weight: bold;
+}
+
+/* Valid column of the instantiated contingencies (centered-column cells): its header centered above the icons too. */
+.column-header.contingencies-valid-column > .label {
+    -fx-alignment: CENTER;
+}
+
+/* Valid column of the instantiated contingencies: a green check or a red cross. */
+.contingency-valid {
+    -fx-icon-color: -color-success-fg;
+    -fx-icon-size: 16px;
+}
+
+.contingency-invalid {
+    -fx-icon-color: -color-danger-fg;
+    -fx-icon-size: 16px;
 }
 
 /* ===== Equipment detail views (ui/network/detail, equipment-detail-view.fxml) ===== */

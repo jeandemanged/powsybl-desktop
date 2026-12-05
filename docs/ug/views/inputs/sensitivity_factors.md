@@ -66,9 +66,10 @@ The form tells which variables are not found in the network or are not injection
 ### Pick the functions and variables
 
 Click **Add…** under a list: a dialog lists the network's equipment the type applies to, without the ones already in
-the list. Type in the search field to filter them by id, name or kind; checked elements stay checked while the search
-changes. **Select shown** and **Unselect shown** check or uncheck all the listed ones. Click **OK** to add the checked
-elements.
+the list (on a large network, it first shows that it is reading them). Type in the search field to filter them by id,
+name or kind (on a large network, the list updates once you pause typing); **Kinds**, when there are several, has a
+check box per kind: only the checked kinds are listed. Checked elements stay checked while the search changes. **Select shown** and **Unselect shown**
+check or uncheck all the listed ones. Click **OK** to add the checked elements.
 
 ![Picking equipment](../../_generated/images/quickstart-sensi-pick-generators.png)
 

@@ -43,6 +43,7 @@ import com.powsybl.powsybldesktop.limitscaling.LimitScalingTexts;
 import com.powsybl.powsybldesktop.limitscaling.LimitScalings;
 import com.powsybl.powsybldesktop.limitscaling.OlfLimitScalingSupport;
 import com.powsybl.powsybldesktop.ui.controls.CountryGroup;
+import com.powsybl.powsybldesktop.ui.controls.FormGrid;
 import com.powsybl.powsybldesktop.ui.controls.SearchableCheckComboBox;
 import com.powsybl.powsybldesktop.ui.controls.VoltageIntervalGroup;
 import com.powsybl.powsybldesktop.utils.Messages;
@@ -62,6 +63,7 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
@@ -442,8 +444,10 @@ public class LimitScalingFormController {
         for (int i = 0; i < voltageGroups.size() && i < intervals.size(); i++) {
             voltageGroups.get(i).setValue(intervals.get(i));
         }
-        countryGroups.forEach(group -> criterionEditor.getChildren().add(group.root()));
-        voltageGroups.forEach(group -> criterionEditor.getChildren().add(group.root()));
+        GridPane grid = FormGrid.create();
+        countryGroups.forEach(group -> group.addTo(grid));
+        voltageGroups.forEach(group -> group.addTo(grid));
+        criterionEditor.getChildren().add(grid);
         criterionRebuilder = previous -> rebuildCriterion(kind, previous.getName(),
                 countryGroups.stream().map(CountryGroup::getChecked).toList(),
                 voltageGroups.stream().map(VoltageIntervalGroup::toInterval).toList());

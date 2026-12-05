@@ -20,6 +20,7 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.contingency.ContingencyNames;
 import com.powsybl.powsybldesktop.core.AbstractNetworkTask;
 import com.powsybl.powsybldesktop.core.MainModel;
@@ -712,7 +713,7 @@ public class MainController extends AbstractDisposableController {
         if (matrices.isEmpty()) {
             message = Messages.get("main.sensitivityAnalysis.noFactors", Messages.get("main.toolbar.sensitivityFactors"));
         } else {
-            List<String> contingencyIds = ContingencyNames.deduplicate(contingencyList.getContingencies(network)).stream().map(Contingency::getId).toList();
+            List<String> contingencyIds = ContingencyNames.deduplicate(ContingencyElements.contingencies(contingencyList, network)).stream().map(Contingency::getId).toList();
             List<String> problems = SensitivityAnalysisRun.problems(network, matrices, variableSets, contingencyIds, loadFlowParameters);
             if (problems.isEmpty()) {
                 return true;
