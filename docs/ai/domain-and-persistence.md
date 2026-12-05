@@ -70,7 +70,9 @@ Maven cache may contain unrelated versions.
   network to thread-local variants while running; `SecurityAnalysisRun.prepare` makes that switch itself beforehand on
   the FX thread (`…/network/VariantMultiThreadAccess.java`), setting the FX thread's and the task's working variant,
   and `restoreVariantAccess` undoes it once the computation is over (also after a cancel, once the future completes),
-  so that the FX thread can still read the network meanwhile. The desktop code otherwise never uses variants.
+  so that the FX thread can still read the network meanwhile. Other network tasks running meanwhile (diagrams, tables,
+  ...) set on their own thread the working variant the FX thread saw at their creation (`AbstractNetworkTask`), or
+  they'd fail ("Variant index not set for current thread"). The desktop code otherwise never uses variants.
 - Sensitivity analysis: `…/sensitivity/SensitivityAnalysisRun.java` (`SensitivityAnalysis.runAsync`), the same way:
   contingencies resolved like the security analysis', variant switch through `VariantMultiThreadAccess` (Open Load
   Flow's AC sensitivity analysis is multi-threaded when its thread count is above 1). Users define factors as
