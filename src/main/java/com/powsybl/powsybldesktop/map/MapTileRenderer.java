@@ -50,8 +50,23 @@ public final class MapTileRenderer {
 
     static final int TILE_SIZE = 256;
 
-    private static final Color LAND_COLOR = new Color(0xF2EFE9);
-    private static final Color BORDER_COLOR = new Color(0x9E9E9E);
+    /**
+     * The offline basemap's land and border colors, for a light or a dark application theme; its sea is map.js'
+     * (SEA_COLOR, DARK_SEA_COLOR).
+     */
+    public enum CountryColors {
+        LIGHT(new Color(0xF2EFE9), new Color(0x9E9E9E)),
+        DARK(new Color(0x2F343B), new Color(0x5F6670));
+
+        private final Color land;
+        private final Color border;
+
+        CountryColors(Color land, Color border) {
+            this.land = land;
+            this.border = border;
+        }
+    }
+
     private static final Stroke BORDER_STROKE = new BasicStroke(1);
     private static final Stroke LINE_STROKE = new BasicStroke((float) MapNetworkData.LINE_WEIGHT, BasicStroke.CAP_ROUND,
             BasicStroke.JOIN_ROUND);
@@ -116,13 +131,13 @@ public final class MapTileRenderer {
 
     /**
      * @param data the network to draw, null for none
-     * @param showCountries whether to draw the offline basemap
+     * @param countries the colors to draw the offline basemap in, null not to draw it
      * @param shownViolations the violations marked by warning bubbles
      * @param showFlows whether to draw flow chevrons and highlight overloaded lines
      * @param ratio device pixels per CSS pixel: the tile is drawn {@code 256 * ratio} pixels wide
      * @return the tile as PNG, or null when it would be fully transparent
      */
-    public static byte[] render(MapNetworkData data, boolean showCountries, Set<String> hiddenBaseVoltages,
+    public static byte[] render(MapNetworkData data, CountryColors countries, Set<String> hiddenBaseVoltages,
                                 Set<MapViolationLayer> shownViolations, boolean showFlows, int zoom, int tileX, int tileY,
                                 double ratio) throws IOException {
         int pixels = (int) Math.ceil(TILE_SIZE * ratio);
@@ -137,8 +152,8 @@ public final class MapTileRenderer {
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             g.scale(ratio, ratio);
             g.translate(-originX, -originY);
-            if (showCountries) {
-                drawn = drawCountries(g, CountriesHolder.COUNTRIES, scale, originX, originY);
+            if (countries != null) {
+                drawn = drawCountries(g, CountriesHolder.COUNTRIES, countries, scale, originX, originY);
             }
             if (data != null && data.grid() != null) {
                 drawn |= drawNetwork(g, image, data, hiddenBaseVoltages, showFlows, scale, originX, originY, ratio);
@@ -197,7 +212,8 @@ public final class MapTileRenderer {
     }
 
     // Countries don't overlap, so even-odd filling leaves exactly the holes (e.g. Lesotho in South Africa) unfilled.
-    private static boolean drawCountries(Graphics2D g, Countries countries, double scale, double originX, double originY) {
+    private static boolean drawCountries(Graphics2D g, Countries countries, CountryColors colors, double scale, double originX,
+                                         double originY) {
         double margin = 1 / scale;
         double minX = originX / scale - margin;
         double minY = originY / scale - margin;
@@ -218,9 +234,9 @@ public final class MapTileRenderer {
         if (empty) {
             return false;
         }
-        g.setColor(LAND_COLOR);
+        g.setColor(colors.land);
         g.fill(path);
-        g.setColor(BORDER_COLOR);
+        g.setColor(colors.border);
         g.setStroke(BORDER_STROKE);
         g.draw(path);
         return true;

@@ -294,7 +294,8 @@ class LogsViewControllerTest extends AbstractHeadlessApplicationTest {
         LogsViewController.MessageCell multiLine = messageCell("line one\nline two\nline three");
         LogsViewController.MessageCell tooLong = messageCell("too long ".repeat(200));
 
-        assertTrue(multiLine.getHeight() > 2 * singleLine.getHeight());
+        // three lines: well over one line's row, which the theme pads (2em) while a multi-line cell has no vertical padding
+        assertTrue(multiLine.getHeight() > 1.5 * singleLine.getHeight());
         assertEquals(singleLine.getHeight(), tooLong.getHeight());
         assertNull(singleLine.getTooltip());
         assertNull(multiLine.getTooltip());

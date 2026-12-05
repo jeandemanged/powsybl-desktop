@@ -11,6 +11,7 @@ import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.RecentStudies;
 import com.powsybl.powsybldesktop.notification.Notification;
 import com.powsybl.powsybldesktop.parameters.ParametersConfigFile;
+import com.powsybl.powsybldesktop.ui.theme.AppTheme;
 import com.powsybl.powsybldesktop.utils.LanguagePreferences;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.animation.PauseTransition;
@@ -46,6 +47,7 @@ public class MainApplication extends Application {
     @Override
     public void start(Stage stage) {
         LanguagePreferences.applyPersisted();
+        AppTheme.applyPersisted();
         MainModel mainModel = new MainModel(RecentStudies.persisted());
         Optional<Notification> parametersLoadError = ParametersConfigFile.load(mainModel.getParametersModel(), ParametersConfigFile.defaultPath());
         // only once the main view listens to notifications, for the error to pop up

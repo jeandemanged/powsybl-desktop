@@ -43,6 +43,7 @@ import com.powsybl.powsybldesktop.ui.network.detail.EquipmentDetails;
 import com.powsybl.powsybldesktop.ui.network.edit.ContainerCreations;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
 import com.powsybl.powsybldesktop.ui.network.search.SearchBoxController;
+import com.powsybl.powsybldesktop.ui.theme.AppTheme;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
 import com.powsybl.powsybldesktop.ui.window.SeparateWindows;
@@ -194,10 +195,9 @@ public class MapController extends AbstractDisposableController implements Scene
                             border-radius: 50%%;
                             box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff;
                         }
-                        /* an element's violations, below its name, in the warning bubbles' color */
+                        /* an element's violations, below its name, in the theme's danger and warning colors
+                           (PAGE_THEME_CSS) */
                         .tooltip-title { font-weight: bold; }
-                        .tooltip-violation { color: #d32f2f; }
-                        .tooltip-violation.contingency { color: #e65100; }
                     </style>
                     <script>%s</script>
                 </head>
@@ -206,6 +206,27 @@ public class MapController extends AbstractDisposableController implements Scene
                     <script>%s</script>
                 </body>
             </html>
+            """;
+
+    // The page's part of the application theme (applyTheme, map.js' setTheme): Leaflet's controls (zoom and fit to
+    // network buttons, attribution) and the tooltips in the theme's colors (%1$s background, %2$s subtle background,
+    // %3$s text, %4$s muted text, %5$s border, %6$s link, %7$s danger, %8$s warning), the container (behind OSM tiles
+    // still loading) in its subtle background. The offline basemap's colors follow the theme being dark or not.
+    private static final String PAGE_THEME_CSS = """
+            .leaflet-container { background: %2$s; }
+            .leaflet-bar { border-color: %5$s; }
+            .leaflet-bar a, .leaflet-bar a:hover, .leaflet-bar a:focus { background-color: %1$s; color: %3$s; border-bottom-color: %5$s; }
+            .leaflet-bar a:hover { background-color: %2$s; }
+            .leaflet-bar a.leaflet-disabled { background-color: %2$s; color: %4$s; }
+            .leaflet-container .leaflet-control-attribution { background: %1$s; color: %4$s; }
+            .leaflet-control-attribution a { color: %6$s; }
+            .leaflet-tooltip { background-color: %1$s; border-color: %5$s; color: %3$s; }
+            .leaflet-tooltip-top:before { border-top-color: %5$s; }
+            .leaflet-tooltip-bottom:before { border-bottom-color: %5$s; }
+            .leaflet-tooltip-left:before { border-left-color: %5$s; }
+            .leaflet-tooltip-right:before { border-right-color: %5$s; }
+            .tooltip-violation { color: %7$s; }
+            .tooltip-violation.contingency { color: %8$s; }
             """;
 
     /** One core is left to the FX thread. */
@@ -335,6 +356,8 @@ public class MapController extends AbstractDisposableController implements Scene
     private SceneModel sceneModel;
     private MainModel mainModel;
     private boolean engineLoaded;
+    // the application theme is dark: the offline basemap is drawn in dark colors
+    private boolean darkTheme;
     // on the classpath, JSObject resolves to JDK 25's jdk.jsobject, deprecated for removal, rather than JavaFX's own copy
     @SuppressWarnings("removal")
     private JSObject jsWindow;
@@ -369,6 +392,7 @@ public class MapController extends AbstractDisposableController implements Scene
                 engineLoaded = true;
                 jsWindow.call("addNetworkLayer");
                 jsWindow.call("addFitToNetworkControl", Messages.get("map.fitToNetwork"));
+                applyTheme(AppTheme.current());
                 applyBasemap();
                 invalidateMapSize();
                 refresh();
@@ -410,6 +434,22 @@ public class MapController extends AbstractDisposableController implements Scene
         }
     }
 
+    // map.js sets the page's theme style and the offline basemap's sea color, and redraws the network tiles, drawing the
+    // offline basemap in the theme's colors (requestTile)
+    private void applyTheme(AppTheme theme) {
+        if (theme == null) {
+            return;
+        }
+        darkTheme = theme.isDark();
+        if (engineLoaded) {
+            String css = PAGE_THEME_CSS.formatted(AppTheme.resolveColor("-color-bg-default"), AppTheme.resolveColor("-color-bg-subtle"),
+                    AppTheme.resolveColor("-color-fg-default"), AppTheme.resolveColor("-color-fg-muted"),
+                    AppTheme.resolveColor("-color-border-default"), AppTheme.resolveColor("-color-accent-fg"),
+                    AppTheme.resolveColor("-color-danger-fg"), AppTheme.resolveColor("-color-warning-fg"));
+            jsWindow.call("setTheme", darkTheme, css);
+        }
+    }
+
     // map.js redraws the network tiles, which draw the offline basemap or not
     private void applyBasemap() {
         basemapUnreachableLabel.setVisible(false);
@@ -441,6 +481,7 @@ public class MapController extends AbstractDisposableController implements Scene
             }
         });
         listenerManager.listen(mainModel.updateProperty(), (_, _, _) -> refresh());
+        listenerManager.listen(AppTheme.currentProperty(), (_, _, newValue) -> applyTheme(newValue));
         createBaseVoltageCheckBoxes();
         createViolationCheckBoxes();
         showFlowsCheckBox.setSelected(showFlows);
@@ -613,14 +654,15 @@ public class MapController extends AbstractDisposableController implements Scene
             return;
         }
         MapNetworkData data = networkData;
-        boolean showCountries = basemapComboBox.getValue() == Basemap.OFFLINE;
+        MapTileRenderer.CountryColors countries = basemapComboBox.getValue() != Basemap.OFFLINE ? null
+                : darkTheme ? MapTileRenderer.CountryColors.DARK : MapTileRenderer.CountryColors.LIGHT;
         Set<String> hidden = hiddenBaseVoltages;
         Set<MapViolationLayer> violations = shownViolations;
         boolean flows = showFlows;
         pendingTiles.put(id, tileExecutor.submit(() -> {
             String url = "";
             try {
-                url = renderTile(data, showCountries, hidden, violations, flows, zoom, x, y, ratio);
+                url = renderTile(data, countries, hidden, violations, flows, zoom, x, y, ratio);
             } catch (RuntimeException e) {
                 // the executor would keep it in the tile's future, which nobody reads
                 UnexpectedErrors.report(e);
@@ -631,10 +673,10 @@ public class MapController extends AbstractDisposableController implements Scene
         }));
     }
 
-    private static String renderTile(MapNetworkData data, boolean showCountries, Set<String> hidden, Set<MapViolationLayer> violations,
-                                     boolean showFlows, int zoom, int x, int y, double ratio) {
+    private static String renderTile(MapNetworkData data, MapTileRenderer.CountryColors countries, Set<String> hidden,
+                                     Set<MapViolationLayer> violations, boolean showFlows, int zoom, int x, int y, double ratio) {
         try {
-            byte[] png = MapTileRenderer.render(data, showCountries, hidden, violations, showFlows, zoom, x, y, ratio);
+            byte[] png = MapTileRenderer.render(data, countries, hidden, violations, showFlows, zoom, x, y, ratio);
             return png == null ? "" : "data:image/png;base64," + Base64.getEncoder().encodeToString(png);
         } catch (IOException e) {
             LOGGER.error(e.getMessage(), e);

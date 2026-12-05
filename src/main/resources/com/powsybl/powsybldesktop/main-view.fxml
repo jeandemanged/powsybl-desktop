@@ -37,6 +37,7 @@
                                 <RadioMenuItem fx:id="languageFrenchItem" mnemonicParsing="false" onAction="#onLanguageFrench" text="Français" toggleGroup="$languageToggleGroup" />
                             </items>
                         </Menu>
+                        <Menu fx:id="themeMenu" mnemonicParsing="false" text="%main.menu.theme"/>
                         <Menu fx:id="windowsMenu" mnemonicParsing="false" text="%main.menu.windows"/>
                         <Menu mnemonicParsing="false" text="%main.menu.help">
                             <items>

@@ -39,7 +39,7 @@
                 </ToggleButton>
                 <ToggleButton fx:id="warnToggleButton" mnemonicParsing="false" toggleGroup="$levelToggleGroup">
                     <graphic>
-                        <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="16" iconColor="darkorange"/>
+                        <FontIcon iconLiteral="mdi2a-alert-outline" iconSize="16" styleClass="alert-icon"/>
                     </graphic>
                     <tooltip>
                         <Tooltip text="%logs.filter.warn"/>
@@ -47,7 +47,7 @@
                 </ToggleButton>
                 <ToggleButton fx:id="errorToggleButton" mnemonicParsing="false" toggleGroup="$levelToggleGroup">
                     <graphic>
-                        <FontIcon iconLiteral="mdi2a-alert-circle-outline" iconSize="16" iconColor="red"/>
+                        <FontIcon iconLiteral="mdi2a-alert-circle-outline" iconSize="16" styleClass="error-icon"/>
                     </graphic>
                     <tooltip>
                         <Tooltip text="%logs.filter.error"/>

@@ -24,6 +24,13 @@ when one looks wrong, snapshot it rather than reason from the source (see
 
 - Diagrams are SVG produced off the FX thread by `SubstationDiagramRenderer` / `NetworkAreaDiagramRenderer` and
   injected by `DiagramPaneController` (zoom, fit, PNG/SVG export) into an HTML shell in a `WebView`.
+- The page follows the application's theme (`DiagramPaneController.applyTheme`, on each page load and, through
+  `ContainerDiagram`'s listener on `AppTheme.currentProperty`, on each theme change): a `style#appTheme` element in the
+  page's head sets its background to the theme's and, in a dark theme, redraws in the theme's text colors what PowSyBl's
+  SLD and NAD stylesheets draw in black or other dark colors (labels, switches, quantities, the NAD's text halos),
+  voltage level colors kept. Its rules are prefixed with `#svgContainer` to win over the SVG's own `<style>`. A PowSyBl
+  upgrade adding dark-colored classes needs them added there. Exports draw the SVG alone, so stay as PowSyBl styles
+  them, on white.
 - PNG export (copy/save) never snapshots the `WebView`, which would give only the viewport at screen resolution:
   `DiagramPaneController.rasterize` has the page draw the whole SVG on a canvas at 2x its pixel size (longest side
   capped at 8192 px by scaling down, never cropping) and hand back `toDataURL` through a bridge object. It is
@@ -146,6 +153,9 @@ substation/line position extensions are WGS84 latitude/longitude degrees and are
 - **`invalidateSize()` on WebView width/height changes** (`MapController`): Leaflet caches the container size at
   init, while the view still has its FXML placeholder size. Until the user pans or zooms, the restored or fitted view
   is applied again on each resize (a small network fitted to the early size zoomed in far too much).
+- **Empty network tiles hidden** (`onTileRendered` in `map.js`): a tile with nothing to draw is an `img` without
+  `src`, which WebKit outlines with a gray frame, a grid of tile-sized boxes over empty areas (stark on the dark
+  offline sea).
 - **No Leaflet vector layers**: its SVG and canvas renderers are moved by `translate3d` while zooming. Search markers
   are DOM markers; the position edit overlay is a canvas laid over the map container, redrawn on every move.
 
@@ -164,6 +174,11 @@ route edit are refused by `NetworkChanges.apply`.
   attribution required (https://www.naturalearthdata.com/about/terms-of-use/). Every feature's only property is
   `{"country": <ISO 3166 alpha-2>}`, a powsybl `Country` constant, except its 3 territories without code, whose
   properties are empty (`{}`, no key): any other code, an empty one included, fails loading.
+- It follows the application theme: `MapTileRenderer.CountryColors` (`LIGHT`/`DARK`, the land and borders, chosen by
+  `MapController.requestTile` from `AppTheme`) and map.js' `SEA_COLOR`/`DARK_SEA_COLOR`. `MapController.applyTheme`, on
+  page load and on each theme change (`AppTheme.currentProperty`), calls map.js' `setTheme(dark, css)`: a `style#appTheme`
+  element styling Leaflet's controls (zoom, fit to network, attribution) and the tooltips in the theme's colors, and,
+  when darkness changes, the sea color and a network redraw. OpenStreetMap tiles stay as served (no dark variant).
 - `MapTileRenderer.countryAt` reads the country of a place from that basemap, whichever basemap is shown; "New
   substation here" proposes it, falling back to the network's only country (at sea, or in a territory without code).
 - To regenerate it: take `geojson/ne_50m_admin_0_countries.geojson` of https://github.com/nvkelso/natural-earth-vector

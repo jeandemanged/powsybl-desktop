@@ -10,7 +10,7 @@
 - Classpath application: there is no `module-info.java`; `javafx-maven-plugin` runs
   `com.powsybl.powsybldesktop.MainApplication`; the jar manifest main class is `Launcher`.
 - Main libraries: PowSyBl (`powsybl-dependencies` BOM, see [domain-and-persistence.md](domain-and-persistence.md)), ControlsFX,
-  Ikonli (Material Design 2), Lucene, Logback, Jackson (via PowSyBl), Leaflet webjar (build-time only, see
+  AtlantaFX (themes, see [ui-conventions.md](ui-conventions.md#styling-and-icons)), Ikonli (Material Design 2), Lucene, Logback, Jackson (via PowSyBl), Leaflet webjar (build-time only, see
   [diagrams-and-map.md](diagrams-and-map.md#leaflet-in-a-webview)), AutoService (annotation processor).
 
 ## Commands

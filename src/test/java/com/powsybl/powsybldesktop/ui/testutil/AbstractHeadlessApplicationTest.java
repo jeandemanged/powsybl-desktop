@@ -7,12 +7,16 @@
  */
 package com.powsybl.powsybldesktop.ui.testutil;
 
+import com.powsybl.powsybldesktop.ui.theme.AppTheme;
 import javafx.scene.input.Clipboard;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.testfx.api.FxToolkit;
 import org.testfx.framework.junit5.ApplicationTest;
+
+import java.util.concurrent.TimeoutException;
 
 /**
  * Base class for JavaFX component tests: boots the toolkit against JavaFX's built-in headless Glass
@@ -30,6 +34,16 @@ public abstract class AbstractHeadlessApplicationTest extends ApplicationTest {
         System.setProperty("prism.order", "sw");
         System.setProperty("java.awt.headless", "true");
         System.setProperty("glass.platform", "Headless");
+    }
+
+    // Every test runs under the application's default theme, as the application does (MainApplication), so that what
+    // depends on styling (sizes, styles.css' theme colors) is tested as shown. Applied on the FX thread, waited for,
+    // before start(Stage) builds the scene: called elsewhere, the stylesheet change would be deferred and the first
+    // nodes styled without the theme's variables.
+    @BeforeAll
+    static void applyDefaultTheme() throws TimeoutException {
+        FxToolkit.registerPrimaryStage();
+        FxToolkit.setupFixture(AppTheme.DEFAULT::apply);
     }
 
     // The headless platform never positions a stage, and the primary stage is shared by every test class of a JVM: left

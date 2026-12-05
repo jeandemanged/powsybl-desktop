@@ -65,6 +65,7 @@ used, so tests of `core` start the toolkit with `Platform.startup`.
 | `ui/notification` | Overlay popup and history panel (`NotificationOverlay`, `NotificationView`, `NotificationsController`) |
 | `ui/report` | Report viewer (`ReportsController`, `ReportNodeViewController`, `ReportNodeTreeCell`) |
 | `ui/logs`, `ui/memory`, `ui/about` | Logs view, small secondary windows |
+| `ui/theme` | `AppTheme`: the AtlantaFX themes of the Theme menu, applied as the user agent stylesheet and persisted with the Java Preferences API |
 | `ui/study` | File > Save Study / Load Study / Recent Studies: `StudyCommands`, `SaveStudyDialog` |
 
 `src/main/java-templates/…/util/PowsyblDesktopVersion.java` is filled in at build time by the

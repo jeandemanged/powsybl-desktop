@@ -216,8 +216,12 @@ osmLayer.on('tileload', function () {
 osmLayer.on('tileerror', function () {
     window.controller.onTileLoad(false);
 });
-// sea color behind the offline basemap's countries, drawn in the network tiles; OSM tiles cover it
+// sea color behind the offline basemap's countries, drawn in the network tiles, with a light or a dark application
+// theme (setTheme); OSM tiles cover it
 var SEA_COLOR = '#aad3df';
+var DARK_SEA_COLOR = '#1c2b36';
+var darkTheme = false;
+var basemap = null;
 var HOVER_THROTTLE_MS = 32;
 
 // The network, and the offline basemap, are drawn by MapController into tiles, on background threads: drawn
@@ -290,6 +294,8 @@ function onTileRendered(id, url) {
     }
     if (!url) {
         tile.removeAttribute('src');
+        // hidden: WebKit outlines an img without source, a tile-sized gray frame (e.g. on the dark offline sea)
+        tile.style.visibility = 'hidden';
         finish();
         return;
     }
@@ -299,6 +305,7 @@ function onTileRendered(id, url) {
         // unless refreshed again meanwhile, the newer image then being the one to show
         if (tile.networkTileId === id) {
             tile.src = url;
+            tile.style.visibility = '';
         }
         finish();
     };
@@ -328,13 +335,38 @@ function redrawNetwork() {
 }
 
 function setBasemap(name) {
+    basemap = name;
     if (name === 'offline') {
         map.removeLayer(osmLayer);
     } else {
         osmLayer.addTo(map);
     }
-    map.getContainer().style.background = name === 'offline' ? SEA_COLOR : '';
+    applySeaColor();
     redrawNetwork();
+}
+
+function applySeaColor() {
+    map.getContainer().style.background = basemap === 'offline' ? (darkTheme ? DARK_SEA_COLOR : SEA_COLOR) : '';
+}
+
+// The application theme, from MapController: whether it is dark (the offline basemap's colors), and the CSS styling
+// Leaflet's controls and the tooltips in its colors, in a style element of its own replaced at each change.
+function setTheme(dark, css) {
+    var style = document.getElementById('appTheme');
+    if (!style) {
+        style = document.createElement('style');
+        style.id = 'appTheme';
+        document.head.appendChild(style);
+    }
+    style.textContent = css;
+    if (dark !== darkTheme) {
+        darkTheme = dark;
+        applySeaColor();
+        // the offline basemap's land and borders are drawn in the network tiles
+        if (basemap === 'offline') {
+            redrawNetwork();
+        }
+    }
 }
 
 // A single shared tooltip, re-anchored whenever the hovered element changes. Hover and clicks are hit-tested by

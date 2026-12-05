@@ -84,7 +84,9 @@ class CellFieldsTest extends AbstractHeadlessApplicationTest {
         });
         table.getColumns().setAll(List.of(nameColumn, valueColumn));
         table.getItems().setAll(rows);
-        stage.setScene(new Scene(table, 400, 300));
+        Scene scene = new Scene(table, 400, 300);
+        scene.getStylesheets().add(getClass().getResource("/com/powsybl/powsybldesktop/styles.css").toExternalForm());
+        stage.setScene(scene);
         stage.show();
     }
 

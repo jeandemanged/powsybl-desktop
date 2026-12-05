@@ -53,6 +53,7 @@ import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.diagram.DiagramPaneController;
 import com.powsybl.powsybldesktop.ui.network.detail.EquipmentDetails;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
+import com.powsybl.powsybldesktop.ui.theme.AppTheme;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SeparateWindows;
 import com.powsybl.powsybldesktop.utils.Messages;
@@ -227,6 +228,7 @@ public final class ContainerDiagram extends AbstractDisposableController {
             listenerManager.listen(parametersModel.nadParametersRevisionProperty(), (_, _, _) -> refresh());
         }
         listenerManager.listen(mainModel.updateProperty(), (_, _, _) -> refresh());
+        listenerManager.listen(AppTheme.currentProperty(), (_, _, newValue) -> pane.applyTheme(newValue));
         // GUI parameters also hold e.g. the map basemap: only a decimals change is worth re-rendering
         decimals = parametersModel.getGuiParameters().getDecimals();
         listenerManager.listen(parametersModel.guiParametersRevisionProperty(), (_, _, _) -> {

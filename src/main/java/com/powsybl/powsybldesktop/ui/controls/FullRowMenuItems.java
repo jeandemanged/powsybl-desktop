@@ -46,8 +46,9 @@ public final class FullRowMenuItems {
     // as wide as its natural width or its row's, the menu's: the widest entry's, so the menu doesn't grow from it
     private static final class RowLabel extends Label {
 
-        // modena's .menu-item padding (4 5 4 5), plus its .menu-item > .label right padding (0.5em)
-        private static final String PADDING = "-fx-padding: 0.333333em 0.91777em 0.333333em 0.41777em;";
+        // the AtlantaFX themes' .menu-item padding (6px 12px), plus their .menu-item > .label right padding (1em, at
+        // their 14px font size)
+        private static final String PADDING = "-fx-padding: 6px 26px 6px 12px;";
 
         // a new width of the row changes this preferred width, cached until a layout is requested
         private final InvalidationListener rowResized = _ -> requestLayout();
