@@ -60,11 +60,11 @@ percentage of its permanent limit, with a bar:
 
 When an object has several violations, the most severe one is shown (shortest acceptable duration first, then
 highest percentage); otherwise, the highest loading over its sides and limits. The info button before the bar opens
-the list of all the object's violations and limits, as in the [Violations](../../results/violations.md) view.
+the list of all the object's violations and limits, as in the [Load Flow Violations](../../results/violations.md) view.
 
 Loadings and violations are computed when the network is loaded, after each load flow and when the limit
 scalings change, not after edits: see
-[Violations](../../results/violations.md).
+[Load Flow Violations](../../results/violations.md).
 
 ### Voltage Range column
 

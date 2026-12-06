@@ -32,18 +32,20 @@ import com.powsybl.iidm.network.IdentifiableType;
 import com.powsybl.powsybldesktop.contingency.ContingencyListKind;
 import com.powsybl.powsybldesktop.contingency.PropertyCriterionRow;
 import com.powsybl.powsybldesktop.ui.controls.CountryGroup;
+import com.powsybl.powsybldesktop.ui.controls.FormGrid;
 import com.powsybl.powsybldesktop.ui.controls.VoltageIntervalGroup;
 import com.powsybl.powsybldesktop.ui.form.CellFields;
+import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.ChoiceBox;
+import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.GridPane;
 import javafx.util.StringConverter;
 import javafx.util.converter.DefaultStringConverter;
 
@@ -78,10 +80,7 @@ public class CriterionListFormController {
     private TextField nameField;
 
     @FXML
-    private VBox criteriaContainer;
-
-    @FXML
-    private HBox identifiableTypeBox;
+    private GridPane criteriaGrid;
 
     @FXML
     private ChoiceBox<IdentifiableType> identifiableTypeChoiceBox;
@@ -116,6 +115,7 @@ public class CriterionListFormController {
 
     @FXML
     private void initialize() {
+        FormGrid.configure(criteriaGrid);
         propertyCriteriaTableView.setItems(propertyRows);
         propertyKeyColumn.setCellValueFactory(cellData -> cellData.getValue().keyProperty());
         CellFields.textColumn(propertyKeyColumn, new DefaultStringConverter(), _ -> true, CellFields.RowKey.ITEM);
@@ -157,10 +157,7 @@ public class CriterionListFormController {
         populateFromList(list);
         propertyRows.setAll(list.getPropertyCriteria().stream().map(PropertyCriterionRow::new).toList());
         regexField.setText(list.getRegexCriterion() == null ? "" : list.getRegexCriterion().getRegex());
-        boolean showType = kind.hasIdentifiableTypePicker();
-        identifiableTypeBox.setVisible(showType);
-        identifiableTypeBox.setManaged(showType);
-        if (showType) {
+        if (kind.hasIdentifiableTypePicker()) {
             identifiableTypeChoiceBox.setItems(FXCollections.observableArrayList(ContingencyListKind.INJECTION_TYPES));
             identifiableTypeChoiceBox.getSelectionModel().select(list.getIdentifiableType());
             identifiableTypeChoiceBox.valueProperty().addListener((_, _, _) -> commit());
@@ -171,10 +168,15 @@ public class CriterionListFormController {
         this.onReplace = onReplace;
     }
 
+    // one row each: name, equipment type (injections only), countries, nominal voltages, regex
     private void buildCriteriaControls() {
-        criteriaContainer.getChildren().clear();
+        criteriaGrid.getChildren().clear();
         countryGroups.clear();
         voltageGroups.clear();
+        FormGrid.addRow(criteriaGrid, new Label(Messages.get("desktop.common.column.name")), nameField);
+        if (kind.hasIdentifiableTypePicker()) {
+            FormGrid.addRow(criteriaGrid, new Label(Messages.get("contingencies.criterion.identifiableType")), identifiableTypeChoiceBox, false);
+        }
         Runnable onCommit = this::commit;
         if (kind.countryArity() == 1) {
             countryGroups.add(new CountryGroup("desktop.common.column.country", onCommit));
@@ -190,8 +192,9 @@ public class CriterionListFormController {
                 voltageGroups.add(new VoltageIntervalGroup(indexedVoltageKeys[i], onCommit));
             }
         }
-        countryGroups.forEach(group -> criteriaContainer.getChildren().add(group.root()));
-        voltageGroups.forEach(group -> criteriaContainer.getChildren().add(group.root()));
+        countryGroups.forEach(group -> group.addTo(criteriaGrid));
+        voltageGroups.forEach(group -> group.addTo(criteriaGrid));
+        FormGrid.addRow(criteriaGrid, new Label(Messages.get("contingencies.criterion.regex")), regexField);
     }
 
     private void populateFromList(AbstractEquipmentCriterionContingencyList list) {

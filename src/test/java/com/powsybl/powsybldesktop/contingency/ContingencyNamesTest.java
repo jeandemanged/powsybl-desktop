@@ -8,10 +8,12 @@
 package com.powsybl.powsybldesktop.contingency;
 
 import com.powsybl.contingency.Contingency;
+import com.powsybl.contingency.ContingencyBuilder;
 import com.powsybl.contingency.list.LineCriterionContingencyList;
 import com.powsybl.ieeecdf.converter.IeeeCdfNetworkFactory;
 import com.powsybl.iidm.network.Line;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.powsybldesktop.utils.Messages;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -34,6 +36,19 @@ class ContingencyNamesTest {
         Contingency contingency = Contingency.builder("c").addLine(line.getId()).addLine("does-not-exist").build();
 
         assertEquals("LINE:Named line, LINE:does-not-exist", ContingencyNames.elementsSummary(contingency, network));
+    }
+
+    @Test
+    void elementsSummaryOfManyElementsListsTheFirstOnesThenTheirCount() {
+        ContingencyBuilder builder = Contingency.builder("many");
+        network.getLineStream().forEach(line -> builder.addLine(line.getId()));
+        Contingency contingency = builder.build();
+        int hidden = network.getLineCount() - ContingencyNames.SUMMARY_MAX_ELEMENTS;
+        assertTrue(hidden > 0);
+
+        String summary = ContingencyNames.elementsSummary(contingency, network);
+        assertEquals(ContingencyNames.SUMMARY_MAX_ELEMENTS, summary.split("LINE:").length - 1);
+        assertTrue(summary.endsWith(", " + Messages.get("contingencies.elements.more", hidden)), summary);
     }
 
     @Test

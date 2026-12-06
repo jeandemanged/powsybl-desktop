@@ -16,11 +16,13 @@ not apply, or only partly, some of them. The **Permanent Limit** and the loading
 state, and the **Limit Scaling** column, giving the factor of the crossed limit, is shown.
 
 Four tabs, each giving its number of rows. In every tab the pre-contingency rows (named **Pre-contingency**) come
-first, then the others, most severe first.
+first, then the others, most severe first. The columns fit their content, with their titles on two lines, and fit
+again when a new analysis is run.
 
 ### Contingencies
 
-One row per state: the pre-contingency situation and each contingency.
+One row per state: the pre-contingency situation and each contingency. The contingencies that didn't converge come
+first, then by most severe flow violation, most severe voltage violation, islanding, and most elements disconnected.
 
 - **Contingency**, and **Status** of its computation: **Converged**, **No Impact**, **Max Iteration Reached**,
   **Solver Failed**, **Failed** or **No Calculation**. A state that didn't converge is marked, has no violations and
@@ -28,6 +30,16 @@ One row per state: the pre-contingency situation and each contingency.
 - **Flow Violations** (number of equipment with a flow violation) and **Voltage Violations** (number of buses with a
   voltage violation).
 - **Worst Flow Violation** (the most loaded equipment) and **Worst Loading**.
+- **Worst Voltage Violation** (the voltage level of the most severe voltage violation) and **Worst Voltage Range**,
+  its voltage within the voltage level's limits, drawn as in the **Voltages** tab.
+- **Distributed Active Power (MW)**: the active power the load flow distributed among the generators or loads to
+  balance the state (the losses, and for a contingency the active power it lost).
+- **Islanding**: an icon when the contingency splits the network. Its tooltip gives the connected and synchronous
+  components created.
+- **Lost Load (MW)** and **Lost Generation (MW)**: the load and generation active power the contingency disconnected,
+  "-" when none.
+- **Disconnected Elements**: the number of elements the contingency disconnected besides its own (e.g. the equipment
+  of a voltage level it isolated). When there are some, the info button lists them, with their type, id and name.
 
 ![The Contingencies tab](../../_generated/images/quickstart-sa-results.png)
 
@@ -59,7 +71,7 @@ The loading columns draw the flow as a percentage of the permanent limit, on a b
 the part beyond 100 % in the alert color, with the acceptable duration of the violated limit. Hover it to read the
 violation. The voltage range columns place the voltage within the limits of the voltage level. The pre-contingency
 columns of a contingency row give the value and loading of the same equipment or bus before the contingency, for
-comparison. See [Violations](violations.md), which uses the same columns for the current state of the network.
+comparison. See [Load Flow Violations](violations.md), which uses the same columns for the current state of the network.
 
 ## What you can do
 

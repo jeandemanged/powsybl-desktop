@@ -84,7 +84,8 @@ public record ApplicationParameters(Map<String, Properties> networkImport,
                         .setReactivePowerUnit("MVAr")
                         .setCurrentUnit("A")
                         .setBusesLegendAdded(true)
-                        .setTooltipEnabled(true))
+                        .setTooltipEnabled(true)
+                        .setFeederInfosIntraMargin(2))
                 .setLayoutParameters(new LayoutParameters()
                         .setThreeWindingsTransformerFeederInfoMode(LayoutParameters.ThreeWindingsTransformerFeederInfoMode.ONLY_INSIDE_VOLTAGE_LEVEL));
         parameters.setDisplayCurrent(true).setDisplayArrowForCurrent(false).setDisplayPermanentLimitPercentage(true).setDisplayWithAbs(true);

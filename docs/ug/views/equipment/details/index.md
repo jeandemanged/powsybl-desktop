@@ -203,7 +203,7 @@ limits.
 - Edit the limits in place: the permanent limit name and value, and each temporary limit's name, value, acceptable duration
   and fictitious flag; **Add temporary limit** and **Remove temporary limit** change the temporary limits. The permanent limit can't be removed alone: remove the limits instead.
 
-These limits are the ones checked for the [Violations](../../results/violations.md) and by the security analysis.
+These limits are the ones checked for the [Load Flow Violations](../../results/violations.md) and by the security analysis.
 
 ### Edit extensions, properties and aliases
 

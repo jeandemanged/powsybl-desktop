@@ -11,29 +11,31 @@ import com.powsybl.iidm.network.Country;
 import com.powsybl.powsybldesktop.utils.Labels;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.collections.ListChangeListener;
-import javafx.scene.Node;
 import javafx.scene.control.Label;
-import javafx.scene.layout.VBox;
+import javafx.scene.layout.GridPane;
 
 import java.util.List;
 
 /**
- * A titled country picker of an equipment criterion (contingency lists, limit scalings), telling {@code onCommit} of
- * every change.
+ * A labeled country picker of an equipment criterion (contingency lists, limit scalings), a row of a {@link FormGrid},
+ * telling {@code onCommit} of every change.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public final class CountryGroup {
     private final SearchableCheckComboBox<Country> comboBox = new SearchableCheckComboBox<>(List.of(Country.values()), Labels.countryFormat());
-    private final Node root;
+    private final Label label;
 
     public CountryGroup(String titleKey, Runnable onCommit) {
         comboBox.getCheckedItems().addListener((ListChangeListener<Country>) _ -> onCommit.run());
-        root = new VBox(4, new Label(Messages.get(titleKey)), comboBox);
+        label = new Label(Messages.get(titleKey));
     }
 
-    public Node root() {
-        return root;
+    /**
+     * Adds the picker as a row of {@code grid}, a {@link FormGrid}.
+     */
+    public void addTo(GridPane grid) {
+        FormGrid.addRow(grid, label, comboBox);
     }
 
     public void setValue(List<Country> countries) {

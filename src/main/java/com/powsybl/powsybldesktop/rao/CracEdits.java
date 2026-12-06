@@ -7,11 +7,8 @@
  */
 package com.powsybl.powsybldesktop.rao;
 
-import com.powsybl.commons.PowsyblException;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.ContingencyElement;
-import com.powsybl.contingency.ContingencyElementFactory;
-import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.data.crac.api.ContingencyAdder;
@@ -22,6 +19,7 @@ import com.powsybl.openrao.data.crac.api.RemedialAction;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.data.crac.api.usagerule.OnContingencyState;
 import com.powsybl.openrao.data.crac.api.usagerule.OnFlowConstraintInCountry;
+import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.utils.Messages;
 
 import java.util.ArrayList;
@@ -127,19 +125,6 @@ public final class CracEdits {
     }
 
     /**
-     * The contingency element of {@code identifiable}, of its type.
-     *
-     * @throws IllegalArgumentException when it can't be a contingency element
-     */
-    public static ContingencyElement element(Identifiable<?> identifiable) {
-        try {
-            return ContingencyElementFactory.create(identifiable);
-        } catch (PowsyblException e) {
-            throw new IllegalArgumentException(Messages.get("cracEdits.contingency.notAnElement", identifiable.getId()), e);
-        }
-    }
-
-    /**
      * Replaces the elements of {@code contingency}, in place: whatever refers to it keeps doing so.
      */
     public static void setElements(Contingency contingency, List<ContingencyElement> elements) {
@@ -241,7 +226,7 @@ public final class CracEdits {
      */
     public static Resolved resolve(Network network, List<Contingency> contingencies) {
         return new Resolved(List.copyOf(contingencies),
-                contingencies.stream().filter(contingency -> !contingency.isValid(network)).map(Contingency::getId).collect(Collectors.toSet()));
+                contingencies.stream().filter(contingency -> !ContingencyElements.isValid(contingency, network)).map(Contingency::getId).collect(Collectors.toSet()));
     }
 
     /**

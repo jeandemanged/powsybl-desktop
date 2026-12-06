@@ -14,6 +14,7 @@ import com.powsybl.powsybldesktop.parameters.ApplicationParameters;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.parameters.ParametersModel;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
@@ -21,7 +22,6 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.skin.VirtualFlow;
-import javafx.scene.input.Clipboard;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,7 +33,6 @@ import org.testfx.util.WaitForAsyncUtils;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -140,20 +139,20 @@ class LogsViewControllerTest extends AbstractHeadlessApplicationTest {
             return (VirtualFlow<?>) controller.tableView.lookup(".virtual-flow");
         }).get();
         // the controller gives the table its rows, and scrolls to the newest, only once laid out in the scene
-        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> !controller.tableView.getItems().isEmpty());
+        Await.untilOnFx(() -> !controller.tableView.getItems().isEmpty());
         waitForLayout(flow);
         return flow;
     }
 
     private void waitForRow(VirtualFlow<?> flow, String message) throws TimeoutException {
-        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> isShown(message));
+        Await.until(() -> isShown(message));
         waitForLayout(flow);
     }
 
     // the flow lays its cells out again on a pulse, which waiting for FX events alone doesn't wait for: until then
     // it may have no visible cell
     private void waitForLayout(VirtualFlow<?> flow) throws TimeoutException {
-        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(
+        Await.until(() -> WaitForAsyncUtils.asyncFx(
                 () -> !controller.tableView.isNeedsLayout() && flow.getFirstVisibleCell() != null).get());
         WaitForAsyncUtils.waitForFxEvents();
     }
@@ -209,7 +208,7 @@ class LogsViewControllerTest extends AbstractHeadlessApplicationTest {
         int sizeBefore = controller.tableView.getItems().size();
         LOGGER.info("older");
         LOGGER.info("newer");
-        WaitForAsyncUtils.waitFor(2, TimeUnit.SECONDS, () -> controller.tableView.getItems().size() >= sizeBefore + 2);
+        Await.untilOnFx(() -> controller.tableView.getItems().size() >= sizeBefore + 2);
 
         assertEquals("newer", controller.tableView.getItems().getFirst().message());
 
@@ -231,7 +230,7 @@ class LogsViewControllerTest extends AbstractHeadlessApplicationTest {
         LOGGER.info("filtered info");
         LOGGER.warn("filtered warn");
         LOGGER.error("filtered error");
-        WaitForAsyncUtils.waitFor(2, TimeUnit.SECONDS, () -> controller.tableView.getItems().size() >= sizeBefore + 3);
+        Await.untilOnFx(() -> controller.tableView.getItems().size() >= sizeBefore + 3);
         assertTrue(isShown("filtered info") && isShown("filtered warn") && isShown("filtered error"));
 
         clickOn(controller.warnToggleButton);
@@ -278,7 +277,7 @@ class LogsViewControllerTest extends AbstractHeadlessApplicationTest {
         rightClickOn(firstRow);
         clickOn(Messages.get("desktop.common.action.copyMessage"));
 
-        assertEquals("copied message", WaitForAsyncUtils.waitForAsyncFx(2000, () -> Clipboard.getSystemClipboard().getString()));
+        assertEquals("copied message", clipboardString());
     }
 
     @Test
@@ -287,7 +286,7 @@ class LogsViewControllerTest extends AbstractHeadlessApplicationTest {
         LOGGER.info("single line");
         LOGGER.info("line one\nline two\nline three");
         LOGGER.info("too long ".repeat(200));
-        WaitForAsyncUtils.waitFor(2, TimeUnit.SECONDS, () -> controller.tableView.getItems().size() >= sizeBefore + 3);
+        Await.untilOnFx(() -> controller.tableView.getItems().size() >= sizeBefore + 3);
         WaitForAsyncUtils.waitForFxEvents();
 
         LogsViewController.MessageCell singleLine = messageCell("single line");
@@ -315,7 +314,7 @@ class LogsViewControllerTest extends AbstractHeadlessApplicationTest {
     // LogsModel flushes buffered log events onto the observable list once per second (see
     // LogsModel.flushTimeline) rather than immediately on append; the view shows newest first by default.
     private LogEntry waitForNextLogRow(int sizeBefore) throws TimeoutException {
-        WaitForAsyncUtils.waitFor(2, TimeUnit.SECONDS, () -> controller.tableView.getItems().size() > sizeBefore);
+        Await.untilOnFx(() -> controller.tableView.getItems().size() > sizeBefore);
         return controller.tableView.getItems().getFirst();
     }
 }

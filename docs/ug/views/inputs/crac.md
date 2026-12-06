@@ -93,8 +93,8 @@ The form of the selected contingency edits it, each change applied at once:
 - **Id** and **Name**, applied on Enter or when leaving the field. They can be changed only while no CNEC or remedial
   action refers to the contingency: the form tells what refers to it. An empty name is the id.
 - **Network Elements**: **Add…** picks network objects (branches, injections, HVDC lines, busbar sections, switches)
-  among those not in the contingency yet; **Remove** removes the selected ones. The elements can be changed even when
-  CNECs or remedial actions refer to the contingency.
+  among those not in the contingency yet, switches only once **Switch** is checked in **Kinds**; **Remove** removes
+  the selected ones. The elements can be changed even when CNECs or remedial actions refer to the contingency.
 
 The button after the **Add** menu removes the selected contingency, unless a CNEC or a remedial action refers to it (a
 notification then says which). Each edit marks the last [RAO result](../results/rao_results.md) as computed with

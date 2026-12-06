@@ -282,7 +282,8 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         moveTo(shown(Messages.get("contingencies.kind.lineCriterion")), Motion.HORIZONTAL_FIRST);
         screenshot("quickstart-sa-add-contingencies");
         clickOn(shown(Messages.get("contingencies.kind.lineCriterion")), Motion.HORIZONTAL_FIRST);
-        WaitForAsyncUtils.waitForFxEvents();
+        // the instantiated contingencies are computed off the FX thread, the network busy meanwhile
+        waitUntil(() -> !mainModel.isBusy(network));
         screenshot("quickstart-sa-contingencies");
 
         clickOn(shown(Messages.get("main.toolbar.run")), Motion.HORIZONTAL_FIRST);
@@ -390,7 +391,7 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         screenshot("quickstart-rao-results-actions");
     }
 
-    private void addRedispatching(String generator, boolean screenshots) {
+    private void addRedispatching(String generator, boolean screenshots) throws TimeoutException {
         clickOn("#addMenuButton");
         clickOn(shown(Messages.get("crac.add.injectionRangeAction")), Motion.HORIZONTAL_FIRST);
         pick(List.of(generator), null);
@@ -423,14 +424,17 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
     }
 
     // in the picker dialog: each search, then its first match checked, then the dialog closed; a screenshot unless no name
-    private void pick(List<String> searches, String screenshotName) {
+    private void pick(List<String> searches, String screenshotName) throws TimeoutException {
         WaitForAsyncUtils.waitForFxEvents();
         Node dialogPane = lookup(".dialog-pane").query();
         TextField search = from(dialogPane).lookup(".text-field").query();
+        // disabled until the network's candidates are read, off the FX thread
+        waitUntil(() -> !search.isDisabled());
         for (String text : searches) {
             interact(() -> search.setText(text));
             WaitForAsyncUtils.waitForFxEvents();
-            clickOn(from(dialogPane).lookup(".check-box").<CheckBox>query());
+            // the list's, not the kind filter's
+            clickOn(from(dialogPane).lookup(".list-cell .check-box").<CheckBox>query());
         }
         if (screenshotName != null) {
             screenshot(screenshotName);

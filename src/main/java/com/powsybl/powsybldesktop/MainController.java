@@ -8,7 +8,6 @@
 package com.powsybl.powsybldesktop;
 
 import com.powsybl.commons.report.ReportNode;
-import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.list.ContingencyList;
 import com.powsybl.contingency.list.ListOfContingencyLists;
 import com.powsybl.iidm.network.Network;
@@ -20,7 +19,6 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
-import com.powsybl.powsybldesktop.contingency.ContingencyNames;
 import com.powsybl.powsybldesktop.core.AbstractNetworkTask;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.NetworkStructureChange;
@@ -654,7 +652,8 @@ public class MainController extends AbstractDisposableController {
         List<SensitivityFactorMatrix> matrices = List.copyOf(study.getSensitivityFactorMatrices());
         List<SensitivityVariableSet> variableSets = List.copyOf(study.getSensitivityVariableSets());
         ContingencyList contingencyList = enabledContingencies(network);
-        if (!checkSensitivityFactors(network, matrices, variableSets, contingencyList, parameters.getLoadFlowParameters())) {
+        if (matrices.isEmpty()) {
+            showSensitivityRefusal(Messages.get("main.sensitivityAnalysis.noFactors", Messages.get("main.toolbar.sensitivityFactors")));
             return;
         }
 
@@ -685,6 +684,12 @@ public class MainController extends AbstractDisposableController {
         sensitivityAnalysisService.setOnFailed(event -> {
             run.restoreVariantAccess();
             Throwable exception = event.getSource().getException();
+            if (exception instanceof SensitivityAnalysisRun.UnsupportedFactorsException unsupported) {
+                mainModel.getNotificationsModel().remove(runningNotification);
+                showSensitivityRefusal(Messages.get(dc ? "main.sensitivityAnalysis.unsupportedDc" : "main.sensitivityAnalysis.unsupportedAc",
+                        String.join("\n", unsupported.problems())));
+                return;
+            }
             LOGGER.error(exception.toString(), exception);
 
             NotificationAction viewLogsAction = new NotificationAction("main.viewLogs", _ ->
@@ -704,26 +709,13 @@ public class MainController extends AbstractDisposableController {
         sensitivityAnalysisService.start();
     }
 
-    // a single factor Open Load Flow doesn't support fails the whole analysis: refused beforehand, with every reason
-    private boolean checkSensitivityFactors(Network network, List<SensitivityFactorMatrix> matrices, List<SensitivityVariableSet> variableSets,
-                                            ContingencyList contingencyList, LoadFlowParameters loadFlowParameters) {
-        boolean dc = loadFlowParameters.isDc();
-        String message;
-        if (matrices.isEmpty()) {
-            message = Messages.get("main.sensitivityAnalysis.noFactors", Messages.get("main.toolbar.sensitivityFactors"));
-        } else {
-            List<String> contingencyIds = ContingencyNames.deduplicate(contingencyList.getContingencies(network)).stream().map(Contingency::getId).toList();
-            List<String> problems = SensitivityAnalysisRun.problems(network, matrices, variableSets, contingencyIds, loadFlowParameters);
-            if (problems.isEmpty()) {
-                return true;
-            }
-            message = Messages.get(dc ? "main.sensitivityAnalysis.unsupportedDc" : "main.sensitivityAnalysis.unsupportedAc", String.join("\n", problems));
-        }
+    // a single factor Open Load Flow doesn't support fails the whole analysis: refused, with every reason (see
+    // SensitivityAnalysisRun.compute)
+    private void showSensitivityRefusal(String message) {
         Alert alert = new Alert(Alert.AlertType.ERROR, message, ButtonType.OK);
         alert.initOwner(borderPane.getScene().getWindow());
         alert.setHeaderText(null);
         alert.showAndWait();
-        return false;
     }
 
     // a failed base case throws (the run fails); a failed contingency has no values

@@ -113,6 +113,17 @@ class CellFieldsTest extends AbstractHeadlessApplicationTest {
         interact(() -> field.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false)));
     }
 
+    // whether the field flashes with the style class once the key is pressed: checked in the same FX event, since a
+    // PauseTransition removes it, which a slow CI runner can outlast between interact() returning and the assertion
+    private boolean pressFlashes(TextField field, KeyCode code, String styleClass) {
+        boolean[] flashed = new boolean[1];
+        interact(() -> {
+            field.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false));
+            flashed[0] = field.getStyleClass().contains(styleClass);
+        });
+        return flashed[0];
+    }
+
     // the first 10 rows reversed
     private List<Row> shuffled() {
         List<Row> shuffled = new ArrayList<>(rows);
@@ -174,16 +185,14 @@ class CellFieldsTest extends AbstractHeadlessApplicationTest {
         Row row = rows.get(3);
         TextField field = field(row);
         type(field, "1,5");
-        press(field, KeyCode.ENTER);
+        assertTrue(pressFlashes(field, KeyCode.ENTER, "edit-error"));
         assertEquals(3.0, row.value);
         assertEquals("3.0", field.getText());
-        assertTrue(field.getStyleClass().contains("edit-error"));
 
         type(field, "-4");
-        press(field, KeyCode.ENTER);
+        assertTrue(pressFlashes(field, KeyCode.ENTER, "edit-error"));
         assertEquals(3.0, row.value);
         assertEquals("3.0", field.getText());
-        assertTrue(field.getStyleClass().contains("edit-error"));
     }
 
     @Test

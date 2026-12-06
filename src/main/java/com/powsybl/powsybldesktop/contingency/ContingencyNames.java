@@ -11,6 +11,7 @@ import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.ContingencyElement;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.powsybldesktop.utils.Messages;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,6 +25,8 @@ import java.util.stream.Collectors;
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public final class ContingencyNames {
+
+    static final int SUMMARY_MAX_ELEMENTS = 10;
 
     private ContingencyNames() {
     }
@@ -55,14 +58,20 @@ public final class ContingencyNames {
         return identifiable == null ? contingencyId : identifiable.getNameOrId();
     }
 
-    // Falls back to the raw id for elements missing from the network, so invalid entries stay identifiable.
+    // Falls back to the raw id for elements missing from the network, so invalid entries stay identifiable. The first
+    // SUMMARY_MAX_ELEMENTS only, then their count: a contingency may trip thousands of elements, and a table cell
+    // showing (and a column fitted to) all of them would stall the UI.
     public static String elementsSummary(Contingency contingency, Network network) {
-        return contingency.getElements().stream()
+        List<ContingencyElement> elements = contingency.getElements();
+        String shown = elements.stream()
+                .limit(SUMMARY_MAX_ELEMENTS)
                 .map(element -> {
                     Identifiable<?> identifiable = network.getIdentifiable(element.getId());
                     return element.getType() + ":" + (identifiable == null ? element.getId() : identifiable.getNameOrId());
                 })
                 .collect(Collectors.joining(", "));
+        return elements.size() <= SUMMARY_MAX_ELEMENTS ? shown
+                : shown + ", " + Messages.get("contingencies.elements.more", elements.size() - SUMMARY_MAX_ELEMENTS);
     }
 
     // Enabled lists are independent of each other, so the same contingency can come out of several of them (e.g. a

@@ -15,12 +15,15 @@ import com.powsybl.contingency.list.ContingencyList;
 import com.powsybl.contingency.list.DefaultContingencyList;
 import com.powsybl.contingency.list.ListOfContingencyLists;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.contingency.ContingencyListKind;
 import com.powsybl.powsybldesktop.contingency.ContingencyListsIO;
 import com.powsybl.powsybldesktop.contingency.ContingencyNames;
+import com.powsybl.powsybldesktop.core.CoalescedNetworkComputation;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.controls.FileChooserPreferences;
+import com.powsybl.powsybldesktop.ui.controls.TableAutoFitLimiter;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
 import com.powsybl.powsybldesktop.utils.Messages;
@@ -29,11 +32,12 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuButton;
@@ -41,10 +45,14 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
+import javafx.scene.control.Toggle;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.cell.CheckBoxListCell;
 import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
 import javafx.util.StringConverter;
+import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -54,16 +62,21 @@ import java.io.UncheckedIOException;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
  * Two-pane view: a left list of the current root network's {@link ContingencyList} sub-lists (editable via an inline
  * form beneath it) and a right table of the {@link Contingency} instances that {@code ListOfContingencyLists}
- * aggregate resolves to, with a validity indicator computed via {@link ContingencyList#getValidContingencies}.
+ * aggregate resolves to, with a validity indicator ({@link ContingencyElements#isValid}): the count
+ * of invalid ones next to its title, and a filter showing all, the valid or the invalid ones. Its name and elements
+ * columns are fitted to their content on every refresh (JavaFX fits them only once, when first shown, often with no
+ * rows yet), the elements one taking the width left so that the validity column stays at the right edge.
  * <p>
  * The right-pane table is refreshed by listening to each visited network's contingency-list collection and to each
  * list's enabled flag, so no mutation site has to refresh it. {@link com.powsybl.powsybldesktop.utils.ListenerManager}
@@ -98,6 +111,18 @@ public class ContingenciesController extends AbstractDisposableController implem
     private Label instantiatedTitleLabel;
 
     @FXML
+    Label invalidCountLabel;
+
+    @FXML
+    private ToggleGroup validityFilterToggleGroup;
+
+    @FXML
+    ToggleButton showValidToggle;
+
+    @FXML
+    ToggleButton showInvalidToggle;
+
+    @FXML
     TableView<Contingency> contingenciesTableView;
 
     @FXML
@@ -113,6 +138,8 @@ public class ContingenciesController extends AbstractDisposableController implem
     private MainModel mainModel;
     private Network network;
     private Set<String> validContingencyIds = Set.of();
+    private final ObservableList<Contingency> instantiated = FXCollections.observableArrayList();
+    private final FilteredList<Contingency> shown = new FilteredList<>(instantiated);
     // The enabled/disabled flag itself lives in NetworkStudy (contingencyListEnabledProperty), since the security
     // analysis run in MainController needs it too - this just tracks, by identity, which lists this controller
     // has already attached its refreshInstantiatedTable listener to, so re-fetching the same property (e.g. from
@@ -122,6 +149,10 @@ public class ContingenciesController extends AbstractDisposableController implem
     // selectedItemProperty change it's about to react to was itself caused by one of that form's own edits
     // (see showForm's onReplace) rather than a genuine user selection change.
     private boolean applyingReplace;
+
+    // Off the FX thread: evaluating the criterion lists and checking every contingency against the network take seconds
+    // on a large network (a million contingencies or more), after every edit of a list. Set with the scene model.
+    private CoalescedNetworkComputation<Instantiated> refresh;
 
     @FXML
     private void initialize() {
@@ -144,15 +175,25 @@ public class ContingenciesController extends AbstractDisposableController implem
         }));
         contingencyListsListView.getSelectionModel().selectedItemProperty().addListener((_, _, newValue) -> showForm(newValue));
 
+        SortedList<Contingency> sorted = new SortedList<>(shown);
+        sorted.comparatorProperty().bind(contingenciesTableView.comparatorProperty());
+        contingenciesTableView.setItems(sorted);
+        TableAutoFitLimiter.fill(elementsColumn);
+        invalidCountLabel.managedProperty().bind(invalidCountLabel.visibleProperty());
+        validityFilterToggleGroup.selectedToggleProperty().addListener((_, oldToggle, newToggle) -> {
+            // clicking the selected toggle would otherwise leave none selected
+            if (newToggle == null) {
+                oldToggle.setSelected(true);
+            } else {
+                shown.setPredicate(validityFilter(newToggle));
+            }
+        });
+
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(ContingencyNames.displayName(cellData.getValue(), network)));
         elementsColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(ContingencyNames.elementsSummary(cellData.getValue(), network)));
         validColumn.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(validContingencyIds.contains(cellData.getValue().getId())));
         validColumn.setCellFactory(_ -> new TableCell<>() {
-            private final CheckBox checkBox = new CheckBox();
-
-            {
-                checkBox.setDisable(true);
-            }
+            private final FontIcon icon = new FontIcon();
 
             @Override
             protected void updateItem(Boolean value, boolean empty) {
@@ -160,8 +201,11 @@ public class ContingenciesController extends AbstractDisposableController implem
                 if (empty || value == null) {
                     setGraphic(null);
                 } else {
-                    checkBox.setSelected(value);
-                    setGraphic(checkBox);
+                    // a green check or a red cross, see styles.css
+                    icon.setIconLiteral(value ? "mdi2c-check-bold" : "mdi2c-close-thick");
+                    icon.getStyleClass().removeAll("contingency-valid", "contingency-invalid");
+                    icon.getStyleClass().add(value ? "contingency-valid" : "contingency-invalid");
+                    setGraphic(icon);
                 }
             }
         });
@@ -171,6 +215,12 @@ public class ContingenciesController extends AbstractDisposableController implem
     public void setSceneModel(SceneModel sceneModel) {
         this.sceneModel = Objects.requireNonNull(sceneModel);
         this.mainModel = sceneModel.getMainModel();
+        refresh = new CoalescedNetworkComputation<>(mainModel, target -> {
+            List<ContingencyList> enabledLists = mainModel.getStudy(target).getContingencyLists().stream()
+                    .filter(list -> enabledProperty(list).get())
+                    .toList();
+            return () -> instantiate(target, enabledLists);
+        }, (_, result) -> showInstantiated(result));
         listenerManager.listen(sceneModel.networkProperty(), (_, _, newValue) -> refreshForNetwork(newValue));
         refreshForNetwork(sceneModel.getNetwork());
     }
@@ -196,25 +246,75 @@ public class ContingenciesController extends AbstractDisposableController implem
             listenerManager.listen(mainModel.getStudy(newNetwork).getContingencyLists(), _ -> refreshInstantiatedTable());
         }
         showForm(null);
+        // the previous network's contingencies, not to be shown under this one while its own are computed
+        clearInstantiated();
         refreshInstantiatedTable();
     }
 
+    private Predicate<Contingency> validityFilter(Toggle toggle) {
+        if (toggle == showValidToggle) {
+            return contingency -> validContingencyIds.contains(contingency.getId());
+        }
+        if (toggle == showInvalidToggle) {
+            return contingency -> !validContingencyIds.contains(contingency.getId());
+        }
+        return null;
+    }
+
     private void refreshInstantiatedTable() {
-        if (network == null) {
-            validContingencyIds = Set.of();
-            contingenciesTableView.setItems(FXCollections.observableArrayList());
-            instantiatedTitleLabel.setText(Messages.get("contingencies.instantiated.title"));
+        if (refresh == null) {
             return;
         }
-        List<Contingency> contingencies = ContingencyNames.deduplicate(mainModel.getStudy(network).getContingencyLists().stream()
-                .filter(list -> enabledProperty(list).get())
-                .flatMap(this::contingenciesOf)
-                .toList());
-        validContingencyIds = ContingencyList.getValidContingencies(contingencies, network).stream()
-                .map(Contingency::getId)
-                .collect(Collectors.toSet());
-        contingenciesTableView.setItems(FXCollections.observableArrayList(contingencies));
-        instantiatedTitleLabel.setText(Messages.get("contingencies.instantiated.title.count", contingencies.size()));
+        if (network == null) {
+            refresh.cancel();
+            clearInstantiated();
+            return;
+        }
+        refresh.request(network);
+    }
+
+    private void clearInstantiated() {
+        validContingencyIds = Set.of();
+        instantiated.clear();
+        instantiatedTitleLabel.setText(Messages.get("contingencies.instantiated.title"));
+        invalidCountLabel.setVisible(false);
+    }
+
+    // whether the instantiated contingencies are being computed; for a test to wait for them
+    boolean refreshing() {
+        return refresh != null && refresh.isPending();
+    }
+
+    private void showInstantiated(Instantiated result) {
+        if (result.network() != network) {
+            return;
+        }
+        // before the rows, which the filter reads it for
+        validContingencyIds = result.validIds();
+        instantiated.setAll(result.contingencies());
+        instantiatedTitleLabel.setText(Messages.get("contingencies.instantiated.title.count", result.contingencies().size()));
+        long invalidCount = result.contingencies().size() - validContingencyIds.size();
+        invalidCountLabel.setText(Messages.get("contingencies.invalid.count", invalidCount));
+        invalidCountLabel.setVisible(invalidCount > 0);
+        TableAutoFitLimiter.fitToContent(contingenciesTableView);
+    }
+
+    /**
+     * The contingencies of the enabled lists, deduplicated, and the ids of the valid ones.
+     */
+    private record Instantiated(Network network, List<Contingency> contingencies, Set<String> validIds) {
+    }
+
+    // The valid ones deduplicated on their own first, as an analysis does (which is given those only): their ids are
+    // then the analysis'. The invalid ones follow, an id taken by a valid one renamed.
+    private static Instantiated instantiate(Network network, List<ContingencyList> lists) {
+        Map<Boolean, List<Contingency>> byValidity = lists.stream()
+                .flatMap(list -> contingenciesOf(list, network))
+                .collect(Collectors.partitioningBy(contingency -> ContingencyElements.isValid(contingency, network)));
+        List<Contingency> valid = ContingencyNames.deduplicate(byValidity.get(true));
+        List<Contingency> contingencies = ContingencyNames.deduplicate(Stream.concat(valid.stream(), byValidity.get(false).stream()).toList());
+        Set<String> validIds = valid.stream().map(Contingency::getId).collect(Collectors.toSet());
+        return new Instantiated(network, contingencies, validIds);
     }
 
     private BooleanProperty enabledProperty(ContingencyList list) {
@@ -226,17 +326,10 @@ public class ContingenciesController extends AbstractDisposableController implem
         return property;
     }
 
-    // DefaultContingencyList.getContingencies(Network) silently drops any contingency referencing missing
-    // equipment, which would make the "valid" column always show true for whatever remains - its raw, unfiltered
-    // getContingencies() is used instead so an invalid explicit entry still shows up (as invalid). The criterion
-    // lists can't produce an invalid Contingency by construction (built directly from matching network
-    // equipment), so getContingencies(network) is used for those, and for any unsupported imported type.
-    private Stream<Contingency> contingenciesOf(ContingencyList list) {
-        if (list instanceof DefaultContingencyList defaultList) {
-            return defaultList.getContingencies().stream();
-        }
+    // an explicit list's invalid contingencies too, shown as such
+    private static Stream<Contingency> contingenciesOf(ContingencyList list, Network network) {
         try {
-            return list.getContingencies(network).stream();
+            return ContingencyElements.contingenciesWithInvalid(list, network).stream();
         } catch (PowsyblException | IllegalArgumentException | PatternSyntaxException e) {
             // criteria are only evaluated here: an imported list the form would have rejected (see
             // CriterionListFormController.checkEvaluable) is skipped rather than leaving the whole table stale
@@ -329,7 +422,7 @@ public class ContingenciesController extends AbstractDisposableController implem
             FXMLLoader loader = new FXMLLoader(getClass().getResource("default-contingency-list-form.fxml"), Messages.bundle());
             Node node = loader.load();
             DefaultContingencyListFormController controller = loader.getController();
-            controller.setContingencyList(list, network, onReplace);
+            controller.setContingencyList(list, mainModel, network, onReplace);
             return node;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -356,6 +449,14 @@ public class ContingenciesController extends AbstractDisposableController implem
 
     private static String displayName(ContingencyList list) {
         return list.getName().isBlank() ? Messages.get("contingencies.unnamed") : list.getName();
+    }
+
+    @Override
+    public void dispose() {
+        if (refresh != null) {
+            refresh.cancel();
+        }
+        super.dispose();
     }
 
     @FXML

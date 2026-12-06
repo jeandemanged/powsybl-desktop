@@ -8,7 +8,9 @@
 package com.powsybl.powsybldesktop.ui.diagram;
 
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
+import javafx.concurrent.Worker;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -20,7 +22,6 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -67,10 +68,13 @@ class DiagramPaneControllerTest extends AbstractHeadlessApplicationTest {
             controller.restoreZoom(0.25, false);
         });
         CompletableFuture<byte[]> png = new CompletableFuture<>();
+        // the page loaded first, as when the user exports a diagram shown: one loading meanwhile would replace the page
+        // rasterizing it, and the PNG would never come
+        Await.untilOnFx(() -> controller.getWebView().getEngine().getLoadWorker().getState() == Worker.State.SUCCEEDED);
 
         interact(() -> controller.rasterize(png::complete));
 
-        Image image = new Image(new ByteArrayInputStream(png.get(10, TimeUnit.SECONDS)));
+        Image image = new Image(new ByteArrayInputStream(Await.get(png)));
         assertEquals(6000, image.getWidth());
         assertEquals(800, image.getHeight());
         // the bottom right corner, far outside the viewport, is drawn

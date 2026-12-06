@@ -22,6 +22,7 @@ import com.powsybl.powsybldesktop.parameters.ApplicationParameters;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityAnalysisMode;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityFactorMatrix;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
 import com.powsybl.sensitivity.SensitivityFunctionType;
@@ -33,12 +34,9 @@ import javafx.scene.Scene;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.testfx.util.WaitForAsyncUtils;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -81,7 +79,7 @@ class MainControllerSensitivityAnalysisTest extends AbstractHeadlessApplicationT
     }
 
     @Test
-    void storesTheResultWithItsMatricesAndModeAndKeepsTheNetworkReadable() throws TimeoutException {
+    void storesTheResultWithItsMatricesAndModeAndKeepsTheNetworkReadable() {
         interact(() -> {
             SensitivityAnalysisParameters parameters = ApplicationParameters.defaultSensitivityAnalysisParameters();
             // OpenLoadFlow switches the network to thread-local variants for a multi-threaded analysis only
@@ -95,7 +93,7 @@ class MainControllerSensitivityAnalysisTest extends AbstractHeadlessApplicationT
             study.getSensitivityFactorMatrices().add(LINES_TO_GENERATOR);
         });
         NetworkStudy study = mainModel.getStudy(network);
-        WaitForAsyncUtils.waitFor(30, TimeUnit.SECONDS, () -> !mainModel.isBusy(network));
+        Await.untilOnFx(() -> !mainModel.isBusy(network));
 
         interact(() -> {
             controller.onSensitivityAnalysis();
@@ -104,7 +102,7 @@ class MainControllerSensitivityAnalysisTest extends AbstractHeadlessApplicationT
             readVoltages(network);
         });
 
-        WaitForAsyncUtils.waitFor(30, TimeUnit.SECONDS, () -> study.getSensitivityAnalysisResult() != null);
+        Await.until(() -> study.getSensitivityAnalysisResult() != null);
         interact(() -> {
             assertFalse(network.getVariantManager().isVariantMultiThreadAccessAllowed());
             readVoltages(network);

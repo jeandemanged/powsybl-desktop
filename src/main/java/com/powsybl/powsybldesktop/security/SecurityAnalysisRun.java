@@ -15,6 +15,7 @@ import com.powsybl.contingency.list.ContingencyList;
 import com.powsybl.iidm.network.BoundaryLineFilter;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.contingency.ContingencyNames;
 import com.powsybl.powsybldesktop.limitscaling.OlfLimitScalingSupport;
 import com.powsybl.powsybldesktop.network.VariantMultiThreadAccess;
@@ -81,7 +82,7 @@ public final class SecurityAnalysisRun {
                 .withTimestamp()
                 .build();
         reportLimitScalingSupport(reportNode);
-        List<Contingency> contingencies = ContingencyNames.deduplicate(contingencyList.getContingencies(network));
+        List<Contingency> contingencies = ContingencyNames.deduplicate(ContingencyElements.contingencies(contingencyList, network));
         SecurityAnalysisRunParameters runParameters = SecurityAnalysisRunParameters.getDefault()
                 .setSecurityAnalysisParameters(parameters)
                 .addMonitor(preContingencyMonitor(network))

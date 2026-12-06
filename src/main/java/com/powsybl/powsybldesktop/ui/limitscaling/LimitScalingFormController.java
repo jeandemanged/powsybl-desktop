@@ -43,6 +43,7 @@ import com.powsybl.powsybldesktop.limitscaling.LimitScalingTexts;
 import com.powsybl.powsybldesktop.limitscaling.LimitScalings;
 import com.powsybl.powsybldesktop.limitscaling.OlfLimitScalingSupport;
 import com.powsybl.powsybldesktop.ui.controls.CountryGroup;
+import com.powsybl.powsybldesktop.ui.controls.FormGrid;
 import com.powsybl.powsybldesktop.ui.controls.SearchableCheckComboBox;
 import com.powsybl.powsybldesktop.ui.controls.VoltageIntervalGroup;
 import com.powsybl.powsybldesktop.utils.Messages;
@@ -62,6 +63,7 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
@@ -70,6 +72,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
@@ -249,6 +252,29 @@ public class LimitScalingFormController {
         showOlfSupport(scaling);
         this.onReplace = onReplace;
         loading = false;
+    }
+
+    /**
+     * Offers {@code contingencyIds} for a specific contingency context, the contingency chosen or typed kept. Called
+     * when they are evaluated, possibly while the user types an id: the editor's text, not committed yet, is kept too.
+     */
+    public void setContingencyIds(List<String> contingencyIds) {
+        boolean wasLoading = loading;
+        loading = true;
+        try {
+            String value = contingencyComboBox.getValue();
+            TextField editor = contingencyComboBox.getEditor();
+            String text = editor.getText();
+            int caret = editor.getCaretPosition();
+            contingencyComboBox.setItems(FXCollections.observableArrayList(contingencyIds));
+            contingencyComboBox.setValue(value);
+            if (!Objects.equals(editor.getText(), text)) {
+                editor.setText(text);
+                editor.positionCaret(caret);
+            }
+        } finally {
+            loading = wasLoading;
+        }
     }
 
     private static Set<String> groupIds(Network network) {
@@ -442,8 +468,10 @@ public class LimitScalingFormController {
         for (int i = 0; i < voltageGroups.size() && i < intervals.size(); i++) {
             voltageGroups.get(i).setValue(intervals.get(i));
         }
-        countryGroups.forEach(group -> criterionEditor.getChildren().add(group.root()));
-        voltageGroups.forEach(group -> criterionEditor.getChildren().add(group.root()));
+        GridPane grid = FormGrid.create();
+        countryGroups.forEach(group -> group.addTo(grid));
+        voltageGroups.forEach(group -> group.addTo(grid));
+        criterionEditor.getChildren().add(grid);
         criterionRebuilder = previous -> rebuildCriterion(kind, previous.getName(),
                 countryGroups.stream().map(CountryGroup::getChecked).toList(),
                 voltageGroups.stream().map(VoltageIntervalGroup::toInterval).toList());

@@ -1,7 +1,7 @@
-# Violations
+# Load Flow Violations
 
-The Violations view lists the limit violations of the selected network: branches loaded beyond their limits and buses
-whose voltage is outside their voltage level's limits. Open it from the main toolbar with **Results** > **Violations**.
+The Load Flow Violations view lists the limit violations of the selected network: branches loaded beyond their limits and buses
+whose voltage is outside their voltage level's limits. Open it from the main toolbar with **Results** > **Load Flow Violations**.
 
 ## Content
 

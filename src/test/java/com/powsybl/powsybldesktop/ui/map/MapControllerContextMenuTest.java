@@ -17,6 +17,7 @@ import com.powsybl.powsybldesktop.map.MapNetworkData;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.testutil.SubnetworksTestFactory;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.event.Event;
 import javafx.fxml.FXMLLoader;
@@ -37,7 +38,6 @@ import org.testfx.util.WaitForAsyncUtils;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,7 +50,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MapControllerContextMenuTest extends AbstractHeadlessApplicationTest {
 
     // generous: the WebView loads slowly while the suite runs a test JVM per core
-    private static final long TIMEOUT_SECONDS = 60;
 
     private MapController controller;
     private WebView webView;
@@ -103,7 +102,7 @@ class MapControllerContextMenuTest extends AbstractHeadlessApplicationTest {
     void placesUnplacedSubstationsOneAfterTheOther() throws TimeoutException {
         waitForEngine();
         int substations = network.getSubstationCount();
-        WaitForAsyncUtils.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS, () -> unplacedList.getItems().size() == substations);
+        Await.untilOnFx(() -> unplacedList.getItems().size() == substations);
         interact(() -> {
             positionsPane.setExpanded(true);
             unplacedList.getSelectionModel().select(0);
@@ -111,7 +110,7 @@ class MapControllerContextMenuTest extends AbstractHeadlessApplicationTest {
         String first = unplacedList.getItems().getFirst().id();
 
         interact(() -> controller.onPlace(48, 2));
-        WaitForAsyncUtils.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS, () -> unplacedList.getItems().size() == substations - 1
+        Await.untilOnFx(() -> unplacedList.getItems().size() == substations - 1
                 && unplacedList.getSelectionModel().getSelectedIndex() == 0);
 
         assertEquals(new Coordinate(48, 2), network.getSubstation(first).getExtension(SubstationPosition.class).getCoordinate());
@@ -140,11 +139,11 @@ class MapControllerContextMenuTest extends AbstractHeadlessApplicationTest {
             mainModel.setNetwork(subnetwork);
         });
 
-        WaitForAsyncUtils.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS, () -> unplacedList.getItems().size() == root.getSubstationCount());
+        Await.untilOnFx(() -> unplacedList.getItems().size() == root.getSubstationCount());
     }
 
     private void waitForEngine() throws TimeoutException {
-        WaitForAsyncUtils.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(() ->
+        Await.until(() -> WaitForAsyncUtils.asyncFx(() ->
                 webView.getEngine().executeScript("typeof window.controller !== 'undefined'")).get().equals(Boolean.TRUE));
     }
 

@@ -14,23 +14,36 @@ import com.powsybl.contingency.ContingencyElement;
 import com.powsybl.contingency.ContingencyElementType;
 import com.powsybl.contingency.list.ContingencyList;
 import com.powsybl.contingency.list.DefaultContingencyList;
+import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.powsybldesktop.contingency.ContingencyElementRow;
+import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.contingency.ContingencyNames;
+import com.powsybl.powsybldesktop.core.MainModel;
+import com.powsybl.powsybldesktop.network.ElementCandidate;
+import com.powsybl.powsybldesktop.ui.controls.FormGrid;
 import com.powsybl.powsybldesktop.ui.form.CellFields;
+import com.powsybl.powsybldesktop.ui.form.ElementPickerDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.layout.GridPane;
 import javafx.util.converter.DefaultStringConverter;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
@@ -38,10 +51,15 @@ import java.util.stream.Collectors;
  * Inline editor for a {@link DefaultContingencyList}: a master table of its explicit {@link Contingency} entries,
  * and (for the selected one) a nested table of its elements. Since both are immutable, every add/remove/edit
  * rebuilds the affected object(s) and pushes a whole new {@link DefaultContingencyList} via {@code onReplace}.
+ * Contingencies and elements are typed in, or picked from the network ({@link ElementPickerDialog}, as the CRAC
+ * view's contingencies): one contingency per element picked, or elements added to the selected contingency.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public class DefaultContingencyListFormController {
+
+    @FXML
+    private GridPane nameGrid;
 
     @FXML
     private TextField nameField;
@@ -56,6 +74,9 @@ public class DefaultContingencyListFormController {
     private TableColumn<Contingency, String> elementsColumn;
 
     @FXML
+    private Button addContingenciesFromNetworkButton;
+
+    @FXML
     private Button removeContingencyButton;
 
     @FXML
@@ -68,20 +89,35 @@ public class DefaultContingencyListFormController {
     private TableColumn<ContingencyElementRow, String> elementIdColumn;
 
     @FXML
+    private TableColumn<ContingencyElementRow, String> elementNameColumn;
+
+    @FXML
+    private Button addElementButton;
+
+    @FXML
+    private Button addElementsFromNetworkButton;
+
+    @FXML
     private Button removeElementButton;
 
     private final ObservableList<Contingency> contingencies = FXCollections.observableArrayList();
     private final ObservableList<ContingencyElementRow> elementRows = FXCollections.observableArrayList();
 
+    private MainModel mainModel;
     private Network network;
     private Consumer<ContingencyList> onReplace;
     // Suppresses the master table's selection listener (bindElements) from resetting elementRows when the
     // selection-index change it's reacting to is this form's own in-place rebuild of the selected row, not a
     // genuine row change - same rationale as ContingenciesController.applyingReplace.
     private boolean applyingElementChange;
+    // the ids of the network objects picked, given a title and the ids not to offer; replaced by a test, which can't
+    // answer a modal dialog
+    BiFunction<String, Set<String>, List<String>> picker = this::pickFromNetwork;
 
     @FXML
     private void initialize() {
+        FormGrid.configure(nameGrid);
+        FormGrid.addRow(nameGrid, new Label(Messages.get("desktop.common.column.name")), nameField);
         contingenciesTableView.setItems(contingencies);
         idColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getId()));
         // by index: a renamed contingency is a new row
@@ -104,7 +140,15 @@ public class DefaultContingencyListFormController {
             event.getRowValue().idProperty().set(event.getNewValue());
             commitElements();
         });
+        // again on every network change: the object renamed, removed or created (the binding observes them weakly)
+        elementNameColumn.setCellValueFactory(cellData -> {
+            ContingencyElementRow row = cellData.getValue();
+            return mainModel == null ? Bindings.createStringBinding(() -> elementName(row.getId()), row.idProperty())
+                    : Bindings.createStringBinding(() -> elementName(row.getId()), row.idProperty(), mainModel.updateProperty());
+        });
         removeElementButton.disableProperty().bind(elementsTableView.getSelectionModel().selectedItemProperty().isNull());
+        addElementButton.disableProperty().bind(contingenciesTableView.getSelectionModel().selectedItemProperty().isNull());
+        addElementsFromNetworkButton.disableProperty().bind(contingenciesTableView.getSelectionModel().selectedItemProperty().isNull());
 
         nameField.setOnAction(_ -> commitContingencies());
         nameField.focusedProperty().addListener((_, _, isFocused) -> {
@@ -114,7 +158,8 @@ public class DefaultContingencyListFormController {
         });
     }
 
-    public void setContingencyList(DefaultContingencyList list, Network network, Consumer<ContingencyList> onReplace) {
+    public void setContingencyList(DefaultContingencyList list, MainModel mainModel, Network network, Consumer<ContingencyList> onReplace) {
+        this.mainModel = mainModel;
         this.network = network;
         this.onReplace = onReplace;
         nameField.setText(list.getName());
@@ -213,6 +258,59 @@ public class DefaultContingencyListFormController {
         commitElements();
     }
 
+    @FXML
+    private void onAddContingenciesFromNetwork() {
+        List<String> picked = picker.apply(Messages.get("contingencies.defaultList.fromNetwork.contingencies.title"), Set.of());
+        // in one change, and the ids taken tracked as they are: picking every element of a large network gives
+        // a million contingencies or more
+        Set<String> usedIds = contingencies.stream().map(Contingency::getId).collect(Collectors.toCollection(HashSet::new));
+        List<Contingency> added = new ArrayList<>();
+        for (String id : picked) {
+            Identifiable<?> identifiable = network.getIdentifiable(id);
+            if (identifiable != null) {
+                added.add(new Contingency(uniqueId(id, usedIds), List.of(ContingencyElements.element(identifiable))));
+            }
+        }
+        if (!added.isEmpty()) {
+            contingencies.addAll(added);
+            contingenciesTableView.getSelectionModel().select(contingencies.size() - 1);
+            contingenciesTableView.scrollTo(contingencies.size() - 1);
+            commitContingencies();
+        }
+    }
+
+    @FXML
+    private void onAddElementsFromNetwork() {
+        Contingency selected = contingenciesTableView.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            return;
+        }
+        Set<String> present = elementRows.stream().map(ContingencyElementRow::getId).collect(Collectors.toSet());
+        List<ContingencyElementRow> added = picker.apply(Messages.get("contingencies.defaultList.fromNetwork.elements.title", selected.getId()), present).stream()
+                .map(network::getIdentifiable)
+                .filter(Objects::nonNull)
+                .map(ContingencyElements::element)
+                .map(element -> new ContingencyElementRow(element.getType(), element.getId()))
+                .toList();
+        if (!added.isEmpty()) {
+            elementRows.addAll(added);
+            commitElements();
+        }
+    }
+
+    // read off the FX thread; switches, which outnumber everything else on a node-breaker network, only once asked for
+    private List<String> pickFromNetwork(String title, Set<String> excludedIds) {
+        return new ElementPickerDialog(contingenciesTableView.getScene().getWindow(), title,
+                ElementPickerDialog.fromNetwork(mainModel, network, target -> ElementCandidate.of(ContingencyElements.candidates(target))),
+                excludedIds, Set.of(ElementCandidate.switchKind())).showAndWait().orElse(List.of());
+    }
+
+    // the network object's name, or a marker when it isn't in the network: the contingency is then invalid
+    private String elementName(String id) {
+        Identifiable<?> identifiable = id == null || id.isBlank() || network == null ? null : network.getIdentifiable(id);
+        return identifiable == null ? Messages.get("contingencies.defaultList.missingElement") : identifiable.getNameOrId();
+    }
+
     private String uniqueId() {
         Set<String> existingIds = contingencies.stream().map(Contingency::getId).collect(Collectors.toSet());
         int n = contingencies.size() + 1;
@@ -220,6 +318,15 @@ public class DefaultContingencyListFormController {
         do {
             candidate = "contingency-" + n++;
         } while (existingIds.contains(candidate));
+        return candidate;
+    }
+
+    // {@code base}, or suffixed with a number when another contingency of the list has that id; added to {@code usedIds}
+    private static String uniqueId(String base, Set<String> usedIds) {
+        String candidate = base;
+        for (int n = 2; !usedIds.add(candidate); n++) {
+            candidate = base + "-" + n;
+        }
         return candidate;
     }
 

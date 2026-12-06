@@ -15,6 +15,7 @@ import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import com.powsybl.openloadflow.sa.OpenSecurityAnalysisParameters;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.security.SecurityAnalysisParameters;
 import javafx.fxml.FXMLLoader;
@@ -23,12 +24,9 @@ import javafx.scene.Scene;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.testfx.util.WaitForAsyncUtils;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -67,7 +65,7 @@ class MainControllerSecurityAnalysisTest extends AbstractHeadlessApplicationTest
     }
 
     @Test
-    void networkStaysReadableFromTheFxThreadDuringAndAfterAMultiThreadedSecurityAnalysis() throws TimeoutException {
+    void networkStaysReadableFromTheFxThreadDuringAndAfterAMultiThreadedSecurityAnalysis() {
         interact(() -> {
             SecurityAnalysisParameters parameters = new SecurityAnalysisParameters();
             // OpenLoadFlow switches the network to thread-local variants for a multi-threaded analysis only
@@ -79,7 +77,7 @@ class MainControllerSecurityAnalysisTest extends AbstractHeadlessApplicationTest
                     List.of(Contingency.line("NHV1_NHV2_1"), Contingency.line("NHV1_NHV2_2"))));
         });
         // e.g. the search index being built
-        WaitForAsyncUtils.waitFor(30, TimeUnit.SECONDS, () -> !mainModel.isBusy(network));
+        Await.untilOnFx(() -> !mainModel.isBusy(network));
 
         interact(() -> {
             controller.onSecurityAnalysis();
@@ -88,7 +86,7 @@ class MainControllerSecurityAnalysisTest extends AbstractHeadlessApplicationTest
             readVoltages(network);
         });
 
-        WaitForAsyncUtils.waitFor(30, TimeUnit.SECONDS, () -> mainModel.getStudy(network).getSecurityAnalysisResult() != null);
+        Await.until(() -> mainModel.getStudy(network).getSecurityAnalysisResult() != null);
         interact(() -> {
             assertFalse(network.getVariantManager().isVariantMultiThreadAccessAllowed());
             readVoltages(network);

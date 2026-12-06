@@ -7,16 +7,20 @@
  */
 package com.powsybl.powsybldesktop.ui.controls;
 
+import javafx.beans.InvalidationListener;
 import javafx.beans.value.ObservableValue;
+import javafx.geometry.Orientation;
 import javafx.scene.Group;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollBar;
 import javafx.scene.control.TableColumnBase;
 import javafx.scene.control.TableView;
 import javafx.scene.control.skin.NestedTableColumnHeader;
 import javafx.scene.control.skin.TableColumnHeader;
 import javafx.scene.control.skin.TableHeaderRow;
 import javafx.scene.control.skin.TableViewSkin;
+import javafx.scene.control.skin.VirtualFlow;
 import javafx.stage.Window;
 
 import java.util.HashSet;
@@ -42,6 +46,14 @@ import java.util.Set;
  *   <li>That fit also makes a column given a sample text ({@link #fitAtLeast}) wide enough for it: a load flow
  *   result column otherwise fits its header alone while its values are NaN (shown empty), and shows "..." once
  *   computed.</li>
+ *   <li>{@link #fitToContent} fits the columns again, as when first shown, for a table whose rows changed since: JavaFX
+ *   fits a column only once, and not at all when the table has no rows then. A table not laid out yet (no skin, e.g.
+ *   in a tab never shown) is fitted when first laid out.</li>
+ *   <li>A column is made wide enough for its title when first laid out, its title never truncated then: JavaFX
+ *   fits only a column at its default width, and not at all when the table has no rows.</li>
+ *   <li>A column marked by {@link #fill} takes the width the other columns leave, never less than its fit to its
+ *   content: the columns after it end at the table's right edge. Once the user resizes it, it keeps their width
+ *   until fitted again ({@link #fitToContent}, or the double-click on its border).</li>
  * </ul>
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
@@ -52,6 +64,12 @@ public final class TableAutoFitLimiter {
     private static final double MAX_WINDOW_WIDTH_SHARE = 0.3;
     private static final double FIT_PADDING = 10;
     private static final String FIT_SAMPLE_KEY = TableAutoFitLimiter.class.getName() + ".fitSample";
+    private static final String FILL_KEY = TableAutoFitLimiter.class.getName() + ".fill";
+    private static final String FITTED_WIDTH_KEY = TableAutoFitLimiter.class.getName() + ".fittedWidth";
+    // the width fill() last gave the column: another one it has, not set by a fit, is the user's
+    private static final String FILLED_WIDTH_KEY = TableAutoFitLimiter.class.getName() + ".filledWidth";
+    private static final String USER_SIZED_KEY = TableAutoFitLimiter.class.getName() + ".userSized";
+    private static final String FIT_PENDING_KEY = TableAutoFitLimiter.class.getName() + ".fitPending";
 
     private TableAutoFitLimiter() {
     }
@@ -68,6 +86,26 @@ public final class TableAutoFitLimiter {
     }
 
     /**
+     * Makes the column take the width the table's other columns leave, at least its fit to its content. For a table
+     * with the default (unconstrained) resize policy.
+     */
+    public static void fill(TableColumnBase<?, ?> column) {
+        column.getProperties().put(FILL_KEY, Boolean.TRUE);
+    }
+
+    /**
+     * Fits the resizable columns of {@code tableView} to its rows, as when first shown: now, or when first laid out if
+     * it wasn't yet (no skin yet, e.g. in a tab never shown); nothing when it has no rows then.
+     */
+    public static void fitToContent(TableView<?> tableView) {
+        if (tableView.getSkin() instanceof LimitedTableViewSkin<?> skin && skin.laidOut) {
+            skin.fitToContent();
+        } else {
+            tableView.getProperties().put(FIT_PENDING_KEY, Boolean.TRUE);
+        }
+    }
+
+    /**
      * Public, with a public constructor, for {@code styles.css}'s {@code -fx-skin}.
      */
     public static final class LimitedTableViewSkin<S> extends TableViewSkin<S> {
@@ -76,16 +114,40 @@ public final class TableAutoFitLimiter {
         private final ObservableValue<Number> windowWidth;
         // fitted to their content before the window had a width
         private final Set<TableColumnBase<?, ?>> uncappedFits = new HashSet<>();
+        // a column's width change alone doesn't lay the table out again, which fill() needs; removed on dispose
+        private final InvalidationListener columnWidthListener = _ -> {
+            TableView<S> table = getSkinnable();
+            if (table != null && table.getVisibleLeafColumns().stream().anyMatch(column -> column.getProperties().containsKey(FILL_KEY))) {
+                table.requestLayout();
+            }
+        };
+        private boolean laidOut;
 
         public LimitedTableViewSkin(TableView<S> tableView) {
             super(tableView);
             windowWidth = tableView.sceneProperty().flatMap(Scene::windowProperty).flatMap(Window::widthProperty);
+            tableView.getVisibleLeafColumns().forEach(column -> column.widthProperty().addListener(columnWidthListener));
+            registerListChangeListener(tableView.getVisibleLeafColumns(), change -> {
+                while (change.next()) {
+                    change.getRemoved().forEach(column -> ((TableColumnBase<?, ?>) column).widthProperty().removeListener(columnWidthListener));
+                    change.getAddedSubList().forEach(column -> ((TableColumnBase<?, ?>) column).widthProperty().addListener(columnWidthListener));
+                }
+            });
             registerChangeListener(windowWidth, _ -> {
                 if (hasWindowWidth()) {
                     uncappedFits.forEach(this::capFit);
                     uncappedFits.clear();
                 }
             });
+        }
+
+        @Override
+        public void dispose() {
+            TableView<S> table = getSkinnable();
+            if (table != null) {
+                table.getVisibleLeafColumns().forEach(column -> column.widthProperty().removeListener(columnWidthListener));
+            }
+            super.dispose();
         }
 
         private boolean hasWindowWidth() {
@@ -105,14 +167,88 @@ public final class TableAutoFitLimiter {
             double cap = windowWidth.getValue().doubleValue() * MAX_WINDOW_WIDTH_SHARE;
             if (getSkinnable().getColumnResizePolicy() == TableView.UNCONSTRAINED_RESIZE_POLICY && column.getWidth() > cap) {
                 // sets the width too (TableColumnBase), bounded by the min width
-                column.setPrefWidth(cap);
+                setFittedPrefWidth(column, cap);
+                column.getProperties().computeIfPresent(FITTED_WIDTH_KEY, (_, _) -> column.getWidth());
             }
+        }
+
+        void fitToContent() {
+            if (getSkinnable().getItems() == null || getSkinnable().getItems().isEmpty()) {
+                return;
+            }
+            for (TableColumnBase<?, ?> column : getSkinnable().getVisibleLeafColumns()) {
+                if (column.isResizable() && header(getTableHeaderRow().getRootHeader(), column) instanceof LimitedTableColumnHeader header) {
+                    header.resizeColumnToFitContent(MAX_SCANNED_ROWS);
+                }
+            }
+        }
+
+        private static TableColumnHeader header(NestedTableColumnHeader parent, TableColumnBase<?, ?> column) {
+            for (TableColumnHeader header : parent.getColumnHeaders()) {
+                if (header.getTableColumn() == column) {
+                    return header;
+                }
+                if (header instanceof NestedTableColumnHeader nested && header(nested, column) instanceof TableColumnHeader found) {
+                    return found;
+                }
+            }
+            return null;
+        }
+
+        // after the flow's layout, which shows or hides its vertical scroll bar: a width changed here lays the table
+        // out again, in which it no longer changes
+        @Override
+        protected void layoutChildren(double x, double y, double w, double h) {
+            super.layoutChildren(x, y, w, h);
+            laidOut = true;
+            if (getSkinnable().getProperties().remove(FIT_PENDING_KEY) != null) {
+                fitToContent();
+            }
+            if (getSkinnable().getColumnResizePolicy() == TableView.UNCONSTRAINED_RESIZE_POLICY) {
+                getSkinnable().getVisibleLeafColumns().stream()
+                        .filter(column -> column.getProperties().containsKey(FILL_KEY))
+                        .findFirst()
+                        .ifPresent(this::fill);
+            }
+        }
+
+        private void fill(TableColumnBase<?, ?> column) {
+            VirtualFlow<?> flow = getVirtualFlow();
+            if (column.getProperties().get(FILLED_WIDTH_KEY) instanceof Double filled && Math.abs(column.getWidth() - filled) >= 1) {
+                // resized by the user (their drag on its border, which JavaFX applies with no hook)
+                column.getProperties().remove(FILLED_WIDTH_KEY);
+                column.getProperties().put(USER_SIZED_KEY, Boolean.TRUE);
+            }
+            if (flow.getWidth() <= 0 || column.getProperties().containsKey(USER_SIZED_KEY)) {
+                return;
+            }
+            double contentWidth = flow.getWidth() - flow.getChildrenUnmodifiable().stream()
+                    .mapToDouble(node -> node instanceof ScrollBar bar && bar.getOrientation() == Orientation.VERTICAL && bar.isVisible() ? bar.getWidth() : 0)
+                    .sum();
+            double others = getSkinnable().getVisibleLeafColumns().stream()
+                    .filter(other -> other != column)
+                    .mapToDouble(TableColumnBase::getWidth)
+                    .sum();
+            double fitted = column.getProperties().get(FITTED_WIDTH_KEY) instanceof Double width ? width : column.getMinWidth();
+            double width = Math.floor(Math.max(fitted, contentWidth - others));
+            if (Math.abs(column.getWidth() - width) >= 1) {
+                column.setPrefWidth(width);
+            }
+            // as set: bounded by the column's min and max widths
+            column.getProperties().put(FILLED_WIDTH_KEY, column.getWidth());
         }
 
         @Override
         protected TableHeaderRow createTableHeaderRow() {
             return new LimitedTableHeaderRow(this);
         }
+    }
+
+    // a width set by a fit, not the user's: a fill column fills again from it
+    private static void setFittedPrefWidth(TableColumnBase<?, ?> column, double width) {
+        column.setPrefWidth(width);
+        column.getProperties().remove(FILLED_WIDTH_KEY);
+        column.getProperties().remove(USER_SIZED_KEY);
     }
 
     private static final class LimitedTableHeaderRow extends TableHeaderRow {
@@ -143,8 +279,31 @@ public final class TableAutoFitLimiter {
     }
 
     private static final class LimitedTableColumnHeader extends TableColumnHeader {
+        // whether its title was checked to fit, once: the user may narrow it afterwards
+        private boolean titleChecked;
+
         LimitedTableColumnHeader(TableColumnBase<?, ?> tc) {
             super(tc);
+        }
+
+        // JavaFX fits only a column left at its default width, and only when the table has rows: a column given a
+        // width (a column of ids...) or a table empty when shown would otherwise truncate a longer title
+        @Override
+        protected void layoutChildren() {
+            super.layoutChildren();
+            TableColumnBase<?, ?> column = getTableColumn();
+            if (titleChecked || column == null || getWidth() <= 0 || !(lookup(".label") instanceof Label label)) {
+                return;
+            }
+            titleChecked = true;
+            if (!column.isResizable() || !(getTableSkin() instanceof LimitedTableViewSkin<?> skin)
+                    || skin.getSkinnable().getColumnResizePolicy() != TableView.UNCONSTRAINED_RESIZE_POLICY) {
+                return;
+            }
+            double titleWidth = Math.ceil(snappedLeftInset() + label.prefWidth(-1) + snappedRightInset());
+            if (column.getWidth() < titleWidth) {
+                setFittedPrefWidth(column, titleWidth);
+            }
         }
 
         // maxRows <= 0 is the double-click gesture's "scan every row" request, any other the fit when first shown -
@@ -152,11 +311,20 @@ public final class TableAutoFitLimiter {
         @Override
         protected void resizeColumnToFitContent(int maxRows) {
             super.resizeColumnToFitContent(maxRows <= 0 ? MAX_SCANNED_ROWS : maxRows);
-            if (maxRows > 0 && getTableSkin() instanceof LimitedTableViewSkin<?> skin) {
+            if (!(getTableSkin() instanceof LimitedTableViewSkin<?> skin)) {
+                return;
+            }
+            // JavaFX sets the width alone: a pref width set later (fill) to its value from before would not apply
+            setFittedPrefWidth(getTableColumn(), getTableColumn().getWidth());
+            if (maxRows > 0) {
                 if (getTableColumn().getProperties().get(FIT_SAMPLE_KEY) instanceof String sample) {
                     fitSample(skin, sample);
                 }
                 skin.fitted(getTableColumn());
+            }
+            if (skin.getSkinnable().getItems() != null && !skin.getSkinnable().getItems().isEmpty()) {
+                // what fill() keeps at least: the double-click gesture's fit too
+                getTableColumn().getProperties().put(FITTED_WIDTH_KEY, getTableColumn().getWidth());
             }
         }
 
@@ -178,7 +346,7 @@ public final class TableAutoFitLimiter {
             double width = cell.prefWidth(-1) + FIT_PADDING;
             skin.getChildren().remove(row);
             if (column.getWidth() < width) {
-                column.setPrefWidth(width);
+                setFittedPrefWidth(column, width);
             }
         }
     }

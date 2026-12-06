@@ -24,8 +24,6 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
-import javafx.stage.Window;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.testfx.util.WaitForAsyncUtils;
 
@@ -44,9 +42,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SaveStudyDialogTest extends AbstractHeadlessApplicationTest {
 
     private Stage stage;
-    // the primary stage's, shared by every test class of the JVM: restored for those that follow
-    private double originalX;
-    private double originalY;
     private final Network ieee14 = IeeeCdfNetworkFactory.create14();
     private final Network ieee9 = IeeeCdfNetworkFactory.create9();
     private final AtomicReference<Optional<SaveStudyDialog.Choice>> choice = new AtomicReference<>();
@@ -55,23 +50,12 @@ class SaveStudyDialogTest extends AbstractHeadlessApplicationTest {
     @Override
     public void start(Stage stage) {
         this.stage = stage;
-        originalX = stage.getX();
-        originalY = stage.getY();
         stage.setScene(new Scene(new StackPane(), 200, 200));
         stage.show();
         // the dialog is centered on it: it must fit the headless screen (blitting outside fails)
         Rectangle2D screen = Screen.getPrimary().getBounds();
         stage.setX((screen.getWidth() - stage.getWidth()) / 2);
         stage.setY((screen.getHeight() - stage.getHeight()) / 2);
-    }
-
-    @AfterEach
-    void closeOtherWindows() {
-        interact(() -> {
-            List.copyOf(Window.getWindows()).stream().filter(window -> window != stage).forEach(Window::hide);
-            stage.setX(originalX);
-            stage.setY(originalY);
-        });
     }
 
     private void open() {

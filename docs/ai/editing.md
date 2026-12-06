@@ -63,7 +63,12 @@ the rows a column auto-fit scans and limits the automatic fit of an unconstraine
 text (`TableAutoFitLimiter.fitAtLeast`) is first fitted at least as wide as a cell showing it: `initializeTable()` gives
 the load flow result columns (P, Q, I, V and angle, by `fx:id`: `RESULT_COLUMN_IDS`) 6 characters, NaN showing empty
 until computed. `initializeTable()` also installs it, as does the Logs table, so that it holds before
-the stylesheet applies.
+the stylesheet applies. JavaFX fits a column to its content only once, when first shown (and not at all while the
+table is empty): a table whose rows come later calls `TableAutoFitLimiter.fitToContent` after loading them (the
+contingencies view's instantiated contingencies, the security analysis results' tables on a new result). A table not
+laid out yet (no skin: in a tab never shown) is fitted when first laid out. A column marked by `TableAutoFitLimiter.fill` takes the width the
+other columns leave, at least its fit, so that the columns after it end at the table's right edge (the contingencies
+view's Elements column, before its fixed-width Valid one).
 
 Refreshing (editable tables): the rows (`data.setAll`) are reloaded only when they can be other objects - the selected
 network changes, or a structure change (`MainModel.structureChangeProperty()`, non-null) is published. A plain

@@ -5,7 +5,7 @@ The Limit Scalings view scales the operational limits of the selected network: f
 Scalings** in the main toolbar.
 
 A scaling multiplies the limits it applies to by a factor. It applies both to the limit violations of the network's
-present state (the [Violations](../results/violations.md) view, the **Loading** column of the
+present state (the [Load Flow Violations](../results/violations.md) view, the **Loading** column of the
 [equipment tables](../equipment/tables/index.md), the [Map](../diagrams/map.md)) and to the [security analysis](../results/security_analysis_results.md).
 
 ## Content

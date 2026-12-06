@@ -11,13 +11,13 @@ import com.powsybl.ieeecdf.converter.IeeeCdfNetworkFactory;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VariantManagerConstants;
 import com.powsybl.powsybldesktop.network.VariantMultiThreadAccess;
+import com.powsybl.powsybldesktop.utils.Await;
 import javafx.application.Platform;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -64,14 +64,14 @@ class NetworkTaskTest {
             };
             new Thread(task[0]).start();
         }).get();
-        assertTrue(computing.await(5, TimeUnit.SECONDS));
+        Await.until(computing);
 
         WaitForAsyncUtils.asyncFx(() -> task[0].cancel()).get();
         WaitForAsyncUtils.waitForFxEvents();
         assertTrue(model.isBusy(network), "the cancelled task's work is still running");
 
         finish.countDown();
-        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> !model.isBusy(network));
+        Await.until(() -> !model.isBusy(network));
     }
 
     @Test
@@ -98,7 +98,7 @@ class NetworkTaskTest {
                 Thread.onSpinWait();
             }
         }).get();
-        assertTrue(succeeded.await(5, TimeUnit.SECONDS));
+        Await.until(succeeded);
         WaitForAsyncUtils.waitForFxEvents();
 
         assertTrue(busyWhenValueSet[0]);
@@ -149,7 +149,7 @@ class NetworkTaskTest {
                 });
                 new Thread(task).start();
             }).get();
-            assertTrue(done.await(5, TimeUnit.SECONDS));
+            Await.until(done);
             assertEquals(VariantManagerConstants.INITIAL_VARIANT_ID, outcome[0]);
         } finally {
             WaitForAsyncUtils.asyncFx(access::restore).get();

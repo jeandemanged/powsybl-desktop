@@ -36,6 +36,7 @@ import com.powsybl.powsybldesktop.rao.UsageRuleEdits;
 import com.powsybl.powsybldesktop.rao.UsageRuleEdits.UsageRuleSpec;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXMLLoader;
@@ -58,7 +59,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -257,7 +257,7 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(() -> controller.importFile(file));
 
-        WaitForAsyncUtils.waitFor(30, TimeUnit.SECONDS, () -> study.getCrac() != previous);
+        Await.until(() -> study.getCrac() != previous);
         assertEquals(List.of("JSON"), askedFormats);
         assertNotSame(previous, study.getCrac());
         assertEquals(2, study.getCrac().getFlowCnecs().size());
@@ -274,7 +274,7 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(() -> controller.importFile(file));
 
-        WaitForAsyncUtils.waitFor(30, TimeUnit.SECONDS, () -> notification("crac.import.").isPresent());
+        Await.until(() -> notification("crac.import.").isPresent());
         assertEquals("crac.import.unknownFormat", notification("crac.import.").orElseThrow().messageKey());
         assertTrue(askedFormats.isEmpty());
     }
@@ -295,7 +295,7 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(() -> controller.importFile(file));
 
-        WaitForAsyncUtils.waitFor(30, TimeUnit.SECONDS, () -> notification("crac.import.").isPresent());
+        Await.until(() -> notification("crac.import.").isPresent());
         Notification failure = notification("crac.import.").orElseThrow();
         assertEquals("crac.import.creationFailed", failure.messageKey());
         assertEquals("crac.import.viewReport", failure.actions().getFirst().messageKey());
@@ -309,10 +309,10 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(controller::generate);
 
-        WaitForAsyncUtils.waitFor(30, TimeUnit.SECONDS, () -> study.getCrac() != null);
+        Await.until(() -> study.getCrac() != null);
         assertEquals(3, study.getCrac().getContingencies().size());
         assertTrue(study.getCrac().getRangeActions().stream().anyMatch(action -> action.getNetworkElementsIds().contains("G1")));
-        WaitForAsyncUtils.waitFor(30, TimeUnit.SECONDS, () -> notification("crac.generate.").isPresent());
+        Await.until(() -> notification("crac.generate.").isPresent());
         assertEquals("crac.generate.completed", notification("crac.generate.").orElseThrow().messageKey());
         assertEquals("crac.generate.viewReport", notification("crac.generate.").orElseThrow().actions().getFirst().messageKey());
         assertFalse(mainModel.isBusy(network));
@@ -439,7 +439,7 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
         });
         interact(controller::onAddContingenciesFromLists);
         // resolved against the network in a task
-        WaitForAsyncUtils.waitFor(30, TimeUnit.SECONDS, () -> notification("crac.contingency.fromLists.completed").isPresent());
+        Await.until(() -> notification("crac.contingency.fromLists.completed").isPresent());
         WaitForAsyncUtils.waitForFxEvents();
 
         assertEquals(List.of("L1", RaoTestCases.CONTINGENCY), controller.contingenciesListView.getItems().stream().map(Contingency::getId).toList());

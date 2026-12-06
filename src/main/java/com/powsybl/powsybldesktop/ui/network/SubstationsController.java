@@ -70,7 +70,7 @@ public class SubstationsController extends AbstractDisposableController implemen
     @FXML
     private Menu groupByAreaMenu;
     @FXML
-    private SearchBoxController searchBoxController;
+    SearchBoxController searchBoxController;
     @FXML
     private TabPane diagramTabPane;
     @FXML

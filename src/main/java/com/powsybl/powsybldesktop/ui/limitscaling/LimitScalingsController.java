@@ -7,14 +7,13 @@
  */
 package com.powsybl.powsybldesktop.ui.limitscaling;
 
-import com.google.re2j.PatternSyntaxException;
 import com.powsybl.commons.PowsyblException;
-import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.list.ContingencyList;
 import com.powsybl.iidm.network.Container;
 import com.powsybl.iidm.network.LimitType;
 import com.powsybl.iidm.network.Network;
-import com.powsybl.powsybldesktop.contingency.ContingencyNames;
+import com.powsybl.powsybldesktop.contingency.ContingencyElements;
+import com.powsybl.powsybldesktop.core.CoalescedNetworkComputation;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.NetworkStudy;
 import com.powsybl.powsybldesktop.limitscaling.AffectedLimits;
@@ -59,6 +58,7 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -151,6 +151,14 @@ public class LimitScalingsController extends AbstractDisposableController implem
     private final Set<LimitScaling> listenedEnabledScalings = Collections.newSetFromMap(new IdentityHashMap<>());
     // see ContingenciesController.applyingReplace
     private boolean applyingReplace;
+    // the contingencies of the enabled lists, offered for a specific contingency context: evaluated off the FX thread
+    // (seconds on a large network), on every form shown, and given to the form shown once evaluated
+    private List<String> contingencyIds = List.of();
+    private CoalescedNetworkComputation<List<String>> contingencyIdsComputation;
+    // what the ids last requested were evaluated from, null when none was: a form shown again with the same inputs
+    // reuses them rather than computing again, which keeps the network busy (an analysis started meanwhile refused)
+    private ContingencyIdsInputs requestedInputs;
+    private LimitScalingFormController shownForm;
 
     @FXML
     private void initialize() {
@@ -238,6 +246,15 @@ public class LimitScalingsController extends AbstractDisposableController implem
     public void setSceneModel(SceneModel sceneModel) {
         this.sceneModel = Objects.requireNonNull(sceneModel);
         this.mainModel = sceneModel.getMainModel();
+        contingencyIdsComputation = new CoalescedNetworkComputation<>(mainModel, target -> {
+            List<ContingencyList> lists = enabledContingencyLists(target);
+            return () -> ContingencyElements.analysisIds(lists, target).stream().sorted().toList();
+        }, (_, ids) -> {
+            contingencyIds = ids;
+            if (shownForm != null) {
+                shownForm.setContingencyIds(ids);
+            }
+        });
         listenerManager.listen(sceneModel.networkProperty(), (_, _, newValue) -> refreshForNetwork(newValue));
         listenerManager.listen(mainModel.getParametersModel().guiParametersRevisionProperty(), (_, _, _) -> {
             scalingsTableView.refresh();
@@ -255,6 +272,9 @@ public class LimitScalingsController extends AbstractDisposableController implem
             return;
         }
         this.network = newNetwork;
+        contingencyIds = List.of();
+        requestedInputs = null;
+        contingencyIdsComputation.cancel();
         boolean hasNetwork = newNetwork != null;
         addButton.setDisable(!hasNetwork);
         enableAllButton.setDisable(!hasNetwork);
@@ -305,6 +325,7 @@ public class LimitScalingsController extends AbstractDisposableController implem
             return;
         }
         formHost.getChildren().clear();
+        shownForm = null;
         refreshAffected();
         if (selected == null || network == null) {
             return;
@@ -314,30 +335,60 @@ public class LimitScalingsController extends AbstractDisposableController implem
             FXMLLoader loader = new FXMLLoader(getClass().getResource("limit-scaling-form.fxml"), Messages.bundle());
             formHost.getChildren().add(loader.load());
             LimitScalingFormController controller = loader.getController();
-            controller.setLimitScaling(selected, network, contingencyIds(), replacement -> {
+            controller.setLimitScaling(selected, network, contingencyIds, replacement -> {
                 if (replace(current[0], replacement)) {
                     current[0] = replacement;
                 }
             });
+            shownForm = controller;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+        ContingencyIdsInputs inputs = new ContingencyIdsInputs(network, enabledContingencyLists(network), mainModel.updateProperty().get());
+        if (!inputs.equals(requestedInputs)) {
+            requestedInputs = inputs;
+            contingencyIdsComputation.request(network);
+        }
     }
 
-    // the contingencies of the enabled lists, offered for a specific contingency context
-    private List<String> contingencyIds() {
-        NetworkStudy study = study();
-        List<ContingencyList> lists = study.getContingencyLists().stream().filter(list -> study.contingencyListEnabledProperty(list).get()).toList();
-        try {
-            return ContingencyNames.deduplicate(lists.stream().flatMap(list -> list.getContingencies(network).stream()).toList()).stream()
-                    .map(Contingency::getId)
-                    .sorted()
-                    .toList();
-        } catch (PowsyblException | IllegalArgumentException | PatternSyntaxException e) {
-            // a list the contingencies view can't evaluate either: nothing to offer, the id can still be typed
-            LOGGER.warn("Contingencies could not be evaluated: {}", e.toString());
-            return List.of();
+    private List<ContingencyList> enabledContingencyLists(Network target) {
+        NetworkStudy study = mainModel.getStudy(target);
+        return study.getContingencyLists().stream().filter(list -> study.contingencyListEnabledProperty(list).get()).toList();
+    }
+
+    /**
+     * The inputs contingency ids are evaluated from: the network, as of its last update (a criterion list's contingencies
+     * depend on its elements), and its enabled lists, compared by identity since an edited list is replaced, not changed.
+     */
+    private record ContingencyIdsInputs(Network network, List<ContingencyList> lists, Instant update) {
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof ContingencyIdsInputs other) || network != other.network || !Objects.equals(update, other.update)
+                    || lists.size() != other.lists.size()) {
+                return false;
+            }
+            for (int i = 0; i < lists.size(); i++) {
+                if (lists.get(i) != other.lists.get(i)) {
+                    return false;
+                }
+            }
+            return true;
         }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(System.identityHashCode(network), update, lists.size());
+        }
+    }
+
+    @Override
+    public void dispose() {
+        // null when disposed before given its scene model
+        if (contingencyIdsComputation != null) {
+            contingencyIdsComputation.cancel();
+        }
+        super.dispose();
     }
 
     private boolean replace(LimitScaling previous, LimitScaling replacement) {

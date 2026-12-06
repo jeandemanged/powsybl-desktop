@@ -16,6 +16,7 @@ import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.search.NetworkSearchIndex;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
+import javafx.animation.Animation;
 import javafx.animation.PauseTransition;
 import javafx.beans.value.ChangeListener;
 import javafx.concurrent.Service;
@@ -183,6 +184,13 @@ public class SearchBoxController {
     public void hide() {
         root.setVisible(false);
         root.setManaged(false);
+    }
+
+    /**
+     * Whether a search is still to come or running: typed but debounced, or computing in the background. FX thread.
+     */
+    public boolean isSearching() {
+        return searchDebounce.getStatus() == Animation.Status.RUNNING || searchService.isRunning();
     }
 
     public void dispose() {

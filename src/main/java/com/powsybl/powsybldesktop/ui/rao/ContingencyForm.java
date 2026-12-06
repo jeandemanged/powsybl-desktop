@@ -12,6 +12,7 @@ import com.powsybl.contingency.ContingencyElement;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Crac;
+import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.rao.CracEdits;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.collections.FXCollections;
@@ -191,7 +192,7 @@ final class ContingencyForm {
         }
         List<ContingencyElement> elements = new ArrayList<>(contingency.getElements());
         try {
-            picked.forEach(id -> elements.add(CracEdits.element(network.getIdentifiable(id))));
+            picked.forEach(id -> elements.add(ContingencyElements.element(network.getIdentifiable(id))));
         } catch (IllegalArgumentException e) {
             showError(e.getMessage());
             return;

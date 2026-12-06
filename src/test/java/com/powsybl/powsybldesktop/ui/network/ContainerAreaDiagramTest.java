@@ -18,6 +18,7 @@ import com.powsybl.powsybldesktop.parameters.ApplicationParametersJson;
 import com.powsybl.powsybldesktop.ui.diagram.DiagramPaneController;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.event.Event;
 import javafx.fxml.FXMLLoader;
@@ -36,7 +37,6 @@ import org.testfx.util.WaitForAsyncUtils;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -51,7 +51,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ContainerAreaDiagramTest extends AbstractHeadlessApplicationTest {
 
     // generous: the WebView loads and renders slowly while the suite runs a test JVM per core
-    private static final long TIMEOUT_SECONDS = 60;
 
     private final Network network = FourSubstationsNodeBreakerFactory.create();
     private MainModel mainModel;
@@ -165,7 +164,7 @@ class ContainerAreaDiagramTest extends AbstractHeadlessApplicationTest {
         interact(() -> diagram.setContainer(network.getVoltageLevel("S3VL1")));
 
         String newCenter = "document.getElementById('" + nodeId(metadataOf("S3VL1"), "S3VL1") + "')";
-        WaitForAsyncUtils.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(() -> pane.getWebView().getEngine().executeScript("""
+        Await.until(() -> WaitForAsyncUtils.asyncFx(() -> pane.getWebView().getEngine().executeScript("""
                 (function () {
                     var rings = document.querySelectorAll('.nad-center-ring');
                     var node = %s;
@@ -220,13 +219,13 @@ class ContainerAreaDiagramTest extends AbstractHeadlessApplicationTest {
 
     private DiagramMetadata showAreaDiagramOf(String voltageLevelId) throws Exception {
         // the page (nad.js) loaded first: a diagram injected meanwhile would land in the page it replaces
-        WaitForAsyncUtils.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(() ->
+        Await.until(() -> WaitForAsyncUtils.asyncFx(() ->
                 pane.getWebView().getEngine().executeScript("typeof equipmentContextMenuAt === 'function'")).get().equals(Boolean.TRUE));
         interact(() -> {
             diagram.setShowing(true);
             diagram.setContainer(network.getVoltageLevel(voltageLevelId));
         });
-        WaitForAsyncUtils.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(() ->
+        Await.until(() -> WaitForAsyncUtils.asyncFx(() ->
                 pane.getWebView().getEngine().executeScript("document.querySelector('.nad-vl-nodes') != null")).get().equals(Boolean.TRUE));
         return metadataOf(voltageLevelId);
     }

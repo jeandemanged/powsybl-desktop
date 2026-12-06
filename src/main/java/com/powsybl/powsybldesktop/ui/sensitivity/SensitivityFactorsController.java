@@ -8,14 +8,15 @@
 package com.powsybl.powsybldesktop.ui.sensitivity;
 
 import com.powsybl.commons.PowsyblException;
-import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.ContingencyContext;
 import com.powsybl.contingency.ContingencyContextType;
 import com.powsybl.contingency.list.ContingencyList;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.loadflow.LoadFlowParameters;
+import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.contingency.ContingencyNames;
+import com.powsybl.powsybldesktop.core.CoalescedNetworkComputation;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.NetworkStudy;
 import com.powsybl.powsybldesktop.network.ElementCandidate;
@@ -84,9 +85,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
  * The current root network's sensitivity factor matrices and variable sets: a list of each, the selected one's form
@@ -126,9 +127,13 @@ public class SensitivityFactorsController extends AbstractDisposableController i
     private SceneModel sceneModel;
     private MainModel mainModel;
     private Network network;
+    // the enabled contingency lists' ones, as a run resolves them: evaluated off the FX thread (seconds on a large network)
     private List<String> contingencyIds = List.of();
+    private CoalescedNetworkComputation<List<String>> contingencyIdsComputation;
     // the shown form's problems, recomputed on any change they depend on
     private Runnable refreshFormProblems = () -> { };
+    // the shown form's contingency choice, given the contingency ids once evaluated
+    private Runnable refreshFormContingencies = () -> { };
     private final ListChangeListener<Object> studyListener = _ -> refreshProblems();
     // resolving them may take a while: only on their own changes
     private final ListChangeListener<Object> contingencyListsListener = _ -> refreshContingencyIds();
@@ -176,6 +181,15 @@ public class SensitivityFactorsController extends AbstractDisposableController i
     public void setSceneModel(SceneModel sceneModel) {
         this.sceneModel = Objects.requireNonNull(sceneModel);
         this.mainModel = sceneModel.getMainModel();
+        contingencyIdsComputation = new CoalescedNetworkComputation<>(mainModel, target -> {
+            NetworkStudy study = mainModel.getStudy(target);
+            List<ContingencyList> lists = study.getContingencyLists().stream().filter(list -> study.contingencyListEnabledProperty(list).get()).toList();
+            return () -> ContingencyElements.analysisIds(lists, target);
+        }, (_, ids) -> {
+            contingencyIds = ids;
+            refreshFormContingencies.run();
+            refreshProblems();
+        });
         listenerManager.listen(sceneModel.networkProperty(), (_, _, newValue) -> refreshForNetwork(newValue));
         // AC or DC
         listenerManager.listen(mainModel.getParametersModel().parametersRevisionProperty(), (_, _, _) -> refreshProblems());
@@ -193,6 +207,8 @@ public class SensitivityFactorsController extends AbstractDisposableController i
             return;
         }
         network = newNetwork;
+        // the previous network's until evaluated
+        contingencyIds = List.of();
         unlistenStudy();
         boolean hasNetwork = network != null;
         addMenuButton.setDisable(!hasNetwork);
@@ -223,30 +239,19 @@ public class SensitivityFactorsController extends AbstractDisposableController i
     }
 
     private void refreshContingencyIds() {
-        contingencyIds = network == null ? List.of() : contingencyIds(network);
-        refreshProblems();
+        if (network == null) {
+            contingencyIdsComputation.cancel();
+            contingencyIds = List.of();
+            refreshProblems();
+        } else {
+            contingencyIdsComputation.request(network);
+        }
     }
 
     private void refreshProblems() {
         matricesListView.refresh();
         variableSetsListView.refresh();
         refreshFormProblems.run();
-    }
-
-    // the enabled contingency lists' ones, as a run resolves them
-    private List<String> contingencyIds(Network root) {
-        NetworkStudy study = mainModel.getStudy(root);
-        List<Contingency> contingencies = new ArrayList<>();
-        for (ContingencyList list : study.getContingencyLists()) {
-            if (study.contingencyListEnabledProperty(list).get()) {
-                try {
-                    contingencies.addAll(list.getContingencies(root));
-                } catch (PowsyblException | IllegalArgumentException e) {
-                    LOGGER.warn("Contingency list '{}' could not be evaluated: {}", list.getName(), e.toString());
-                }
-            }
-        }
-        return ContingencyNames.deduplicate(contingencies).stream().map(Contingency::getId).toList();
     }
 
     private List<String> problems(SensitivityFactorMatrix matrix) {
@@ -263,6 +268,7 @@ public class SensitivityFactorsController extends AbstractDisposableController i
     private void showSelectedForm() {
         formHost.getChildren().clear();
         refreshFormProblems = () -> { };
+        refreshFormContingencies = () -> { };
         if (network == null) {
             return;
         }
@@ -324,6 +330,7 @@ public class SensitivityFactorsController extends AbstractDisposableController i
     }
 
     private void showMatrixForm(SensitivityFactorMatrix matrix) {
+        refreshFormContingencies = () -> { };
         SensitivityFactorMatrix[] current = {matrix};
         Label problemsLabel = problemsLabel();
         Label countLabel = new Label();
@@ -347,7 +354,10 @@ public class SensitivityFactorsController extends AbstractDisposableController i
 
         ChoiceBox<SensitivityFunctionType> functionTypeBox = choiceBox(SensitivityFunctionType.values(), SensitivityTexts::function, matrix.functionType());
         ElementList functions = new ElementList(Messages.get("sensitivityFactors.matrix.functions"), matrix.functionIds(), this::elementName,
-                () -> SensitivityElements.candidates(network, current[0].functionType()),
+                (title, present) -> {
+                    SensitivityFunctionType type = current[0].functionType();
+                    return pickFromNetwork(title, target -> SensitivityElements.candidates(target, type), present);
+                },
                 ids -> update.accept(current[0].withFunctions(current[0].functionType(), ids)));
         functionTypeBox.valueProperty().addListener((_, _, type) -> update.accept(current[0].withFunctions(type, current[0].functionIds())));
 
@@ -356,7 +366,14 @@ public class SensitivityFactorsController extends AbstractDisposableController i
         variableSetBox.setSelected(matrix.variableSet());
         ElementList variables = new ElementList(Messages.get("sensitivityFactors.matrix.variables"), matrix.variableIds(),
                 id -> current[0].variableSet() ? id : elementName(id),
-                () -> current[0].variableSet() ? variableSetCandidates() : SensitivityElements.candidates(network, current[0].variableType()),
+                (title, present) -> {
+                    if (current[0].variableSet()) {
+                        // the study's variable sets: read on the FX thread
+                        return pick(title, variableSetCandidates(), present);
+                    }
+                    SensitivityVariableType type = current[0].variableType();
+                    return pickFromNetwork(title, target -> SensitivityElements.candidates(target, type), present);
+                },
                 ids -> update.accept(current[0].withVariables(current[0].variableType(), ids, current[0].variableSet())));
         variableTypeBox.valueProperty().addListener((_, _, type) ->
                 update.accept(current[0].withVariables(type, current[0].variableIds(), current[0].variableSet())));
@@ -387,11 +404,8 @@ public class SensitivityFactorsController extends AbstractDisposableController i
         ContingencyContext context = current[0].contingencyContext();
         ChoiceBox<ContingencyContextType> typeBox = choiceBox(ContingencyContextType.values(),
                 type -> Messages.get("sensitivityFactors.context." + type.name().toLowerCase(Locale.ROOT)), context.getContextType());
-        List<String> ids = new ArrayList<>(contingencyIds);
-        if (context.getContingencyId() != null && !ids.contains(context.getContingencyId())) {
-            ids.add(context.getContingencyId());
-        }
-        ChoiceBox<String> contingencyBox = new ChoiceBox<>(FXCollections.observableArrayList(ids));
+        ObservableList<String> ids = FXCollections.observableArrayList(contingencyIdsWith(context.getContingencyId()));
+        ChoiceBox<String> contingencyBox = new ChoiceBox<>(ids);
         contingencyBox.setConverter(new StringConverter<>() {
             @Override
             public String toString(String id) {
@@ -411,9 +425,34 @@ public class SensitivityFactorsController extends AbstractDisposableController i
             update.accept(current[0].withContingencyContext(type == ContingencyContextType.SPECIFIC
                     ? ContingencyContext.specificContingency(id) : ContingencyContext.create(null, type)));
         };
+        boolean[] refreshingIds = {false};
         typeBox.valueProperty().addListener((_, _, _) -> apply.run());
-        contingencyBox.valueProperty().addListener((_, _, _) -> apply.run());
+        contingencyBox.valueProperty().addListener((_, _, _) -> {
+            if (!refreshingIds[0]) {
+                apply.run();
+            }
+        });
+        // the choice kept
+        refreshFormContingencies = () -> {
+            String value = contingencyBox.getValue();
+            refreshingIds[0] = true;
+            try {
+                ids.setAll(contingencyIdsWith(value));
+                contingencyBox.setValue(value);
+            } finally {
+                refreshingIds[0] = false;
+            }
+        };
         return new HBox(10, typeBox, contingencyBox);
+    }
+
+    // with the one chosen even when no longer among them
+    private List<String> contingencyIdsWith(String chosen) {
+        List<String> ids = new ArrayList<>(contingencyIds);
+        if (chosen != null && !ids.contains(chosen)) {
+            ids.add(chosen);
+        }
+        return ids;
     }
 
     // ----- Variable sets -----
@@ -431,6 +470,7 @@ public class SensitivityFactorsController extends AbstractDisposableController i
     }
 
     private void showVariableSetForm(SensitivityVariableSet set) {
+        refreshFormContingencies = () -> { };
         SensitivityVariableSet[] current = {set};
         Label problemsLabel = problemsLabel();
         Runnable refresh = () -> showProblems(problemsLabel, SensitivityElements.problems(network, current[0]));
@@ -600,6 +640,12 @@ public class SensitivityFactorsController extends AbstractDisposableController i
         return new ElementPickerDialog(formHost.getScene().getWindow(), title, candidates, present).showAndWait().orElse(List.of());
     }
 
+    // the network's candidates read off the FX thread
+    private List<String> pickFromNetwork(String title, Function<Network, List<ElementCandidate>> candidates, Set<String> present) {
+        return new ElementPickerDialog(formHost.getScene().getWindow(), title, ElementPickerDialog.fromNetwork(mainModel, network, candidates), present, Set.of())
+                .showAndWait().orElse(List.of());
+    }
+
     /**
      * An editable list of element ids: added from a picker, removed by selection.
      */
@@ -607,7 +653,10 @@ public class SensitivityFactorsController extends AbstractDisposableController i
         private final ListView<String> listView = new ListView<>();
         private final VBox node;
 
-        ElementList(String title, List<String> ids, Function<String, String> name, Supplier<List<ElementCandidate>> candidates,
+        /**
+         * @param picker the ids picked, given the list's title and the ids already in it
+         */
+        ElementList(String title, List<String> ids, Function<String, String> name, BiFunction<String, Set<String>, List<String>> picker,
                     Consumer<List<String>> onChange) {
             listView.getItems().setAll(ids);
             listView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
@@ -621,7 +670,7 @@ public class SensitivityFactorsController extends AbstractDisposableController i
             });
             Button add = new Button(Messages.get("sensitivityFactors.add.elements"));
             add.setOnAction(_ -> {
-                List<String> picked = pick(title, candidates.get(), new HashSet<>(listView.getItems()));
+                List<String> picked = picker.apply(title, new HashSet<>(listView.getItems()));
                 if (!picked.isEmpty()) {
                     listView.getItems().addAll(picked);
                     onChange.accept(List.copyOf(listView.getItems()));
@@ -744,6 +793,10 @@ public class SensitivityFactorsController extends AbstractDisposableController i
 
     @Override
     public void dispose() {
+        // null when disposed before given its scene model
+        if (contingencyIdsComputation != null) {
+            contingencyIdsComputation.cancel();
+        }
         unlistenStudy();
         super.dispose();
     }

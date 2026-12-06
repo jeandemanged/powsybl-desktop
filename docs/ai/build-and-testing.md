@@ -69,27 +69,54 @@ Tests mirror the main package layout under `src/test/java/com/powsybl/powsybldes
 - Extend `src/test/java/com/powsybl/powsybldesktop/ui/testutil/AbstractHeadlessApplicationTest.java`. Its static
   initializer selects JavaFX's built-in headless Glass platform (`glass.platform=Headless`, `testfx.robot=glass`,
   `prism.order=sw`). Do **not** add `openjfx-monocle` or set `testfx.headless` — that makes TestFX install Monocle and
-  breaks the suite. The headless platform never positions a stage, so the base class places the shared primary stage
-  when it has no position: robot clicks (`clickOn`) on a stage at NaN miss, failing only after some test orders.
+  breaks the suite.
+- **Test isolation.** A JVM runs many test classes one after the other on a single toolkit, so anything a test leaves
+  behind fails another test, after some test orders only (another OS, another core count, CI). The base class
+  therefore runs its own lifecycle instead of TestFX's `ApplicationTest` (whose primary stage, shared by every test,
+  kept the position, size and title the last test gave it):
+  - every test gets a **new stage**, at the origin (the headless platform never positions a stage: robot clicks at NaN
+    miss), the `stage` of `start(Stage)`; a test may move or resize it freely;
+  - after the subclass' `@AfterEach` (disposing controllers), **every window is closed** and the mouse buttons and keys
+    released: no test closes its dialogs or popups for the next one's sake;
+  - an **exception escaping a thread** (an event handler, a `runLater`, a pulse: JavaFX hands those to the default
+    uncaught exception handler and carries on) **fails the test it escaped in**, with its own stack trace. TestFX alone
+    rethrows it from the next robot call, possibly in another test class, with its stack trace replaced by
+    "Delayed Exception". One escaping between tests (an earlier test's background work) fails the next test's setup,
+    saying so.
+- **No test result depends on how fast the machine runs** (CI runners are slower and busier than a dev box, and
+  differ by OS). Concretely:
+  - wait for a **condition**, never a duration: `utils/Await` (`until`, `untilOnFx` for FX state, latches, futures).
+    Its `HANG_GUARD_SECONDS` only ends a test that would never end; a test has no time limit of its own (no
+    `waitFor(5, SECONDS, ...)`, no sleep). TestFX's own launch and setup limits are raised to it too;
+  - `interact()` and `waitForFxEvents()` don't wait for background threads: after starting background work, `Await`
+    its result (or a view's own "still computing" accessor: `ContingenciesController.refreshing()`,
+    `SearchBoxController.isSearching()`). Checking that something did *not* happen needs the same wait first, or it
+    passes without testing anything on a slow machine;
+  - a state that holds only until a timer fires (a debounce not elapsed yet, an edit flash, a notification before it
+    hides itself) is read **inside the same `interact`** as the action, never after it returns;
+  - the base class's `interact()` applies CSS and lays out every showing window before returning, as a pulse would
+    (pulses come from a timer thread): sizes, skins and cells read afterwards are up to date;
+  - production code with a delay or a background step offers tests a way to drive it rather than wait for it:
+    `CoalescedNetworkComputation` takes an executor and a `Delay` the test runs and ends itself
+    (`CoalescedNetworkComputationTest`).
 - Surefire's `argLine` is `-Duser.language=en -Duser.country=US` (a JVM arg, so that assertions on English UI strings
   are stable). It replaces the parent's `@{argLine} -XX:+EnableDynamicAgentLoading`: adding a Java agent (JaCoCo,
   Mockito's inline mock maker) requires putting `@{argLine}` back.
 - Test classes run in parallel across forked JVMs (`forkCount` `0.5C`, one per two cores: at `1C` a many-core dev box
   times out UI tests; CI passes `-DforkCount=1C` as runners have few cores; override with `-DforkCount=N`,
   `-DforkCount=1` for a serial run). Don't enable JUnit's in-JVM parallel execution: a JVM has a
-  single JavaFX toolkit and TestFX shares one primary stage, so concurrent UI tests would overwrite each other's
-  scene. Tests must not share state outside the JVM: write files under `@TempDir`. A UI test flaky only in CI is more
-  likely a race with a short timer than a fork problem.
+  single JavaFX toolkit and robot, so concurrent UI tests would steal each other's focus and mouse. Tests must not share
+  state outside the JVM: write files under `@TempDir`. A UI test flaky only in CI is more likely a
+  dependency on speed (above) than a fork problem. To reproduce an order-dependent failure, run the two classes serially:
+  `mvn test -DforkCount=1 -Dsurefire.runOrder=alphabetical -Dtest='FirstTest,SecondTest'`.
 - The headless screen is a fixed 1000 x 1000 frame buffer, one array indexed `y * 1000 + x`: a window drawn with its
   first pixel before it or its last one past it (y < 0, x < 0 on the top row, the bottom row past 1000, or a bottom
   row reaching past x = 1000 on the last screen row) throws `IndexOutOfBoundsException` from `HeadlessWindow.blit`, on
-  the FX thread, reported by TestFX as a "Delayed Exception" on whatever test runs next in that JVM, often an unrelated
-  class, after some test orders only (mostly in CI). Elsewhere, a window wider than 1000 or left of 0 only wraps.
-  Production code must not park a window off-screen, even briefly: `NotificationOverlay` sizes and places its popup
-  before showing it rather than showing it at (-10000, -10000) until laid out. Tests may move the shared primary stage
-  (e.g. to center dialogs on it): `AbstractHeadlessApplicationTest` puts it back at the origin after every test, since
-  a position set is kept by the next test's `show()` and a larger scene shown there would fail. Debugging such a
-  failure: log every `Window.getWindows()` window whose bounds break the condition above, with a stack trace.
+  the FX thread, failing the test that drew it (see test isolation above). Elsewhere, a window wider than 1000 or left
+  of 0 only wraps. Production code must not park a window off-screen, even briefly: `NotificationOverlay` sizes and
+  places its popup before showing it rather than showing it at (-10000, -10000) until laid out. A test centering
+  dialogs on its stage must keep them within the screen. Debugging such a failure: log every `Window.getWindows()`
+  window whose bounds break the condition above, with a stack trace.
 - `src/test/resources/logback-test.xml` replaces `logback.xml` in tests: `com.powsybl` loggers are off (Open Load Flow
   alone made tens of megabytes of output), except `com.powsybl.powsybldesktop`, which `LogsViewControllerTest` needs.
   The application keeps `logback.xml`'s INFO level. To debug a PowSyBl library in a test, add a logger for it at

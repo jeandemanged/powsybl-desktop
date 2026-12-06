@@ -56,6 +56,14 @@
     -fx-padding: 4px;
 }
 
+/* Fields of a FormGrid (contingency list forms, limit scaling criteria): less padding than the themes' (8px 12px), so
+   that a form of several rows fits beside the tables, at the same font size (unlike AtlantaFX's "small"). */
+.form-grid .text-field,
+.form-grid .choice-box,
+.form-grid .button {
+    -fx-padding: 4px 8px 4px 8px;
+}
+
 /* Warning text and icon next to a value (TableColumnSupport voltage violations, map's unreachable basemap label). */
 .alert-label {
     -fx-text-fill: -color-warning-fg;
@@ -151,6 +159,12 @@
     -fx-padding: 0.25em 0 0.25em 0;
 }
 
+/* Every list too (AtlantaFX's "dense" list value): the contingency lists, the element pickers, the country pickers'
+   popups... */
+.list-view .list-cell {
+    -fx-cell-size: 2em;
+}
+
 /* The row cell itself too, so anything a row renders outside its table cells uses the same font. */
 .table-view .table-row-cell {
     -fx-font-family: monospace;
@@ -162,6 +176,24 @@
    below still win their horizontal override via declaration order. */
 .table-cell {
     -fx-alignment: CENTER-LEFT;
+}
+
+/* Every table's column titles centered above their column, whatever its cells' alignment. */
+.table-view .column-header > .label,
+.tree-table-view .column-header > .label {
+    -fx-alignment: CENTER;
+}
+
+/* A title on two lines (ColumnTitles): its header shows the two-line graphic alone, the column's text being one line
+   for the table menu's column list. */
+.column-header.multiline-header > .label {
+    -fx-content-display: graphic-only;
+}
+
+/* ... whose own padding is the header label's already, its lines centered too */
+.column-header.multiline-header > .label > .label {
+    -fx-padding: 0;
+    -fx-text-alignment: center;
 }
 
 /* Set on a TableColumn in FXML (styleClass="..."), applied to all its cells. */
@@ -407,6 +439,12 @@
     -fx-font-style: italic;
 }
 
+/* A contingency that splits the network (SecurityAnalysisResultsController's Islanding column). */
+.islanding-icon {
+    -fx-icon-color: -color-warning-fg;
+    -fx-icon-size: 16px;
+}
+
 /* Negative CNEC margin, a constraint (RaoResultsController). */
 .rao-negative-margin {
     -fx-text-fill: -color-danger-fg;
@@ -583,6 +621,25 @@
 /* The limit a violation crossed, in an OperationalLimitsPane limits table */
 .table-row-cell.limit-crossed {
     -fx-background-color: -color-warning-muted;
+}
+
+/* ===== Contingencies view (contingencies-view.fxml) ===== */
+
+/* Count of the instantiated contingencies tripping an element missing from the network, next to the table title. */
+.contingencies-invalid-count {
+    -fx-text-fill: -color-danger-fg;
+    -fx-font-weight: bold;
+}
+
+/* Valid column of the instantiated contingencies: a green check or a red cross. */
+.contingency-valid {
+    -fx-icon-color: -color-success-fg;
+    -fx-icon-size: 16px;
+}
+
+.contingency-invalid {
+    -fx-icon-color: -color-danger-fg;
+    -fx-icon-size: 16px;
 }
 
 /* ===== Equipment detail views (ui/network/detail, equipment-detail-view.fxml) ===== */

@@ -17,6 +17,7 @@ import com.powsybl.powsybldesktop.navigation.NavigationType;
 import com.powsybl.powsybldesktop.ui.network.tables.LinesController;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SeparateWindows;
+import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.scene.Scene;
 import javafx.scene.control.Hyperlink;
@@ -29,7 +30,6 @@ import org.junit.jupiter.api.Test;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -95,7 +95,7 @@ class SeparateNetworkViewsTest extends AbstractHeadlessApplicationTest {
         String title = Messages.get("desktop.common.singleLineDiagram") + " - ";
         interact(() -> ContainerDiagram.open(separateWindows, false, ContainerDiagram.Kind.SINGLE_LINE, vl1));
         WebView webView = (WebView) windows(title + vl1.getNameOrId()).getFirst().getScene().getRoot().lookup(".web-view");
-        WaitForAsyncUtils.waitFor(60, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(() -> webView.getEngine().executeScript(
+        Await.until(() -> WaitForAsyncUtils.asyncFx(() -> webView.getEngine().executeScript(
                 "document.querySelector('[id^=\"idL\"].sld-top-feeder, [id^=\"idL\"].sld-bottom-feeder') != null")).get().equals(Boolean.TRUE));
         int pastEvents = mainModel.getNavigationHistory().getPast().size();
 
