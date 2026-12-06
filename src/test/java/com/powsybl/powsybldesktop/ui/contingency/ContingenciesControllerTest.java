@@ -20,6 +20,7 @@ import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.ui.controls.SearchableCheckComboBox;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -38,7 +39,6 @@ import org.testfx.util.WaitForAsyncUtils;
 import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -84,12 +84,8 @@ class ContingenciesControllerTest extends AbstractHeadlessApplicationTest {
     // a change of the lists, then the instantiated contingencies, computed off the FX thread
     private void mutate(Runnable change) {
         interact(change);
-        try {
-            // a Service is read on the FX thread only
-            WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> !WaitForAsyncUtils.asyncFx(controller::refreshing).get());
-        } catch (TimeoutException e) {
-            throw new AssertionError(e);
-        }
+        // a Service is read on the FX thread only
+        Await.untilOnFx(() -> !controller.refreshing());
         WaitForAsyncUtils.waitForFxEvents();
     }
 
@@ -308,7 +304,7 @@ class ContingenciesControllerTest extends AbstractHeadlessApplicationTest {
         // the name field still has focus as its form is torn down for the newly selected list, and commits then
         interact(() -> listView.getSelectionModel().select(1));
         // the scene only moves focus off a removed node on its next pulse, which interact() doesn't wait for
-        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS,
+        Await.until(
                 () -> "renamed".equals(mainModel.getStudy(network).getContingencyLists().getFirst().getName()));
         WaitForAsyncUtils.waitForFxEvents();
 

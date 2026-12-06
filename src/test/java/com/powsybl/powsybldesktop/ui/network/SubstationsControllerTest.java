@@ -23,6 +23,7 @@ import com.powsybl.powsybldesktop.network.edit.NetworkEdits;
 import com.powsybl.powsybldesktop.search.NetworkSearchIndex;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -43,7 +44,6 @@ import org.testfx.util.WaitForAsyncUtils;
 
 import java.io.IOException;
 import java.util.Objects;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -136,11 +136,7 @@ class SubstationsControllerTest extends AbstractHeadlessApplicationTest {
     }
 
     private void waitUntilNotBusy() {
-        try {
-            WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> !mainModel.isBusy(network));
-        } catch (TimeoutException e) {
-            throw new AssertionError(e);
-        }
+        Await.untilOnFx(() -> !mainModel.isBusy(network));
     }
 
     // e.g. a switch clicked in the diagram of another container than the match's
@@ -151,13 +147,13 @@ class SubstationsControllerTest extends AbstractHeadlessApplicationTest {
         interact(() -> mainModel.setSearchIndex(network, NetworkSearchIndex.build(network)));
         TextField searchField = lookup(".text-field").match(node -> node.isVisible() && ((TextField) node).getPromptText() != null).queryAs(TextField.class);
         interact(() -> searchField.setText("VL9"));
-        WaitForAsyncUtils.waitFor(30, TimeUnit.SECONDS, () -> treeView().getSelectionModel().getSelectedItem() != null
+        Await.until(() -> treeView().getSelectionModel().getSelectedItem() != null
                 && treeView().getSelectionModel().getSelectedItem().getValue() == vl9);
 
         select(vl1);
         interact(() -> mainModel.setUpdate(vl1));
-        // the refreshed search runs in the background
-        WaitForAsyncUtils.sleep(1, TimeUnit.SECONDS);
+        // the refreshed search, run in the background, done
+        Await.untilOnFx(() -> !controller.searchBoxController.isSearching());
         WaitForAsyncUtils.waitForFxEvents();
 
         assertEquals(vl1, treeView().getSelectionModel().getSelectedItem().getValue());

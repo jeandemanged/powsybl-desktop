@@ -19,6 +19,7 @@ import com.powsybl.powsybldesktop.notification.NotificationStatus;
 import com.powsybl.powsybldesktop.rao.RaoTestCases;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityAnalysisMode;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
@@ -37,7 +38,6 @@ import org.testfx.util.WaitForAsyncUtils;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -81,7 +81,7 @@ class MainControllerRaoTest extends AbstractHeadlessApplicationTest {
             mainModel.addNetwork(network);
             mainModel.setNetwork(network);
         });
-        WaitForAsyncUtils.waitFor(30, TimeUnit.SECONDS, () -> !mainModel.isBusy(network));
+        Await.untilOnFx(() -> !mainModel.isBusy(network));
         return mainModel.getStudy(network);
     }
 
@@ -110,7 +110,7 @@ class MainControllerRaoTest extends AbstractHeadlessApplicationTest {
             controller.onRao();
         });
 
-        WaitForAsyncUtils.waitFor(60, TimeUnit.SECONDS, () -> study.getRaoResult() != null);
+        Await.until(() -> study.getRaoResult() != null);
         interact(() -> {
             assertSame(crac, study.getCrac());
             assertNotSame(crac, study.getRaoCrac());
@@ -153,7 +153,7 @@ class MainControllerRaoTest extends AbstractHeadlessApplicationTest {
             controller.onRao();
         });
 
-        WaitForAsyncUtils.waitFor(60, TimeUnit.SECONDS, () -> study.getRaoResult() != null);
+        Await.until(() -> study.getRaoResult() != null);
         interact(() -> {
             Notification outcome = raoNotification().orElseThrow();
             assertEquals("main.rao.unsecure", outcome.messageKey());

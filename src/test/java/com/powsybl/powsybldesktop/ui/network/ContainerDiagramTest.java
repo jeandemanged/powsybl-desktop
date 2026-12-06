@@ -13,6 +13,7 @@ import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.ui.diagram.DiagramPaneController;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.event.Event;
 import javafx.fxml.FXMLLoader;
@@ -32,7 +33,6 @@ import org.testfx.util.WaitForAsyncUtils;
 
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,7 +45,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ContainerDiagramTest extends AbstractHeadlessApplicationTest {
 
     // generous: the WebView loads and renders slowly while the suite runs a test JVM per core
-    private static final long TIMEOUT_SECONDS = 60;
 
     private final Network network = IeeeCdfNetworkFactory.create14();
     private DiagramPaneController pane;
@@ -79,14 +78,14 @@ class ContainerDiagramTest extends AbstractHeadlessApplicationTest {
     @Test
     void rightClickOnAGeneratorOffersItsDetails() throws TimeoutException {
         // the single line diagram's page (sld.js) loaded first: a diagram injected meanwhile would land in the page it replaces
-        WaitForAsyncUtils.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(() ->
+        Await.until(() -> WaitForAsyncUtils.asyncFx(() ->
                 pane.getWebView().getEngine().executeScript("typeof equipmentContextMenuAt === 'function'")).get().equals(Boolean.TRUE));
         interact(() -> {
             diagram.setShowing(true);
             diagram.setContainer(network.getVoltageLevel("VL1"));
         });
         String generatorShape = "document.querySelector('.sld-generator path, .sld-generator circle')";
-        WaitForAsyncUtils.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(() ->
+        Await.until(() -> WaitForAsyncUtils.asyncFx(() ->
                 pane.getWebView().getEngine().executeScript(generatorShape + " != null")).get().equals(Boolean.TRUE));
 
         interact(() -> {
@@ -126,13 +125,13 @@ class ContainerDiagramTest extends AbstractHeadlessApplicationTest {
     // SceneModel.main: nothing answers the navigation here, the diagram is moved to the other end as SubstationsController does
     @Test
     void followingALineOutlinesItsCellAtTheOtherEnd() throws Exception {
-        WaitForAsyncUtils.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(() ->
+        Await.until(() -> WaitForAsyncUtils.asyncFx(() ->
                 pane.getWebView().getEngine().executeScript("typeof highlightNodes === 'function'")).get().equals(Boolean.TRUE));
         interact(() -> {
             diagram.setShowing(true);
             diagram.setContainer(network.getVoltageLevel("VL1"));
         });
-        WaitForAsyncUtils.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(() ->
+        Await.until(() -> WaitForAsyncUtils.asyncFx(() ->
                 pane.getWebView().getEngine().executeScript("document.getElementById('idL1_45_2_45_1_95_ONE') != null")).get().equals(Boolean.TRUE));
 
         // kept long enough to be seen here, whatever the load
@@ -142,7 +141,7 @@ class ContainerDiagramTest extends AbstractHeadlessApplicationTest {
             diagram.setContainer(network.getVoltageLevel("VL2"));
         });
 
-        WaitForAsyncUtils.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(() ->
+        Await.until(() -> WaitForAsyncUtils.asyncFx(() ->
                 pane.getWebView().getEngine().executeScript("document.querySelector('.sld-highlight') != null")).get().equals(Boolean.TRUE));
         assertEquals(Boolean.TRUE, WaitForAsyncUtils.asyncFx(() -> pane.getWebView().getEngine().executeScript("""
                 (function () {
@@ -168,14 +167,14 @@ class ContainerDiagramTest extends AbstractHeadlessApplicationTest {
     }
 
     private void showWithLongHighlights(String voltageLevelId) throws Exception {
-        WaitForAsyncUtils.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(() ->
+        Await.until(() -> WaitForAsyncUtils.asyncFx(() ->
                 pane.getWebView().getEngine().executeScript("typeof highlightNodes === 'function'")).get().equals(Boolean.TRUE));
         WaitForAsyncUtils.asyncFx(() -> pane.getWebView().getEngine().executeScript("HIGHLIGHT_MS = 600000")).get();
         interact(() -> {
             diagram.setShowing(true);
             diagram.setContainer(network.getVoltageLevel(voltageLevelId));
         });
-        WaitForAsyncUtils.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS, () -> WaitForAsyncUtils.asyncFx(() ->
+        Await.until(() -> WaitForAsyncUtils.asyncFx(() ->
                 pane.getWebView().getEngine().executeScript("document.querySelector('.sld-voltage-level') != null")).get().equals(Boolean.TRUE));
     }
 

@@ -9,6 +9,7 @@ package com.powsybl.powsybldesktop.core;
 
 import com.powsybl.powsybldesktop.notification.Notification;
 import com.powsybl.powsybldesktop.notification.NotificationStatus;
+import com.powsybl.powsybldesktop.utils.Await;
 import javafx.application.Platform;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -17,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,7 +65,7 @@ class UnexpectedErrorsTest {
             throw new NullPointerException("thrown by powsybl");
         });
         List<Notification> notifications = model.getNotificationsModel().getNotifications();
-        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> !notifications.isEmpty());
+        Await.until(() -> !notifications.isEmpty());
 
         Notification notification = notifications.getFirst();
         assertEquals(NotificationStatus.ERROR, notification.status());
@@ -83,7 +83,7 @@ class UnexpectedErrorsTest {
         });
         thread.start();
         thread.join();
-        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> !model.getNotificationsModel().getNotifications().isEmpty());
+        Await.until(() -> !model.getNotificationsModel().getNotifications().isEmpty());
         assertEquals(List.of("java.lang.IllegalStateException: background"),
                 model.getNotificationsModel().getNotifications().getFirst().messageArgs());
     }

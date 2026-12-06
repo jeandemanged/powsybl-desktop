@@ -8,6 +8,7 @@
 package com.powsybl.powsybldesktop.ui.testutil;
 
 import com.powsybl.powsybldesktop.ui.theme.AppTheme;
+import com.powsybl.powsybldesktop.utils.Await;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
@@ -22,6 +23,7 @@ import org.testfx.util.WaitForAsyncUtils;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -57,6 +59,10 @@ public abstract class AbstractHeadlessApplicationTest extends FxRobot {
     // deferred and the first nodes styled without the theme's variables.
     @BeforeAll
     static void startToolkit() throws TimeoutException {
+        // TestFX's own time limits on starting the toolkit and on every setup step (start(Stage) included): only a hang
+        // guard, as everything a test waits for (see Await)
+        FxToolkit.toolkitContext().setLaunchTimeoutInMillis(Await.HANG_GUARD_SECONDS * 1000);
+        FxToolkit.toolkitContext().setSetupTimeoutInMillis(Await.HANG_GUARD_SECONDS * 1000);
         FxToolkit.registerPrimaryStage();
         FxToolkit.setupFixture(AppTheme.DEFAULT::apply);
     }
@@ -84,8 +90,43 @@ public abstract class AbstractHeadlessApplicationTest extends FxRobot {
         });
         FxToolkit.setupFixture(() -> {
             start(stage);
+            layOutShowingWindows();
             return null;
         });
+    }
+
+    /**
+     * Runs {@code runnable} on the FX thread, then applies CSS and lays out every window showing, as the next pulse
+     * would: what a test reads afterwards (sizes, skins, cells) doesn't depend on whether a pulse ran meanwhile, pulses
+     * being scheduled by a timer thread.
+     */
+    @Override
+    public FxRobot interact(Runnable runnable) {
+        return super.interact(() -> {
+            runnable.run();
+            layOutShowingWindows();
+        });
+    }
+
+    @Override
+    public <T> FxRobot interact(Callable<T> callable) {
+        return super.interact(() -> {
+            T value = callable.call();
+            layOutShowingWindows();
+            return value;
+        });
+    }
+
+    /**
+     * Applies CSS and lays out every window showing, as a pulse does. FX thread.
+     */
+    protected static void layOutShowingWindows() {
+        for (Window window : List.copyOf(Window.getWindows())) {
+            if (window.isShowing() && window.getScene() != null && window.getScene().getRoot() != null) {
+                window.getScene().getRoot().applyCss();
+                window.getScene().getRoot().layout();
+            }
+        }
     }
 
     // After the subclass' @AfterEach methods (disposing their controllers): every window is closed, the input released

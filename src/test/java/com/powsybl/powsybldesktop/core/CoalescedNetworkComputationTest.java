@@ -9,15 +9,18 @@ package com.powsybl.powsybldesktop.core;
 
 import com.powsybl.ieeecdf.converter.IeeeCdfNetworkFactory;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.powsybldesktop.utils.Await;
 import javafx.application.Platform;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.testfx.util.WaitForAsyncUtils;
 
+import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -25,6 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
+ * The computations run when the test runs them, on its thread, and the requests pause when the test says so: nothing
+ * checked depends on how fast the machine runs.
+ *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 class CoalescedNetworkComputationTest {
@@ -43,91 +49,158 @@ class CoalescedNetworkComputationTest {
     }
 
     private final Network network = IeeeCdfNetworkFactory.create14();
+    private final MainModel model = new MainModel();
+    private final QueuedExecutor executor = new QueuedExecutor();
+    private final ManualDelay delay = new ManualDelay();
+    // the inputs captured, one per computation started
+    private final AtomicInteger inputs = new AtomicInteger();
+    private final List<Integer> results = new CopyOnWriteArrayList<>();
+    private CoalescedNetworkComputation<Integer> computation;
+
+    CoalescedNetworkComputationTest() {
+        model.addNetwork(network);
+    }
+
+    private void create() throws Exception {
+        computation = onFx(() -> new CoalescedNetworkComputation<>(model, _ -> {
+            // captured on the FX thread
+            int input = inputs.incrementAndGet();
+            return () -> input;
+        }, (_, result) -> results.add(result), executor, delay));
+    }
 
     @Test
     void requestsWhileComputingAreCoalescedIntoOneComputationAfterIt() throws Exception {
-        MainModel model = new MainModel();
-        model.addNetwork(network);
-        AtomicInteger inputs = new AtomicInteger();
-        AtomicInteger running = new AtomicInteger();
-        AtomicInteger maxRunning = new AtomicInteger();
-        CountDownLatch computing = new CountDownLatch(1);
-        CountDownLatch finish = new CountDownLatch(1);
-        List<Integer> results = new CopyOnWriteArrayList<>();
-        CoalescedNetworkComputation<?>[] computation = new CoalescedNetworkComputation<?>[1];
-        WaitForAsyncUtils.asyncFx(() -> {
-            CoalescedNetworkComputation<Integer> created = new CoalescedNetworkComputation<>(model, _ -> {
-                // captured on the FX thread
-                int input = inputs.incrementAndGet();
-                return () -> {
-                    maxRunning.accumulateAndGet(running.incrementAndGet(), Math::max);
-                    computing.countDown();
-                    // ignores interruption, like most PowSyBl calls
-                    while (finish.getCount() > 0) {
-                        Thread.onSpinWait();
-                    }
-                    running.decrementAndGet();
-                    return input;
-                };
-            }, (_, result) -> results.add(result));
-            computation[0] = created;
-            // a newly shown network: at once
-            created.request(network);
-        }).get();
-        assertTrue(computing.await(5, TimeUnit.SECONDS));
+        create();
+        // a newly shown network: at once
+        onFx(() -> computation.request(network));
+        assertEquals(1, executor.size());
+        assertTrue(model.isBusy(network));
 
-        // edits in a quick succession while it computes
-        WaitForAsyncUtils.asyncFx(() -> {
+        // edits in a quick succession while it computes, then a pause
+        onFx(() -> {
             for (int i = 0; i < 5; i++) {
-                computation[0].request(network);
+                computation.request(network);
             }
-        }).get();
-        Thread.sleep((long) CoalescedNetworkComputation.DELAY.toMillis() * 2);
-        WaitForAsyncUtils.waitForFxEvents();
-        assertEquals(1, inputs.get(), "not restarted");
-        assertTrue(WaitForAsyncUtils.asyncFx(computation[0]::isPending).get());
+        });
+        assertTrue(delay.isRunning());
+        onFx(delay::elapse);
+        assertEquals(1, executor.size(), "not restarted");
+        assertEquals(1, inputs.get());
+        assertTrue(onFx(computation::isPending));
 
-        finish.countDown();
-        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> !WaitForAsyncUtils.asyncFx(computation[0]::isPending).get());
-        WaitForAsyncUtils.waitForFxEvents();
-        // the first result outdated, dropped
-        assertEquals(List.of(2), results);
+        executor.runNext();
+        // the first result outdated, dropped, and computed again, once
+        assertEquals(List.of(), results);
+        assertEquals(1, executor.size());
         assertEquals(2, inputs.get());
-        assertEquals(1, maxRunning.get());
+
+        executor.runNext();
+        assertEquals(List.of(2), results);
+        assertFalse(onFx(computation::isPending));
         assertFalse(model.isBusy(network));
     }
 
     @Test
     void resultOfAComputationFinishingWhileARequestWaitsIsDropped() throws Exception {
-        MainModel model = new MainModel();
-        model.addNetwork(network);
-        AtomicInteger inputs = new AtomicInteger();
-        CountDownLatch computing = new CountDownLatch(1);
-        CountDownLatch finish = new CountDownLatch(1);
-        List<Integer> results = new CopyOnWriteArrayList<>();
-        CoalescedNetworkComputation<?>[] computation = new CoalescedNetworkComputation<?>[1];
-        WaitForAsyncUtils.asyncFx(() -> {
-            CoalescedNetworkComputation<Integer> created = new CoalescedNetworkComputation<>(model, _ -> {
-                int input = inputs.incrementAndGet();
-                return () -> {
-                    computing.countDown();
-                    assertTrue(input > 1 || finish.await(5, TimeUnit.SECONDS));
-                    return input;
-                };
-            }, (_, result) -> results.add(result));
-            computation[0] = created;
-            created.request(network);
-        }).get();
-        assertTrue(computing.await(5, TimeUnit.SECONDS));
-
+        create();
+        onFx(() -> computation.request(network));
         // an edit, then the computation finishing before the requests pause
-        WaitForAsyncUtils.asyncFx(() -> {
-            computation[0].request(network);
-            finish.countDown();
-        }).get();
-        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> !WaitForAsyncUtils.asyncFx(computation[0]::isPending).get());
-        WaitForAsyncUtils.waitForFxEvents();
-        // the first result outdated, dropped
+        onFx(() -> computation.request(network));
+        executor.runNext();
+        assertEquals(List.of(), results);
+        assertTrue(onFx(computation::isPending));
+
+        onFx(delay::elapse);
+        executor.runNext();
         assertEquals(List.of(2), results);
+        assertFalse(onFx(computation::isPending));
+    }
+
+    @Test
+    void cancelledComputationsResultIsDropped() throws Exception {
+        create();
+        onFx(() -> computation.request(network));
+        onFx(computation::cancel);
+        executor.runNext();
+        assertEquals(List.of(), results);
+        assertEquals(0, executor.size());
+        assertFalse(onFx(computation::isPending));
+        assertFalse(model.isBusy(network));
+    }
+
+    // runs on the FX thread, then returns once it has run: the events it posted before (a task's result) have run too
+    private static <T> T onFx(Callable<T> callable) throws Exception {
+        return WaitForAsyncUtils.asyncFx(callable).get();
+    }
+
+    private static void onFx(Runnable runnable) throws Exception {
+        WaitForAsyncUtils.asyncFx(runnable).get();
+    }
+
+    /**
+     * Queues the tasks it is given, run one by one when the test says so.
+     */
+    private static final class QueuedExecutor implements Executor {
+        private final Queue<Runnable> queued = new ArrayDeque<>();
+
+        @Override
+        public synchronized void execute(Runnable task) {
+            queued.add(task);
+        }
+
+        synchronized int size() {
+            return queued.size();
+        }
+
+        // Returns once it has run and its result has been handled: posted to the FX thread before the task returns,
+        // handled there before the next onFx. On a thread of its own, as in a pool: a task posts its SUCCEEDED state
+        // before it returns, so the restart that state may lead to interrupts the thread still running it.
+        void runNext() throws Exception {
+            Runnable task;
+            synchronized (this) {
+                task = queued.remove();
+            }
+            Thread thread = new Thread(task);
+            thread.start();
+            thread.join(Await.HANG_GUARD_SECONDS * 1000);
+            assertFalse(thread.isAlive(), "hung");
+            onFx(() -> { });
+        }
+    }
+
+    /**
+     * A pause the test ends.
+     */
+    private static final class ManualDelay implements CoalescedNetworkComputation.Delay {
+        private Runnable onElapsed;
+        private volatile boolean running;
+
+        @Override
+        public void setOnElapsed(Runnable onElapsed) {
+            this.onElapsed = onElapsed;
+        }
+
+        @Override
+        public void playFromStart() {
+            running = true;
+        }
+
+        @Override
+        public void stop() {
+            running = false;
+        }
+
+        @Override
+        public boolean isRunning() {
+            return running;
+        }
+
+        // on the FX thread, as a PauseTransition's
+        void elapse() {
+            assertTrue(running);
+            running = false;
+            onElapsed.run();
+        }
     }
 }

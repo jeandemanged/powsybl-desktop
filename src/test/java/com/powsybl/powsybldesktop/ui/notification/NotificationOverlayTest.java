@@ -69,9 +69,9 @@ class NotificationOverlayTest extends AbstractHeadlessApplicationTest {
             }
         }));
 
-        interact(() -> overlay.show(Notification.createError(Instant.now(), "main.unexpectedError")));
-
+        // checked in the same FX event: an error notification hides itself after a few seconds
         interact(() -> {
+            overlay.show(Notification.createError(Instant.now(), "main.unexpectedError"));
             Optional<Popup> popup = popup();
             assertTrue(popup.isPresent());
             assertTrue(inside(popup.get()), popup.get().getX() + "," + popup.get().getY());

@@ -83,11 +83,22 @@ Tests mirror the main package layout under `src/test/java/com/powsybl/powsybldes
     rethrows it from the next robot call, possibly in another test class, with its stack trace replaced by
     "Delayed Exception". One escaping between tests (an earlier test's background work) fails the next test's setup,
     saying so.
-- **Short timers.** Debounces and flashes (`ElementPickerDialog`'s search, the edit flashes, `SearchBoxController`,
-  `CoalescedNetworkComputation`, ...) run on the real clock. `interact()` returns only after several FX round trips and
-  sleeps, which a slow CI runner can stretch past 200 ms: a state that holds only until a timer fires (not filtered
-  yet, flashed) must be read **inside the same `interact`** as the action, never after it returns. To wait for a timer,
-  `WaitForAsyncUtils.waitFor` the expected state, with a timeout of seconds.
+- **No test result depends on how fast the machine runs** (CI runners are slower and busier than a dev box, and
+  differ by OS). Concretely:
+  - wait for a **condition**, never a duration: `utils/Await` (`until`, `untilOnFx` for FX state, latches, futures).
+    Its `HANG_GUARD_SECONDS` only ends a test that would never end; a test has no time limit of its own (no
+    `waitFor(5, SECONDS, ...)`, no sleep). TestFX's own launch and setup limits are raised to it too;
+  - `interact()` and `waitForFxEvents()` don't wait for background threads: after starting background work, `Await`
+    its result (or a view's own "still computing" accessor: `ContingenciesController.refreshing()`,
+    `SearchBoxController.isSearching()`). Checking that something did *not* happen needs the same wait first, or it
+    passes without testing anything on a slow machine;
+  - a state that holds only until a timer fires (a debounce not elapsed yet, an edit flash, a notification before it
+    hides itself) is read **inside the same `interact`** as the action, never after it returns;
+  - the base class's `interact()` applies CSS and lays out every showing window before returning, as a pulse would
+    (pulses come from a timer thread): sizes, skins and cells read afterwards are up to date;
+  - production code with a delay or a background step offers tests a way to drive it rather than wait for it:
+    `CoalescedNetworkComputation` takes an executor and a `Delay` the test runs and ends itself
+    (`CoalescedNetworkComputationTest`).
 - Surefire's `argLine` is `-Duser.language=en -Duser.country=US` (a JVM arg, so that assertions on English UI strings
   are stable). It replaces the parent's `@{argLine} -XX:+EnableDynamicAgentLoading`: adding a Java agent (JaCoCo,
   Mockito's inline mock maker) requires putting `@{argLine}` back.
@@ -95,8 +106,8 @@ Tests mirror the main package layout under `src/test/java/com/powsybl/powsybldes
   times out UI tests; CI passes `-DforkCount=1C` as runners have few cores; override with `-DforkCount=N`,
   `-DforkCount=1` for a serial run). Don't enable JUnit's in-JVM parallel execution: a JVM has a
   single JavaFX toolkit and robot, so concurrent UI tests would steal each other's focus and mouse. Tests must not share
-  state outside the JVM: write files under `@TempDir`. A UI test flaky only in CI is more likely a race with a short
-  timer (above) than a fork problem. To reproduce an order-dependent failure, run the two classes serially:
+  state outside the JVM: write files under `@TempDir`. A UI test flaky only in CI is more likely a
+  dependency on speed (above) than a fork problem. To reproduce an order-dependent failure, run the two classes serially:
   `mvn test -DforkCount=1 -Dsurefire.runOrder=alphabetical -Dtest='FirstTest,SecondTest'`.
 - The headless screen is a fixed 1000 x 1000 frame buffer, one array indexed `y * 1000 + x`: a window drawn with its
   first pixel before it or its last one past it (y < 0, x < 0 on the top row, the bottom row past 1000, or a bottom

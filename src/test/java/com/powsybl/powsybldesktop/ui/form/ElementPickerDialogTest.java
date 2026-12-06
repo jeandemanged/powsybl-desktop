@@ -14,6 +14,7 @@ import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.network.ElementCandidate;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.utils.Await;
 import javafx.scene.control.ButtonType;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,6 @@ import org.testfx.util.WaitForAsyncUtils;
 
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.IntStream;
 
@@ -67,7 +67,7 @@ class ElementPickerDialogTest extends AbstractHeadlessApplicationTest {
                 ElementPickerDialog.fromNetwork(mainModel, nodeBreaker, network -> ElementCandidate.of(ContingencyElements.candidates(network))),
                 Set.of(), Set.of(switchKind)));
         // read under the network's busy lock, the dialog disabled meanwhile
-        WaitForAsyncUtils.waitFor(10, TimeUnit.SECONDS, () -> !dialog[0].searchField.isDisabled());
+        Await.untilOnFx(() -> !dialog[0].searchField.isDisabled());
         WaitForAsyncUtils.waitForFxEvents();
         assertFalse(mainModel.isBusy(nodeBreaker));
 
@@ -100,7 +100,7 @@ class ElementPickerDialogTest extends AbstractHeadlessApplicationTest {
             assertEquals(count, dialog[0].listView.getItems().size());
         });
         // "Name 1234" and "Name 12340" to "Name 12349"
-        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> dialog[0].listView.getItems().size() == 11);
+        Await.untilOnFx(() -> dialog[0].listView.getItems().size() == 11);
     }
 
     @Test

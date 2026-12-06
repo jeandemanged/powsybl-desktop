@@ -24,6 +24,7 @@ import com.powsybl.powsybldesktop.ui.controls.DateTimePicker;
 import com.powsybl.powsybldesktop.ui.network.NetworksController.ImportChoice;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
@@ -61,7 +62,6 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Properties;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
@@ -486,7 +486,7 @@ class NetworksControllerTest extends AbstractHeadlessApplicationTest {
 
     private Notification importAllAndWait(List<ImportChoice> choices) throws TimeoutException {
         interact(() -> controller.importAll(choices));
-        WaitForAsyncUtils.waitFor(30, TimeUnit.SECONDS, () -> mainModel.getNotificationsModel().getNotifications().getLast().status() != NotificationStatus.RUNNING);
+        Await.until(() -> mainModel.getNotificationsModel().getNotifications().getLast().status() != NotificationStatus.RUNNING);
         return mainModel.getNotificationsModel().getNotifications().getLast();
     }
 
