@@ -67,7 +67,8 @@ public final class CoalescedNetworkComputation<V> {
             }
         };
         service.setOnSucceeded(_ -> {
-            if (!computeAgainIfStale() && computing == requested) {
+            // a request made while it ran, waiting for the requests to pause, computes again: this result is outdated
+            if (!computeAgainIfStale() && computing == requested && delay.getStatus() != Animation.Status.RUNNING) {
                 onResult.accept(computing, service.getValue());
             }
         });

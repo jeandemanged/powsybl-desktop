@@ -109,6 +109,22 @@ class ContingenciesControllerTest extends AbstractHeadlessApplicationTest {
     }
 
     @Test
+    void anotherNetworkShownDoesNotShowThePreviousOnesContingenciesWhileItsOwnAreComputed() {
+        mutate(() -> mainModel.getStudy(network).getContingencyLists().add(
+                new DefaultContingencyList("explicit", List.of(Contingency.line("X")))));
+        assertEquals(1, controller.contingenciesTableView.getItems().size());
+        Network other = IeeeCdfNetworkFactory.create9();
+
+        interact(() -> {
+            mainModel.addNetwork(other);
+            mainModel.setNetwork(other);
+            // its own computed off the FX thread: not yet
+            assertTrue(controller.contingenciesTableView.getItems().isEmpty());
+            assertFalse(controller.invalidCountLabel.isVisible());
+        });
+    }
+
+    @Test
     void invalidExplicitContingencyIsShownButNotValid() {
         mutate(() -> mainModel.getStudy(network).getContingencyLists().add(
                 new DefaultContingencyList("explicit", List.of(Contingency.line("does-not-exist")))));
@@ -186,6 +202,29 @@ class ContingenciesControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(() -> stage.setWidth(stage.getWidth() + 300));
         WaitForAsyncUtils.waitForFxEvents();
+        assertColumnsFillTheTable(table);
+    }
+
+    @Test
+    void elementsColumnKeepsTheWidthTheUserGivesIt() {
+        interact(() -> stage.setWidth(1400));
+        mutate(() -> mainModel.getStudy(network).getContingencyLists().add(
+                new DefaultContingencyList("explicit", List.of(Contingency.line("A_RATHER_LONG_CONTINGENCY_ID")))));
+        TableView<Contingency> table = controller.contingenciesTableView;
+        TableColumn<Contingency, ?> elementsColumn = table.getColumns().get(1);
+        double filledWidth = elementsColumn.getWidth();
+
+        // as the user's drag on its border
+        interact(() -> table.resizeColumn(elementsColumn, 200));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(filledWidth + 200, elementsColumn.getWidth(), 1);
+        interact(() -> table.resizeColumn(elementsColumn, -300));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(filledWidth - 100, elementsColumn.getWidth(), 1);
+
+        // fitted again, it fills again
+        mutate(() -> mainModel.getStudy(network).getContingencyLists().add(
+                new DefaultContingencyList("other", List.of(Contingency.line("ANOTHER_ID")))));
         assertColumnsFillTheTable(table);
     }
 

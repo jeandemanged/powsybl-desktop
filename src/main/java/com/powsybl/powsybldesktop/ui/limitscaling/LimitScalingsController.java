@@ -58,6 +58,7 @@ import org.slf4j.LoggerFactory;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -154,6 +155,9 @@ public class LimitScalingsController extends AbstractDisposableController implem
     // (seconds on a large network), on every form shown, and given to the form shown once evaluated
     private List<String> contingencyIds = List.of();
     private CoalescedNetworkComputation<List<String>> contingencyIdsComputation;
+    // what the ids last requested were evaluated from, null when none was: a form shown again with the same inputs
+    // reuses them rather than computing again, which keeps the network busy (an analysis started meanwhile refused)
+    private ContingencyIdsInputs requestedInputs;
     private LimitScalingFormController shownForm;
 
     @FXML
@@ -243,8 +247,7 @@ public class LimitScalingsController extends AbstractDisposableController implem
         this.sceneModel = Objects.requireNonNull(sceneModel);
         this.mainModel = sceneModel.getMainModel();
         contingencyIdsComputation = new CoalescedNetworkComputation<>(mainModel, target -> {
-            NetworkStudy study = mainModel.getStudy(target);
-            List<ContingencyList> lists = study.getContingencyLists().stream().filter(list -> study.contingencyListEnabledProperty(list).get()).toList();
+            List<ContingencyList> lists = enabledContingencyLists(target);
             return () -> ContingencyElements.analysisIds(lists, target).stream().sorted().toList();
         }, (_, ids) -> {
             contingencyIds = ids;
@@ -270,6 +273,7 @@ public class LimitScalingsController extends AbstractDisposableController implem
         }
         this.network = newNetwork;
         contingencyIds = List.of();
+        requestedInputs = null;
         contingencyIdsComputation.cancel();
         boolean hasNetwork = newNetwork != null;
         addButton.setDisable(!hasNetwork);
@@ -340,12 +344,50 @@ public class LimitScalingsController extends AbstractDisposableController implem
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        contingencyIdsComputation.request(network);
+        ContingencyIdsInputs inputs = new ContingencyIdsInputs(network, enabledContingencyLists(network), mainModel.updateProperty().get());
+        if (!inputs.equals(requestedInputs)) {
+            requestedInputs = inputs;
+            contingencyIdsComputation.request(network);
+        }
+    }
+
+    private List<ContingencyList> enabledContingencyLists(Network target) {
+        NetworkStudy study = mainModel.getStudy(target);
+        return study.getContingencyLists().stream().filter(list -> study.contingencyListEnabledProperty(list).get()).toList();
+    }
+
+    /**
+     * The inputs contingency ids are evaluated from: the network, as of its last update (a criterion list's contingencies
+     * depend on its elements), and its enabled lists, compared by identity since an edited list is replaced, not changed.
+     */
+    private record ContingencyIdsInputs(Network network, List<ContingencyList> lists, Instant update) {
+
+        @Override
+        public boolean equals(Object o) {
+            if (!(o instanceof ContingencyIdsInputs other) || network != other.network || !Objects.equals(update, other.update)
+                    || lists.size() != other.lists.size()) {
+                return false;
+            }
+            for (int i = 0; i < lists.size(); i++) {
+                if (lists.get(i) != other.lists.get(i)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(System.identityHashCode(network), update, lists.size());
+        }
     }
 
     @Override
     public void dispose() {
-        contingencyIdsComputation.cancel();
+        // null when disposed before given its scene model
+        if (contingencyIdsComputation != null) {
+            contingencyIdsComputation.cancel();
+        }
         super.dispose();
     }
 

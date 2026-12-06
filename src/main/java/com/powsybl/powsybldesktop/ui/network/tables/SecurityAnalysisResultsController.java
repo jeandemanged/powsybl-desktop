@@ -178,11 +178,12 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
     /**
      * A state, its violation counts (equipment with flow violations, buses with voltage violations), its most severe
      * flow violation's row and voltage violation, null if none, the active power its load flow distributed (MW, null
-     * if unknown) and, a contingency's, the network split it caused and the elements it disconnected besides its own
-     * (both null for the pre-contingency state).
+     * if unknown) and, a contingency's, the network split it caused and the ids of the elements it disconnected besides
+     * its own (both null for the pre-contingency state), looked up in {@code root} only when listed: rows are built on
+     * the FX thread on every network update, and a large analysis disconnects hundreds of thousands of elements.
      */
     record ContingencyRow(State state, int flowCount, int voltageCount, ContingencyFlowRow worstFlow, VoltageViolation worstVoltage,
-                          Double distributedActivePower, ConnectivityResult connectivity, List<ElementCandidate> disconnectedElements) {
+                          Double distributedActivePower, ConnectivityResult connectivity, List<String> disconnectedIds, Network root) {
         FlowViolation worst() {
             return worstFlow == null ? null : worstFlow.worst();
         }
@@ -204,7 +205,30 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
         }
 
         Integer disconnectedElementCount() {
-            return disconnectedElements == null ? null : disconnectedElements.size();
+            return disconnectedIds == null ? null : disconnectedIds.size();
+        }
+
+        /**
+         * The elements the contingency disconnected besides its own, with their kind, sorted by id; an id no longer in
+         * the network as is. Null for the pre-contingency state.
+         */
+        List<ElementCandidate> disconnectedElements() {
+            if (disconnectedIds == null) {
+                return null;
+            }
+            List<Identifiable<?>> found = new ArrayList<>();
+            List<ElementCandidate> missing = new ArrayList<>();
+            for (String id : disconnectedIds.stream().sorted().toList()) {
+                Identifiable<?> identifiable = root.getIdentifiable(id);
+                if (identifiable != null) {
+                    found.add(identifiable);
+                } else {
+                    missing.add(new ElementCandidate(id, id, ""));
+                }
+            }
+            List<ElementCandidate> elements = new ArrayList<>(ElementCandidate.of(found.stream()));
+            elements.addAll(missing);
+            return elements;
         }
     }
 
@@ -363,33 +387,20 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
         @Override
         protected void updateItem(ContingencyRow row, boolean empty) {
             super.updateItem(row, empty);
-            if (empty || row == null || row.disconnectedElements() == null) {
+            if (empty || row == null || row.disconnectedIds() == null) {
                 setGraphic(null);
             } else {
-                count.setText(String.valueOf(row.disconnectedElements().size()));
-                infoButton.setVisible(!row.disconnectedElements().isEmpty());
+                count.setText(String.valueOf(row.disconnectedIds().size()));
+                infoButton.setVisible(!row.disconnectedIds().isEmpty());
                 setGraphic(box);
             }
         }
     }
 
-    // the elements the contingency disconnected but its own, with their kind; an id no longer in the network as is
-    private static List<ElementCandidate> disconnectedElements(PostContingencyResult result, Network root) {
+    // the ids of the elements the contingency disconnected but its own
+    private static List<String> disconnectedIds(PostContingencyResult result) {
         Set<String> own = result.getContingency().getElements().stream().map(ContingencyElement::getId).collect(Collectors.toSet());
-        List<String> ids = result.getConnectivityResult().getDisconnectedElements().stream().filter(id -> !own.contains(id)).sorted().toList();
-        List<Identifiable<?>> found = new ArrayList<>();
-        List<ElementCandidate> missing = new ArrayList<>();
-        for (String id : ids) {
-            Identifiable<?> identifiable = root.getIdentifiable(id);
-            if (identifiable != null) {
-                found.add(identifiable);
-            } else {
-                missing.add(new ElementCandidate(id, id, ""));
-            }
-        }
-        List<ElementCandidate> elements = new ArrayList<>(ElementCandidate.of(found.stream()));
-        elements.addAll(missing);
-        return elements;
+        return result.getConnectivityResult().getDisconnectedElements().stream().filter(id -> !own.contains(id)).toList();
     }
 
     private static final class StatusTableCell extends TableCell<ContingencyRow, ContingencyRow> {
@@ -624,7 +635,7 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
                     contingencies.add(addState(state, postContingencyResult.getLimitViolationsResult().getLimitViolations(), network,
                             LimitScalings.limitsComputer(limitScalings, postContingencyResult.getContingency().getId()), flows, voltages,
                             postContingencyResult.getDistributedActivePower(), postContingencyResult.getConnectivityResult(),
-                            disconnectedElements(postContingencyResult, network.getNetwork())));
+                            disconnectedIds(postContingencyResult)));
                 }
             }
         }
@@ -667,7 +678,7 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
                                            LimitsComputer<Identifiable<?>, LoadingLimits> limits,
                                            List<ContingencyFlowRow> flows, List<VoltageRow> voltages,
                                            double distributedActivePower, ConnectivityResult connectivity,
-                                           List<ElementCandidate> disconnectedElements) {
+                                           List<String> disconnectedIds) {
         Network root = network.getNetwork();
         Map<String, List<FlowViolation>> flowViolations = new LinkedHashMap<>();
         List<VoltageViolation> stateVoltages = new ArrayList<>();
@@ -699,7 +710,7 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
         flows.addAll(stateFlows);
         return new ContingencyRow(state, stateFlows.size(), stateVoltages.size(), stateFlows.isEmpty() ? null : stateFlows.getFirst(),
                 stateVoltages.stream().min(Comparator.naturalOrder()).orElse(null),
-                Double.isNaN(distributedActivePower) ? null : distributedActivePower, connectivity, disconnectedElements);
+                Double.isNaN(distributedActivePower) ? null : distributedActivePower, connectivity, disconnectedIds, network.getNetwork());
     }
 
     private static List<EquipmentFlowRow> equipmentRows(List<ContingencyFlowRow> flows) {

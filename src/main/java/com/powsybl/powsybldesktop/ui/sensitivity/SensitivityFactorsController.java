@@ -793,7 +793,10 @@ public class SensitivityFactorsController extends AbstractDisposableController i
 
     @Override
     public void dispose() {
-        contingencyIdsComputation.cancel();
+        // null when disposed before given its scene model
+        if (contingencyIdsComputation != null) {
+            contingencyIdsComputation.cancel();
+        }
         unlistenStudy();
         super.dispose();
     }

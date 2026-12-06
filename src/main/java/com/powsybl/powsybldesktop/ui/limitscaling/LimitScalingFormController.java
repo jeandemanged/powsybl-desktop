@@ -72,6 +72,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
@@ -254,15 +255,23 @@ public class LimitScalingFormController {
     }
 
     /**
-     * Offers {@code contingencyIds} for a specific contingency context, the contingency chosen or typed kept.
+     * Offers {@code contingencyIds} for a specific contingency context, the contingency chosen or typed kept. Called
+     * when they are evaluated, possibly while the user types an id: the editor's text, not committed yet, is kept too.
      */
     public void setContingencyIds(List<String> contingencyIds) {
         boolean wasLoading = loading;
         loading = true;
         try {
             String value = contingencyComboBox.getValue();
+            TextField editor = contingencyComboBox.getEditor();
+            String text = editor.getText();
+            int caret = editor.getCaretPosition();
             contingencyComboBox.setItems(FXCollections.observableArrayList(contingencyIds));
             contingencyComboBox.setValue(value);
+            if (!Objects.equals(editor.getText(), text)) {
+                editor.setText(text);
+                editor.positionCaret(caret);
+            }
         } finally {
             loading = wasLoading;
         }

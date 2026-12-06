@@ -7,6 +7,7 @@
  */
 package com.powsybl.powsybldesktop.ui.rao;
 
+import com.google.re2j.PatternSyntaxException;
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.list.ContingencyList;
@@ -701,7 +702,7 @@ public class CracController extends AbstractDisposableController implements Scen
             try {
                 // the invalid ones too: CracEdits.resolve tells them, skipped
                 contingencies.addAll(ContingencyElements.contingenciesWithInvalid(list, network));
-            } catch (PowsyblException | IllegalArgumentException e) {
+            } catch (PowsyblException | IllegalArgumentException | PatternSyntaxException e) {
                 LOGGER.warn("Contingency list '{}' could not be evaluated: {}", list.getName(), e.toString());
             }
         }

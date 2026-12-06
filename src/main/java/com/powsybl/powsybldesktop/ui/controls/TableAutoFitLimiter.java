@@ -52,7 +52,8 @@ import java.util.Set;
  *   <li>A column is made wide enough for its title when first laid out, its title never truncated then: JavaFX
  *   fits only a column at its default width, and not at all when the table has no rows.</li>
  *   <li>A column marked by {@link #fill} takes the width the other columns leave, never less than its fit to its
- *   content: the columns after it end at the table's right edge.</li>
+ *   content: the columns after it end at the table's right edge. Once the user resizes it, it keeps their width
+ *   until fitted again ({@link #fitToContent}, or the double-click on its border).</li>
  * </ul>
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
@@ -65,6 +66,9 @@ public final class TableAutoFitLimiter {
     private static final String FIT_SAMPLE_KEY = TableAutoFitLimiter.class.getName() + ".fitSample";
     private static final String FILL_KEY = TableAutoFitLimiter.class.getName() + ".fill";
     private static final String FITTED_WIDTH_KEY = TableAutoFitLimiter.class.getName() + ".fittedWidth";
+    // the width fill() last gave the column: another one it has, not set by a fit, is the user's
+    private static final String FILLED_WIDTH_KEY = TableAutoFitLimiter.class.getName() + ".filledWidth";
+    private static final String USER_SIZED_KEY = TableAutoFitLimiter.class.getName() + ".userSized";
     private static final String FIT_PENDING_KEY = TableAutoFitLimiter.class.getName() + ".fitPending";
 
     private TableAutoFitLimiter() {
@@ -163,7 +167,7 @@ public final class TableAutoFitLimiter {
             double cap = windowWidth.getValue().doubleValue() * MAX_WINDOW_WIDTH_SHARE;
             if (getSkinnable().getColumnResizePolicy() == TableView.UNCONSTRAINED_RESIZE_POLICY && column.getWidth() > cap) {
                 // sets the width too (TableColumnBase), bounded by the min width
-                column.setPrefWidth(cap);
+                setFittedPrefWidth(column, cap);
                 column.getProperties().computeIfPresent(FITTED_WIDTH_KEY, (_, _) -> column.getWidth());
             }
         }
@@ -210,7 +214,12 @@ public final class TableAutoFitLimiter {
 
         private void fill(TableColumnBase<?, ?> column) {
             VirtualFlow<?> flow = getVirtualFlow();
-            if (flow.getWidth() <= 0) {
+            if (column.getProperties().get(FILLED_WIDTH_KEY) instanceof Double filled && Math.abs(column.getWidth() - filled) >= 1) {
+                // resized by the user (their drag on its border, which JavaFX applies with no hook)
+                column.getProperties().remove(FILLED_WIDTH_KEY);
+                column.getProperties().put(USER_SIZED_KEY, Boolean.TRUE);
+            }
+            if (flow.getWidth() <= 0 || column.getProperties().containsKey(USER_SIZED_KEY)) {
                 return;
             }
             double contentWidth = flow.getWidth() - flow.getChildrenUnmodifiable().stream()
@@ -225,12 +234,21 @@ public final class TableAutoFitLimiter {
             if (Math.abs(column.getWidth() - width) >= 1) {
                 column.setPrefWidth(width);
             }
+            // as set: bounded by the column's min and max widths
+            column.getProperties().put(FILLED_WIDTH_KEY, column.getWidth());
         }
 
         @Override
         protected TableHeaderRow createTableHeaderRow() {
             return new LimitedTableHeaderRow(this);
         }
+    }
+
+    // a width set by a fit, not the user's: a fill column fills again from it
+    private static void setFittedPrefWidth(TableColumnBase<?, ?> column, double width) {
+        column.setPrefWidth(width);
+        column.getProperties().remove(FILLED_WIDTH_KEY);
+        column.getProperties().remove(USER_SIZED_KEY);
     }
 
     private static final class LimitedTableHeaderRow extends TableHeaderRow {
@@ -284,7 +302,7 @@ public final class TableAutoFitLimiter {
             }
             double titleWidth = Math.ceil(snappedLeftInset() + label.prefWidth(-1) + snappedRightInset());
             if (column.getWidth() < titleWidth) {
-                column.setPrefWidth(titleWidth);
+                setFittedPrefWidth(column, titleWidth);
             }
         }
 
@@ -297,7 +315,7 @@ public final class TableAutoFitLimiter {
                 return;
             }
             // JavaFX sets the width alone: a pref width set later (fill) to its value from before would not apply
-            getTableColumn().setPrefWidth(getTableColumn().getWidth());
+            setFittedPrefWidth(getTableColumn(), getTableColumn().getWidth());
             if (maxRows > 0) {
                 if (getTableColumn().getProperties().get(FIT_SAMPLE_KEY) instanceof String sample) {
                     fitSample(skin, sample);
@@ -328,7 +346,7 @@ public final class TableAutoFitLimiter {
             double width = cell.prefWidth(-1) + FIT_PADDING;
             skin.getChildren().remove(row);
             if (column.getWidth() < width) {
-                column.setPrefWidth(width);
+                setFittedPrefWidth(column, width);
             }
         }
     }

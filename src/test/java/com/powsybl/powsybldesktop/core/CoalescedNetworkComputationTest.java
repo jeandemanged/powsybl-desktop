@@ -96,4 +96,38 @@ class CoalescedNetworkComputationTest {
         assertEquals(1, maxRunning.get());
         assertFalse(model.isBusy(network));
     }
+
+    @Test
+    void resultOfAComputationFinishingWhileARequestWaitsIsDropped() throws Exception {
+        MainModel model = new MainModel();
+        model.addNetwork(network);
+        AtomicInteger inputs = new AtomicInteger();
+        CountDownLatch computing = new CountDownLatch(1);
+        CountDownLatch finish = new CountDownLatch(1);
+        List<Integer> results = new CopyOnWriteArrayList<>();
+        CoalescedNetworkComputation<?>[] computation = new CoalescedNetworkComputation<?>[1];
+        WaitForAsyncUtils.asyncFx(() -> {
+            CoalescedNetworkComputation<Integer> created = new CoalescedNetworkComputation<>(model, _ -> {
+                int input = inputs.incrementAndGet();
+                return () -> {
+                    computing.countDown();
+                    assertTrue(input > 1 || finish.await(5, TimeUnit.SECONDS));
+                    return input;
+                };
+            }, (_, result) -> results.add(result));
+            computation[0] = created;
+            created.request(network);
+        }).get();
+        assertTrue(computing.await(5, TimeUnit.SECONDS));
+
+        // an edit, then the computation finishing before the requests pause
+        WaitForAsyncUtils.asyncFx(() -> {
+            computation[0].request(network);
+            finish.countDown();
+        }).get();
+        WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> !WaitForAsyncUtils.asyncFx(computation[0]::isPending).get());
+        WaitForAsyncUtils.waitForFxEvents();
+        // the first result outdated, dropped
+        assertEquals(List.of(2), results);
+    }
 }

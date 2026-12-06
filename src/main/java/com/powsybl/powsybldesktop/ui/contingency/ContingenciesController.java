@@ -111,7 +111,7 @@ public class ContingenciesController extends AbstractDisposableController implem
     private Label instantiatedTitleLabel;
 
     @FXML
-    private Label invalidCountLabel;
+    Label invalidCountLabel;
 
     @FXML
     private ToggleGroup validityFilterToggleGroup;
@@ -246,6 +246,8 @@ public class ContingenciesController extends AbstractDisposableController implem
             listenerManager.listen(mainModel.getStudy(newNetwork).getContingencyLists(), _ -> refreshInstantiatedTable());
         }
         showForm(null);
+        // the previous network's contingencies, not to be shown under this one while its own are computed
+        clearInstantiated();
         refreshInstantiatedTable();
     }
 
@@ -265,13 +267,17 @@ public class ContingenciesController extends AbstractDisposableController implem
         }
         if (network == null) {
             refresh.cancel();
-            validContingencyIds = Set.of();
-            instantiated.clear();
-            instantiatedTitleLabel.setText(Messages.get("contingencies.instantiated.title"));
-            invalidCountLabel.setVisible(false);
+            clearInstantiated();
             return;
         }
         refresh.request(network);
+    }
+
+    private void clearInstantiated() {
+        validContingencyIds = Set.of();
+        instantiated.clear();
+        instantiatedTitleLabel.setText(Messages.get("contingencies.instantiated.title"));
+        invalidCountLabel.setVisible(false);
     }
 
     // whether the instantiated contingencies are being computed; for a test to wait for them

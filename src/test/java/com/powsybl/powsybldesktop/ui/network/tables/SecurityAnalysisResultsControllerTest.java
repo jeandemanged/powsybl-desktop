@@ -148,7 +148,7 @@ class SecurityAnalysisResultsControllerTest extends AbstractHeadlessApplicationT
         assertNull(rows.get(1).lostPower(true));
 
         SecurityAnalysisResultsController.ContingencyRow islanding = new SecurityAnalysisResultsController.ContingencyRow(rows.get(1).state(), 0, 0,
-                null, null, null, new ConnectivityResult(1, 1, 10, 20, Set.of()), List.of());
+                null, null, null, new ConnectivityResult(1, 1, 10, 20, Set.of()), List.of(), null);
         assertTrue(islanding.islanding());
         assertEquals(10, islanding.lostPower(true));
         assertEquals(20, islanding.lostPower(false));
@@ -195,19 +195,19 @@ class SecurityAnalysisResultsControllerTest extends AbstractHeadlessApplicationT
         SecurityAnalysisResultsController.ContingencyRow failed = row(failedState, null, null, null);
         SecurityAnalysisResultsController.ContingencyRow islanding = row(state, null, split, List.of());
         SecurityAnalysisResultsController.ContingencyRow twoDisconnected = row(state, null, ConnectivityResult.empty(),
-                List.of(new ElementCandidate("a", "a", ""), new ElementCandidate("b", "b", "")));
-        SecurityAnalysisResultsController.ContingencyRow oneDisconnected = row(state, null, ConnectivityResult.empty(), List.of(new ElementCandidate("a", "a", "")));
+                List.of("a", "b"));
+        SecurityAnalysisResultsController.ContingencyRow oneDisconnected = row(state, null, ConnectivityResult.empty(), List.of("a"));
         SecurityAnalysisResultsController.ContingencyRow none = row(state, null, ConnectivityResult.empty(), List.of());
         SecurityAnalysisResultsController.ContingencyRow voltageOnly = row(state, voltage.worstVoltage(), ConnectivityResult.empty(), List.of());
         SecurityAnalysisResultsController.ContingencyRow flowOnly = new SecurityAnalysisResultsController.ContingencyRow(state, 1, 0, flow.worstFlow(), null,
-                null, ConnectivityResult.empty(), List.of());
+                null, ConnectivityResult.empty(), List.of(), null);
         List<SecurityAnalysisResultsController.ContingencyRow> expected = List.of(failed, flowOnly, voltageOnly, islanding, twoDisconnected, oneDisconnected, none);
         assertEquals(expected, expected.reversed().stream().sorted(SecurityAnalysisResultsController.CONTINGENCY_SEVERITY).toList());
     }
 
     private static SecurityAnalysisResultsController.ContingencyRow row(SecurityAnalysisResultsController.State state, VoltageViolation worstVoltage,
-                                                                        ConnectivityResult connectivity, List<ElementCandidate> disconnected) {
-        return new SecurityAnalysisResultsController.ContingencyRow(state, 0, worstVoltage == null ? 0 : 1, null, worstVoltage, null, connectivity, disconnected);
+                                                                        ConnectivityResult connectivity, List<String> disconnected) {
+        return new SecurityAnalysisResultsController.ContingencyRow(state, 0, worstVoltage == null ? 0 : 1, null, worstVoltage, null, connectivity, disconnected, null);
     }
 
     @Test
