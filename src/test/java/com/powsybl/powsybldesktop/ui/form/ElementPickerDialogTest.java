@@ -94,8 +94,11 @@ class ElementPickerDialogTest extends AbstractHeadlessApplicationTest {
         List<ElementCandidate> candidates = IntStream.range(0, count).mapToObj(i -> new ElementCandidate("ID_" + i, "Name " + i, "Line")).toList();
         ElementPickerDialog[] dialog = new ElementPickerDialog[1];
         interact(() -> dialog[0] = new ElementPickerDialog(null, "t", candidates, Set.of()));
-        interact(() -> dialog[0].searchField.setText("name 1234"));
-        assertEquals(count, dialog[0].listView.getItems().size());
+        // checked in the same FX event: once interact returns, a slow machine may already be past the delay
+        interact(() -> {
+            dialog[0].searchField.setText("name 1234");
+            assertEquals(count, dialog[0].listView.getItems().size());
+        });
         // "Name 1234" and "Name 12340" to "Name 12349"
         WaitForAsyncUtils.waitFor(5, TimeUnit.SECONDS, () -> dialog[0].listView.getItems().size() == 11);
     }
