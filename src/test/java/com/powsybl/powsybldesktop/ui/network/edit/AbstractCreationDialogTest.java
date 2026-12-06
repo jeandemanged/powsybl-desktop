@@ -24,11 +24,8 @@ import javafx.scene.control.DialogPane;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
-import javafx.stage.Window;
-import org.junit.jupiter.api.AfterEach;
 import org.testfx.util.WaitForAsyncUtils;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
@@ -52,12 +49,6 @@ abstract class AbstractCreationDialogTest extends AbstractHeadlessApplicationTes
         Rectangle2D screen = Screen.getPrimary().getBounds();
         stage.setX((screen.getWidth() - stage.getWidth()) / 2);
         stage.setY((screen.getHeight() - stage.getHeight()) / 2);
-    }
-
-    // e.g. an edit error's popup, which would outlive the test (the base class puts the moved primary stage back)
-    @AfterEach
-    void closeOtherWindows() {
-        interact(() -> List.copyOf(Window.getWindows()).stream().filter(window -> window != stage).forEach(Window::hide));
     }
 
     // two node breaker voltage levels of 2 parallel busbars in one substation, and a third, bus breaker one
