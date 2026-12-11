@@ -31,11 +31,11 @@ public final class ContingencyNames {
     private ContingencyNames() {
     }
 
-    // TODO: improve in powsybl-core - AbstractEquipmentCriterionContingencyList.getContingencies(Network) (and
-    // IdentifierContingencyList) build each Contingency as new Contingency(equipmentId, element) without a name, so
-    // the equipment's name is recovered here instead. Restricted to that single-element, id == element-id shape
-    // so an explicit unnamed contingency keeps showing its own id; the lookup is done against the current network
-    // state since the equipment may have been removed since the list was defined.
+    // Since powsybl-core 7.5, criterion and identifier contingency lists name each contingency after its equipment's
+    // name when they generate it: that name stays, even once the equipment is removed. Unnamed ones (an equipment
+    // without a name, results saved before, other sources) of the single-element, id == element-id shape those lists
+    // build get the equipment's name here, looked up in the current network since it may have been removed; an
+    // explicit unnamed contingency keeps showing its own id.
     public static String displayName(Contingency contingency, Network network) {
         return contingency.getName().orElseGet(() -> {
             List<ContingencyElement> elements = contingency.getElements();

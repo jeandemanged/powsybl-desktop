@@ -68,7 +68,7 @@ class CnecEditsTest {
         assertEquals(List.of("L1_preventive", "L1_L2 out_curative", "L2_preventive", "L2_L2 out_curative"),
                 added.added().stream().map(FlowCnec::getId).toList());
         assertEquals(List.of(Messages.get("cnecEdits.skipped", "LD2", Messages.get("cnecEdits.notABranch"))), added.skipped());
-        assertEquals(2, crac.getFlowCnec("L1_preventive").getThresholds().size());
+        assertEquals(2, CnecEdits.thresholds(crac.getFlowCnec("L1_preventive")).size());
         assertSame(crac.getContingency(RaoTestCases.CONTINGENCY), crac.getFlowCnec("L2_L2 out_curative").getState().getContingency().orElseThrow());
 
         // again: already there
@@ -142,5 +142,9 @@ class CnecEditsTest {
         assertThrows(IllegalArgumentException.class, () -> CnecEdits.parseThresholds(List.of(List.of("1", "kV", "1", ""))));
         assertThrows(IllegalArgumentException.class, () -> CnecEdits.parseThresholds(List.of(List.of("1", "A", "", ""))));
         assertThrows(IllegalArgumentException.class, () -> CnecEdits.parseThresholds(List.of(List.of("1", "A", "x", ""))));
+        // a single min and a single max per side
+        assertEquals(2, CnecEdits.parseThresholds(List.of(List.of("1", "A", "-1", ""), List.of("1", "MW", "", "1"))).size());
+        assertEquals(Messages.get("cracCreation.row.invalid", 2, Messages.get("cnecEdits.threshold.severalBounds", 1)), assertThrows(IllegalArgumentException.class,
+                () -> CnecEdits.parseThresholds(List.of(List.of("1", "A", "", "1"), List.of("1", "MW", "", "2")))).getMessage());
     }
 }

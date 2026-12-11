@@ -51,14 +51,28 @@ class ContingencyNamesTest {
         assertTrue(summary.endsWith(", " + Messages.get("contingencies.elements.more", hidden)), summary);
     }
 
+    // named by powsybl-core after the equipment when generated (7.5)
     @Test
-    void criterionContingencyDisplaysEquipmentNameAndFallsBackToIdOnceRemoved() {
+    void criterionContingencyKeepsTheEquipmentNameItWasGeneratedWith() {
         Line line = network.getLineStream().findFirst().orElseThrow();
         line.setName("Named line");
         Contingency contingency = new LineCriterionContingencyList("all-lines", null, null, List.of(), null)
                 .getContingencies(network).stream()
                 .filter(c -> c.getId().equals(line.getId()))
                 .findFirst().orElseThrow();
+
+        assertEquals("Named line", ContingencyNames.displayName(contingency, network));
+
+        line.remove();
+        assertEquals("Named line", ContingencyNames.displayName(contingency, network));
+    }
+
+    // as saved before powsybl-core 7.5, or from another source
+    @Test
+    void unnamedSingleElementContingencyDisplaysEquipmentNameAndFallsBackToIdOnceRemoved() {
+        Line line = network.getLineStream().findFirst().orElseThrow();
+        line.setName("Named line");
+        Contingency contingency = Contingency.line(line.getId());
 
         assertEquals("Named line", ContingencyNames.displayName(contingency, network));
 

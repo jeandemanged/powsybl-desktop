@@ -99,8 +99,8 @@ public final class DetailSections {
      * The regulation's attributes as IIDM holds them, without the tables' simplifications, editing it is creating
      * it if missing (not regulating, in {@code modes}' first).
      *
-     * @param modes the modes IIDM lets this holder type take (see {@code VoltageRegulationUtils}), reactive power ones
-     *              only with a remote terminal
+     * @param modes the modes IIDM lets this holder type take (see {@code VoltageRegulationUtils}), some only with a
+     *              remote terminal (a generator's reactive power) or a local one (its reactive power per active power)
      */
     public static void voltageRegulation(DetailForm form, String titleKey, VoltageRegulationHolder<?> holder, List<RegulationMode> modes,
                                          SceneModel sceneModel) {

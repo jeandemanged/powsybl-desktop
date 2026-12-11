@@ -7,6 +7,7 @@
  */
 package com.powsybl.powsybldesktop.network;
 
+import com.powsybl.commons.PowsyblException;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.network.regulation.VoltageRegulation;
 import com.powsybl.iidm.network.regulation.VoltageRegulationHolder;
@@ -16,7 +17,7 @@ import javafx.util.StringConverter;
 import java.util.Arrays;
 
 /**
- * Table editing on top of the powsybl-core 7.4 {@link VoltageRegulation} model, which replaced the per-equipment
+ * Table editing on top of the {@link VoltageRegulation} model (powsybl-core 7.4 and later), which replaced the per-equipment
  * regulation setters (setVoltageRegulatorOn, setTargetV, setRegulationMode...). An equipment may have no
  * {@link VoltageRegulation} yet: editing one of its attributes then creates a non-regulating one in the equipment's
  * default mode, as the deprecated setters did.
@@ -47,6 +48,7 @@ public final class VoltageRegulations {
             case VOLTAGE -> "desktop.common.regulationMode.voltage";
             case REACTIVE_POWER -> "desktop.common.regulationMode.reactivePower";
             case VOLTAGE_PER_REACTIVE_POWER -> "desktop.common.regulationMode.voltagePerReactivePower";
+            case REACTIVE_POWER_PER_ACTIVE_POWER -> "desktop.common.regulationMode.reactivePowerPerActivePower";
         });
     }
 
@@ -115,16 +117,34 @@ public final class VoltageRegulations {
     }
 
     /**
-     * The remote target when regulating a remote terminal's reactive power, the local target otherwise, each in its
-     * own sign convention: load convention for the remote target, the holder's for the local one. Unlike
+     * The remote target when regulating a remote terminal's reactive power, the slope times the target P in the
+     * reactive power per active power (tan φ) mode of a generator or a battery, the local target otherwise, each in its
+     * own sign convention: load convention for the remote target, the holder's for the others. Unlike
      * {@link VoltageRegulationHolder#getRegulatingTargetQ()}, a remote target isn't converted to the holder's
      * convention.
      */
     public static double regulatingTargetQ(VoltageRegulationHolder<?> holder) {
+        if (holder.isWithMode(RegulationMode.REACTIVE_POWER_PER_ACTIVE_POWER)) {
+            return holder.getRegulatingTargetQ();
+        }
         return remoteReactivePowerRegulation(holder) ? holder.getVoltageRegulation().getTargetValue() : holder.getLocalTargetQ();
     }
 
+    /**
+     * The holder's own target Q, in its sign convention: the slope times the target P in the tan φ mode, the local
+     * target otherwise.
+     */
+    public static double ownTargetQ(VoltageRegulationHolder<?> holder) {
+        return holder.isWithMode(RegulationMode.REACTIVE_POWER_PER_ACTIVE_POWER) ? holder.getRegulatingTargetQ() : holder.getLocalTargetQ();
+    }
+
+    /**
+     * Writes the value {@link #regulatingTargetQ} reads, refused in the tan φ mode, whose target Q follows the slope.
+     */
     public static void setRegulatingTargetQ(VoltageRegulationHolder<?> holder, double targetQ) {
+        if (holder.isWithMode(RegulationMode.REACTIVE_POWER_PER_ACTIVE_POWER)) {
+            throw new PowsyblException(Messages.get("voltageRegulation.targetQFollowsSlope"));
+        }
         if (remoteReactivePowerRegulation(holder)) {
             holder.getVoltageRegulation().setTargetValue(targetQ);
         } else {

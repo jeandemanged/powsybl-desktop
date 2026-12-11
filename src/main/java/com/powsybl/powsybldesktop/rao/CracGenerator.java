@@ -44,7 +44,7 @@ import static com.powsybl.powsybldesktop.rao.TableRows.requiredInteger;
 import static com.powsybl.powsybldesktop.rao.TableRows.requiredNumber;
 
 /**
- * OpenRAO's CRAC creation from the network ({@link NetworkCracCreator}, OpenRAO 7.5.1) with the application's
+ * OpenRAO's CRAC creation from the network ({@link NetworkCracCreator}, OpenRAO 7.6.1) with the application's
  * {@link CracGeneratorSettings}, turned into {@link NetworkCracCreationParameters} and their lambdas on top of the
  * CRAC Creation parameters (default monitored line side, usage limits): a contingency per branch and a flow CNEC per
  * branch and state, filtered by country and nominal voltage; thresholds from the operational limits (an acceptable

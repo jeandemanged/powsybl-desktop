@@ -114,7 +114,8 @@ The form of the selected flow CNEC edits it, each change applied at once (text f
 **Id**, **Name**, **Branch** (**Change…** picks another), **State**, **Role** (**Optimized**, **Monitored**),
 **Reliability Margin**, **Operator**, **Border**, the **Nominal Voltages** and **iMax** of both sides (needed by thresholds
 in A and % of iMax), and the **Thresholds**: a row per threshold with its side (1 or 2), unit (A, MW or %), min and/or
-max. A change OpenRAO refuses (no threshold, a threshold in % without iMax...) is told below the fields and undone. When a
+max, at most one min and one max per side. OpenRAO converts a threshold in % of iMax to A: it is shown in A afterwards.
+A change OpenRAO refuses (no threshold, a threshold in % without iMax...) is told below the fields and undone. When a
 remedial action is conditioned on the CNEC (an on-constraint usage rule), only its role can be changed, and it can't be
 removed. Angle and voltage CNECs, only monitored by the RAO, can be removed but not edited.
 
@@ -186,7 +187,7 @@ range action without usage rules or only available at the preventive instant: it
 An injection range action also has its **Injections and Distribution Keys**, a row each with a generator or load and
 its key (the share of the set point it takes, a load's counted negatively); **Add Injections…** adds more, of key 1.
 A counter-trading range action has its **Area** and **Connected Areas**: a row per range of the exchange on the border
-with an area, a row with a blank range for an area without any. Areas are country codes (`FR`, `BE`...). OpenRAO 7.5.1
+with an area, a row with a blank range for an area without any. Areas are country codes (`FR`, `BE`...). OpenRAO 7.6.1
 can't remove a counter-trading range action from a CRAC: once added or imported, it is read-only and can't be removed.
 
 A refused change is told below the fields and undone. The **Usage Rules** are edited [as below](#edit-usage-rules),

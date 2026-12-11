@@ -7,6 +7,7 @@
  */
 package com.powsybl.powsybldesktop.rao;
 
+import com.powsybl.commons.report.ReportNode;
 import com.powsybl.contingency.ContingencyElementType;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.test.PhaseShifterTestCaseFactory;
@@ -20,19 +21,27 @@ import com.powsybl.openrao.data.raoresult.api.RaoResult;
 import com.powsybl.openrao.raoapi.parameters.LoopFlowParameters;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters.ObjectiveFunctionType;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.PstModel;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityAnalysisMode;
 import com.powsybl.powsybldesktop.utils.Messages;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -47,7 +56,7 @@ class RaoRunTest {
     private static void assertOptimized(RaoResultAndReport resultAndReport) {
         RaoResult result = resultAndReport.raoResult();
         Crac runCrac = resultAndReport.crac();
-        assertEquals(ComputationStatus.DEFAULT, result.getComputationStatus());
+        assertEquals(ComputationStatus.DEFAULT, RaoResults.status(result));
         assertTrue(result.isSecure(PhysicalParameter.FLOW));
         assertEquals(2, result.getOptimizedTapOnState(runCrac.getPreventiveState(), runCrac.getPstRangeAction(RaoTestCases.PST)));
         assertEquals(Set.of(runCrac.getNetworkAction(RaoTestCases.LOAD_SHEDDING)),
@@ -97,6 +106,46 @@ class RaoRunTest {
 
         assertOptimized(resultAndReport);
         assertEquals(List.of("InitialState"), List.copyOf(network.getVariantManager().getVariantIds()));
+    }
+
+    // OpenRAO's single provider runs FastRAO whenever the parameters have its extension, which the application's always have
+    @Test
+    void runsFastRaoOnlyWhenAsked() throws Exception {
+        RaoParameters searchTreeParameters = RaoTestCases.parameters(1);
+        RaoParameters fastRaoParameters = RaoTestCases.parameters(1);
+
+        RaoResultAndReport searchTree = RaoRun.prepare(network, crac, searchTreeParameters, false).compute();
+        RaoResultAndReport fastRao = RaoRun.prepare(network, crac, fastRaoParameters, true).compute();
+
+        assertNull(searchTreeParameters.getExtension(FastRaoParameters.class));
+        assertNotNull(fastRaoParameters.getExtension(FastRaoParameters.class));
+        assertTrue(reportKeys(searchTree.reportNode()).contains("openrao.raoimpl.reportCastorAlgorithmSelected"));
+        assertFalse(reportKeys(searchTree.reportNode()).contains("openrao.raoimpl.reportFastRaoAlgorithmSelected"));
+        assertTrue(reportKeys(fastRao.reportNode()).contains("openrao.raoimpl.reportFastRaoAlgorithmSelected"));
+    }
+
+    private static Set<String> reportKeys(ReportNode reportNode) {
+        Set<String> keys = new HashSet<>();
+        keys.add(reportNode.getMessageKey());
+        reportNode.getChildren().forEach(child -> keys.addAll(reportKeys(child)));
+        return keys;
+    }
+
+    // OpenRAO ignores interruptions: a cancelled run is told to stop instead, the RAO never started here
+    @Test
+    void interruptionTellsTheRaoToStop() throws Exception {
+        RaoRun run = RaoRun.prepare(network, crac, RaoTestCases.parameters(1), false);
+        CountDownLatch submitted = new CountDownLatch(1);
+        AtomicReference<Exception> thrown = new AtomicReference<>();
+        Thread caller = Thread.ofPlatform().start(() -> thrown.set(assertThrows(Exception.class, () -> run.compute(_ -> submitted.countDown()))));
+        assertTrue(submitted.await(30, TimeUnit.SECONDS));
+        assertFalse(run.isStopRequested());
+
+        caller.interrupt();
+        caller.join(30_000);
+
+        assertInstanceOf(InterruptedException.class, thrown.get());
+        assertTrue(run.isStopRequested());
     }
 
     @Test

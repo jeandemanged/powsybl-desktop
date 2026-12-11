@@ -170,7 +170,7 @@ public class CracCreationParametersController extends AbstractDiagramParametersC
                 (p, v) -> CracCreationParametersSupport.flowBasedConstraint(p).setIcsCostUp(v));
         addDoubleField(CAT_FLOW_BASED, label("icsCostDown"), tooltip("icsCostDown"), p -> readFlowBased(p).getIcsCostDown(),
                 (p, v) -> CracCreationParametersSupport.flowBasedConstraint(p).setIcsCostDown(v));
-        addTable(CAT_FLOW_BASED, "hvdcConverters", List.of("hvdcEic", "hvdcCode", "pole", "converterNode", "converterStation"),
+        addTable(CAT_FLOW_BASED, "hvdcConverters", List.of("hvdcEic", "hvdcCode", "pole", "poleEic", "converterNode", "converterStation"),
                 p -> CracCreationParametersSupport.hvdcConvertersRows(readFlowBased(p)),
                 (p, rows) -> CracCreationParametersSupport.setInternalHvdcs(CracCreationParametersSupport.flowBasedConstraint(p), rows,
                         tables.get("hvdcLines").getRows()));

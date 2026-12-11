@@ -18,10 +18,12 @@ import com.powsybl.iidm.criteria.VoltageInterval;
 import com.powsybl.iidm.criteria.duration.EqualityTemporaryDurationCriterion;
 import com.powsybl.iidm.criteria.duration.IntervalTemporaryDurationCriterion;
 import com.powsybl.iidm.criteria.duration.PermanentDurationCriterion;
+import com.powsybl.iidm.network.BoundaryLine;
 import com.powsybl.iidm.network.Country;
 import com.powsybl.iidm.network.LimitType;
 import com.powsybl.iidm.network.Line;
 import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.test.BoundaryLineNetworkFactory;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import com.powsybl.powsybldesktop.violations.FlowViolation;
 import com.powsybl.powsybldesktop.violations.NetworkViolations;
@@ -146,5 +148,32 @@ class LimitScalingsTest {
         assertEquals(1, one.size());
         assertEquals(500, one.getFirst().scaledPermanentLimit(), 1e-9);
         assertTrue(otherType.isEmpty());
+    }
+
+    // as Open Load Flow's security analysis does (3.0): by the boundary line's own voltage level's nominal voltage
+    @Test
+    void unpairedBoundaryLinesAreScaled() {
+        Network network = BoundaryLineNetworkFactory.create();
+        BoundaryLine boundaryLine = network.getBoundaryLineStream().findFirst().orElseThrow();
+        boundaryLine.getTerminal().getBusView().getBus().setV(100);
+        boundaryLine.getTerminal().setP(1000).setQ(1000);
+        boundaryLine.getOrCreateSelectedOperationalLimitsGroup().newCurrentLimits().setPermanentLimit(boundaryLine.getTerminal().getI() / 2).add();
+        double nominalV = boundaryLine.getTerminal().getVoltageLevel().getNominalV();
+        LimitScaling scaling = LimitScaling.builder(LimitType.CURRENT, 0.5)
+                .withNetworkElementCriteria(List.of(new IdentifiableCriterion(new AtLeastOneNominalVoltageCriterion(
+                        VoltageInterval.between(nominalV - 1, nominalV + 1, true, true)))))
+                .build();
+        LimitScaling elsewhere = LimitScaling.builder(LimitType.CURRENT, 0.5)
+                .withNetworkElementCriteria(List.of(new IdentifiableCriterion(new AtLeastOneNominalVoltageCriterion(
+                        VoltageInterval.between(nominalV + 10, nominalV + 20, true, true)))))
+                .build();
+
+        FlowViolation violation = NetworkViolations.compute(network, LimitScalings.limitsComputer(List.of(scaling)))
+                .getWorstFlowViolation(boundaryLine.getId());
+
+        assertEquals(400, violation.percent(), 1e-9);
+        assertEquals(boundaryLine.getTerminal().getI() / 4, violation.permanentLimit(), 1e-9);
+        assertEquals(200, NetworkViolations.compute(network, LimitScalings.limitsComputer(List.of(elsewhere)))
+                .getWorstFlowViolation(boundaryLine.getId()).percent(), 1e-9);
     }
 }

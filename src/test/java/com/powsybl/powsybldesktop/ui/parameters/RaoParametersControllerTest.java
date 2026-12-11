@@ -185,6 +185,20 @@ class RaoParametersControllerTest extends AbstractHeadlessApplicationTest {
     }
 
     @Test
+    void editingAPreSolveValueAddsTheDcPreSolve() {
+        assertFalse(this.<CheckBox>control("preSolve").isSelected());
+
+        type("preSolveMaxPreventiveSearchTreeDepth", "3");
+
+        assertEquals(3, RaoParametersSupport.searchTree(parameters()).getPreSolveParameters().orElseThrow().getMaxPreventiveSearchTreeDepth());
+        assertTrue(this.<CheckBox>control("preSolve").isSelected());
+
+        interact(() -> this.<CheckBox>control("preSolve").setSelected(false));
+        assertFalse(RaoParametersSupport.hasPreSolve(parameters()));
+        assertEquals("0", this.<TextField>control("preSolveMaxPreventiveSearchTreeDepth").getText());
+    }
+
+    @Test
     void exportsAndImportsOpenRaoJson() throws IOException {
         Path file = tempDir.resolve("rao.json");
         interact(() -> parameters().getObjectiveFunctionParameters().setType(ObjectiveFunctionType.MAX_MIN_MARGIN));

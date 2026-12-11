@@ -21,7 +21,7 @@ import java.util.List;
  * How Open Load Flow's security analysis treats a limit scaling. It skips the scalings it doesn't support with a mere
  * log line, and silently ignores part of others, so the app tells the user instead.
  * <p>
- * Mirrors {@code com.powsybl.openloadflow.sa.LimitScalingManager} (Open Load Flow 2.4.0), whose {@code isSupported} is
+ * Mirrors {@code com.powsybl.na.network.LimitScalingManager} (Open Load Flow 3.0.1), whose {@code isSupported} is
  * private: {@code OlfLimitScalingSupportTest} runs Open Load Flow on each rule, so that an upgrade changing them fails
  * the build.
  *

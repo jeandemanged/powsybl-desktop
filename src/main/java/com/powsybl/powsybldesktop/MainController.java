@@ -40,6 +40,7 @@ import com.powsybl.powsybldesktop.parameters.ParametersModel;
 import com.powsybl.powsybldesktop.rao.RaoFailedException;
 import com.powsybl.powsybldesktop.rao.RaoParametersSupport;
 import com.powsybl.powsybldesktop.rao.RaoResultAndReport;
+import com.powsybl.powsybldesktop.rao.RaoResults;
 import com.powsybl.powsybldesktop.rao.RaoRun;
 import com.powsybl.powsybldesktop.search.NetworkSearchIndex;
 import com.powsybl.powsybldesktop.security.SecurityAnalysisResultAndReport;
@@ -47,6 +48,7 @@ import com.powsybl.powsybldesktop.security.SecurityAnalysisRun;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityAnalysisResultAndReport;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityAnalysisRun;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityFactorMatrix;
+import com.powsybl.powsybldesktop.sensitivity.SensitivityResultRows;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.DisposableController;
 import com.powsybl.powsybldesktop.ui.contingency.ContingenciesController;
@@ -101,7 +103,6 @@ import com.powsybl.powsybldesktop.violations.NetworkViolations;
 import com.powsybl.security.SecurityAnalysisParameters;
 import com.powsybl.security.limitscaling.LimitScaling;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
-import com.powsybl.sensitivity.SensitivityAnalysisResult;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
@@ -726,7 +727,7 @@ public class MainController extends AbstractDisposableController {
                 mainModel.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.REPORTS,
                         ReportNavigationState.create(resultAndReport.reportNode()))));
         long failed = resultAndReport.sensitivityAnalysisResult().getStateStatuses().stream()
-                .filter(status -> status.getStatus() == SensitivityAnalysisResult.Status.FAILURE)
+                .filter(status -> SensitivityResultRows.status(status) == SensitivityResultRows.Status.FAILURE)
                 .count();
         if (failed > 0) {
             return Notification.createPartialSuccess(start, "main.sensitivityAnalysis.contingenciesFailed", viewResultsAction, viewReportAction)
@@ -782,7 +783,7 @@ public class MainController extends AbstractDisposableController {
             mainModel.getNotificationsModel().replace(runningNotification, raoOutcome(runningNotification.startTimestamp(), resultAndReport));
         });
         raoService.setOnFailed(event -> raoFailed(runningNotification, event.getSource().getException()));
-        // the abandoned RAO goes on with its copies of the network and the CRAC until done (see RaoRun)
+        // the RAO, told to stop, goes on with its copies of the network and the CRAC until it next checks (see RaoRun)
         raoService.setOnCancelled(_ -> mainModel.getNotificationsModel().replace(runningNotification,
                 Notification.createCancelled(runningNotification.startTimestamp(), "main.rao.cancelled")));
         study.trackComputation(raoService);
@@ -843,7 +844,7 @@ public class MainController extends AbstractDisposableController {
                 mainModel.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.NETWORK_TABLE_RAO_RESULTS)));
         NotificationAction viewReportAction = viewReportAction(resultAndReport.reportNode());
         RaoResult result = resultAndReport.raoResult();
-        if (result.getComputationStatus() == ComputationStatus.PARTIAL_FAILURE) {
+        if (RaoResults.status(result) == ComputationStatus.PARTIAL_FAILURE) {
             return Notification.createPartialSuccess(start, "main.rao.partialFailure", viewResultsAction, viewReportAction);
         }
         if (!resultAndReport.crac().getFlowCnecs().isEmpty() && !result.isSecure(PhysicalParameter.FLOW)) {

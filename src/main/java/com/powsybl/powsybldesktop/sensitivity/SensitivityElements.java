@@ -36,7 +36,7 @@ import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
- * The network elements a sensitivity function or variable can be, as Open Load Flow 2.4.0 looks them up
+ * The network elements a sensitivity function or variable can be, as Open Load Flow 3.0.1 looks them up
  * ({@code AbstractSensitivityAnalysis.readAndCheck} and the lookups it calls, after PowSyBl's
  * {@code SensitivityFactor.resolveBusId}); {@code SensitivityElementsTest} checks them against Open Load Flow: {@link #candidates} offers the ones
  * that make sense for a type, {@link #isEligible} accepts whatever Open Load Flow does not fail on (e.g. a bus

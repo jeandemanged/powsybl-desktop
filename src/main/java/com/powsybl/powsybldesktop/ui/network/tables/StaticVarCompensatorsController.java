@@ -100,7 +100,8 @@ public class StaticVarCompensatorsController extends AbstractEquipmentTableContr
                 (staticVarCompensator, regulating) -> VoltageRegulations.setRegulating(staticVarCompensator, RegulationMode.REACTIVE_POWER, regulating));
 
         TableColumnSupport.configureChoiceColumn(regulationModeColumn, VoltageRegulations::mode, VoltageRegulations::setMode,
-                List.of(RegulationMode.values()), VoltageRegulations.MODE_FORMAT);
+                // IIDM's settable modes for a static var compensator (VoltageRegulationUtils)
+                List.of(RegulationMode.VOLTAGE, RegulationMode.REACTIVE_POWER, RegulationMode.VOLTAGE_PER_REACTIVE_POWER), VoltageRegulations.MODE_FORMAT);
 
         targetVColumn.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue().getRegulatingTargetV()));
         TableColumnSupport.configureDoubleColumn(targetVColumn, format(GuiParameters.Quantity.VOLTAGE));

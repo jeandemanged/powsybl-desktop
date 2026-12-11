@@ -17,7 +17,6 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.ThreeSides;
 import com.powsybl.iidm.network.ThreeWindingsTransformer;
 import com.powsybl.iidm.network.limitmodification.LimitsComputer;
-import com.powsybl.iidm.network.limitmodification.result.IdenticalLimitsContainer;
 import com.powsybl.iidm.network.limitmodification.result.LimitsContainer;
 
 import java.util.Collection;
@@ -60,11 +59,8 @@ public record FlowViolation(LimitViolation violation, double permanentLimit) imp
         Collection<LimitsContainer<LoadingLimits>> limits = switch (equipment) {
             case Branch<?> _ when side != null && side != ThreeSides.THREE -> limitsComputer.computeLimits(equipment, type, side, false);
             case ThreeWindingsTransformer _ when side != null -> limitsComputer.computeLimits(equipment, type, side, false);
-            // not handled by limits computers, see NetworkViolations
-            case BoundaryLine boundaryLine -> boundaryLine.getAllSelectedOperationalLimitsGroups().stream()
-                    .<LimitsContainer<LoadingLimits>>mapMulti((group, downstream) -> group.getLoadingLimits(type)
-                            .ifPresent(l -> downstream.accept(new IdenticalLimitsContainer<>(l, group.getId()))))
-                    .toList();
+            // see NetworkViolations
+            case BoundaryLine _ -> NetworkViolations.limits(limitsComputer, equipment, type, ThreeSides.ONE);
             case null, default -> List.of();
         };
         double permanentLimit = limits.stream()

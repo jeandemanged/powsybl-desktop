@@ -32,12 +32,12 @@ AC or DC as its **Calculation Mode** says.
 
 | Field | Editor | Description |
 |---|---|---|
-| **PST Model** | Choice | `CONTINUOUS` optimizes PST angles, then rounds them to taps; `APPROXIMATED_INTEGERS` optimizes taps directly, more precisely but slower. A CRAC limiting elementary actions per TSO needs `APPROXIMATED_INTEGERS`. |
+| **PST Model** | Choice | `CONTINUOUS` optimizes PST angles, then rounds them to taps; `APPROXIMATED_INTEGERS` optimizes taps directly, more precisely but slower; `HYBRID` optimizes angles, then taps around them. A CRAC limiting elementary actions per TSO, or PST gradient constraints, need `APPROXIMATED_INTEGERS`. |
 | **PST**, **HVDC**, **Injection Min Impact Threshold** | Number | Penalty per degree (PST) or MW (HVDC, injection) of set point change, so that only range actions improving the objective function enough are used. |
 | **PST**, **HVDC**, **Injection Sensitivity Threshold** | Number | Sensitivities of CNECs to these range actions below this value are ignored. |
 | **Range Shrinking** | Choice | Shrink the range actions' ranges between MIP iterations, to converge faster. |
 | **Max MIP Iterations** | Number | Maximum number of iterations between the linear optimization of range actions and the sensitivity computation (at least 1). |
-| **Solver** | Choice | Linear optimization solver: `CBC` and `SCIP` come with the application, `XPRESS` needs its own installation and license. |
+| **Solver** | Choice | Linear optimization solver: `CBC` and `SCIP` come with the application, `XPRESS` and `GUROBI` need their own installation and license. |
 | **Relative MIP Gap** | Number | Relative gap at which the solver stops optimizing. |
 | **Solver Specific Parameters** | Text field | Parameters passed to the solver as they are, in its own syntax; empty for none. |
 
@@ -51,6 +51,17 @@ AC or DC as its **Calculation Mode** says.
 | **Skip Actions Far From Most Limiting Element** | Check box | Ignore the topological actions too many country boundaries away from the most limiting element. |
 | **Max Boundaries for Skipping Actions** | Number | Number of country boundaries beyond which a topological action is too far. |
 | **Allow Electrical Islands** | Check box | Whether topological actions may split the network into electrical islands. |
+
+## DC Pre-Solve
+
+A faster search tree in DC runs ahead of the AC one and proposes a combination of topological actions, which the AC
+search tree then starts from. It has no effect on a RAO in DC, nor on a CRAC without topological actions.
+
+| Field | Editor | Description |
+|---|---|---|
+| **DC Pre-Solve** | Check box | Whether the DC pre-solve runs. Changing one of the values below ticks it. |
+| **DC Max Preventive Depth**, **DC Max Curative Depth** | Number | Maximum depth of the DC search tree for the preventive (and second preventive) optimization, for each curative one; 0 disables the DC pre-solve there. |
+| **Preventive Solution Usage**, **Curative Solution Usage** | Choice | `HINT` tests the DC combination first among the others at the first depth of the AC search tree; `FORCED` tests only it there, deeper depths starting from it. |
 
 ## Second Preventive RAO
 

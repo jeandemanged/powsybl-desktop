@@ -29,7 +29,8 @@ The view has three parts:
 
 When several enabled scalings apply to the same limit, the last one in the table wins.
 
-Unpaired boundary lines are not scaled: their violations are always checked against their own limits.
+Unpaired boundary lines are scaled too, as Open Load Flow's security analysis does: by the nominal voltage of their
+own voltage level. A boundary line paired in a tie line is scaled as the tie line.
 
 ### Scaling form
 

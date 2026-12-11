@@ -517,7 +517,7 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
         });
         assertNotNull(form.thresholdsEditor.getError());
         FlowCnec putBack = study.getCrac().getFlowCnec("L1 curative");
-        assertEquals(1, putBack.getThresholds().size());
+        assertEquals(1, CnecEdits.thresholds(putBack).size());
         assertSame(putBack, form.cnec());
         assertSame(putBack, controller.cnecsListView.getSelectionModel().getSelectedItem());
         assertSame(form, controller.flowCnecForm);

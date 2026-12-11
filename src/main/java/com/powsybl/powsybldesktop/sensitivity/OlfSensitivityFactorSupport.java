@@ -21,7 +21,7 @@ import java.util.Set;
  * whole analysis fail, so the app tells the user beforehand.
  * <p>
  * Mirrors {@code AbstractSensitivityAnalysis.createLfSensitivityFactor} and {@code DcSensitivityAnalysis.analyse}
- * (Open Load Flow 2.4.0): {@code OlfSensitivityFactorSupportTest} runs Open Load Flow on every kind of factor, so that
+ * (Open Load Flow 3.0.1): {@code OlfSensitivityFactorSupportTest} runs Open Load Flow on every kind of factor, so that
  * an upgrade changing them fails the build. Checks on the equipment itself (missing, not a phase shifter...) are not
  * made here.
  *
