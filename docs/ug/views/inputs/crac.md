@@ -116,7 +116,7 @@ The form of the selected flow CNEC edits it, each change applied at once (text f
 in A and % of iMax), and the **Thresholds**: a row per threshold with its side (1 or 2), unit (A, MW or %), min and/or
 max, at most one min and one max per side. OpenRAO converts a threshold in % of iMax to A: it is shown in A afterwards.
 A change OpenRAO refuses (no threshold, a threshold in % without iMax...) is told below the fields and undone. When a
-remedial action is conditioned on the CNEC (an on-constraint usage rule), only its role can be changed, and it can't be
+remedial action is conditioned on the CNEC (an on-constraint usage rule), it can't be changed, not even its role, nor
 removed. Angle and voltage CNECs, only monitored by the RAO, can be removed but not edited.
 
 The button after the **Add** menu also removes the selected CNEC.

@@ -76,14 +76,20 @@ class CnecEditsTest {
     }
 
     @Test
-    void changesTheRoleInPlaceAndAnythingElseByReplacing() {
+    void changesByReplacing() {
         FlowCnec cnec = crac.getFlowCnec("L1 curative");
         FlowCnecSpec spec = FlowCnecSpec.of(cnec);
         assertEquals(curative, spec.state());
+        assertSame(cnec, CnecEdits.change(crac, cnec, spec));
 
-        assertSame(cnec, CnecEdits.change(crac, cnec, spec.withRole(false, true)));
-        assertFalse(cnec.isOptimized());
-        assertTrue(cnec.isMonitored());
+        // the role too
+        FlowCnec roleChanged = CnecEdits.change(crac, cnec, spec.withRole(false, true));
+        assertNotSame(cnec, roleChanged);
+        assertSame(roleChanged, crac.getFlowCnec("L1 curative"));
+        assertFalse(roleChanged.isOptimized());
+        assertTrue(roleChanged.isMonitored());
+        assertEquals(spec.withRole(false, true), FlowCnecSpec.of(roleChanged));
+        cnec = roleChanged;
 
         FlowCnecSpec changed = new FlowCnecSpec("L1 curative 2", "", "L1", preventive, true, false, 5, "operator", " ", spec.nominalVoltage1(),
                 spec.nominalVoltage2(), null, null, List.of(new ThresholdSpec(TwoSides.TWO, Unit.MEGAWATT, null, 100.)));
@@ -116,8 +122,10 @@ class CnecEditsTest {
         FlowCnec cnec = crac.getFlowCnec("L1 curative");
         assertEquals(List.of("on constraint"), CnecEdits.references(crac, "L1 curative"));
         FlowCnecSpec spec = FlowCnecSpec.of(cnec);
-        // its role can be changed
-        assertSame(cnec, CnecEdits.change(crac, cnec, spec.withRole(true, true)));
+        assertSame(cnec, CnecEdits.change(crac, cnec, spec));
+        // not even its role can be changed
+        assertEquals(Messages.get("cnecEdits.referenced", "L1 curative", "on constraint"),
+                assertThrows(IllegalArgumentException.class, () -> CnecEdits.change(crac, cnec, spec.withRole(true, true))).getMessage());
         FlowCnecSpec renamed = new FlowCnecSpec("other", null, spec.branchId(), spec.state(), true, true, 0, null, null, spec.nominalVoltage1(),
                 spec.nominalVoltage2(), null, null, spec.thresholds());
         assertEquals(Messages.get("cnecEdits.referenced", "L1 curative", "on constraint"),

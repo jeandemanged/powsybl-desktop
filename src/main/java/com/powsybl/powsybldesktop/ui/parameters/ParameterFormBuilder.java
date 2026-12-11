@@ -8,6 +8,7 @@
 package com.powsybl.powsybldesktop.ui.parameters;
 
 import com.powsybl.commons.parameters.Parameter;
+import com.powsybl.powsybldesktop.network.NetworkIO;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.geometry.HPos;
 import javafx.geometry.Insets;
@@ -24,6 +25,7 @@ import javafx.scene.layout.Priority;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Properties;
 
 /**
@@ -55,13 +57,23 @@ final class ParameterFormBuilder {
             Control control = buildControl(parameter, properties, onChange);
             Label label = new Label(parameter.getDescription());
             label.setWrapText(true);
+            Optional<List<String>> names = NetworkIO.postProcessorNames(parameter.getName());
             Tooltip tooltip = new Tooltip(parameter.getDescription()
-                    + Messages.get("parameter.tooltip.suffix", parameter.getName(), parameter.getDefaultValue()));
+                    + Messages.get("parameter.tooltip.suffix", parameter.getName(), parameter.getDefaultValue())
+                    + names.map(ParameterFormBuilder::availableNames).orElse(""));
+            if (control instanceof TextField textField && names.isPresent()) {
+                textField.setPromptText(availableNames(names.get()).strip());
+            }
             label.setTooltip(tooltip);
             control.setTooltip(tooltip);
             grid.addRow(grid.getRowCount(), label, control);
         }
         return grid;
+    }
+
+    private static String availableNames(List<String> names) {
+        return "\n" + (names.isEmpty() ? Messages.get("parameter.tooltip.noPostProcessor")
+                : Messages.get("parameter.tooltip.postProcessors", String.join(", ", names)));
     }
 
     private static Control buildControl(Parameter parameter, Properties properties, Runnable onChange) {

@@ -9,7 +9,9 @@ package com.powsybl.powsybldesktop.ui.network.detail;
 
 import com.powsybl.iidm.network.BoundaryLine;
 import com.powsybl.iidm.network.VoltageLevel;
+import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
+import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailSections;
@@ -55,9 +57,10 @@ public class BoundaryLineDetailController extends AbstractEquipmentDetailControl
                     .doubleField("desktop.common.column.minP", DetailForm.MW, GuiParameters.Quantity.POWER, generation::getMinP, generation::setMinP)
                     .doubleField("desktop.common.column.maxP", DetailForm.MW, GuiParameters.Quantity.POWER, generation::getMaxP, generation::setMaxP)
                     .doubleField("generators.column.targetP", DetailForm.MW, GuiParameters.Quantity.POWER, generation::getTargetP, generation::setTargetP)
-                    .doubleField("desktop.common.column.targetQ", DetailForm.MVAR, GuiParameters.Quantity.POWER, generation::getTargetQ, generation::setTargetQ)
-                    .booleanField("desktop.common.column.voltageRegulation", generation::isVoltageRegulationOn, generation::setVoltageRegulationOn)
-                    .doubleField("desktop.common.column.targetV", DetailForm.KV, GuiParameters.Quantity.VOLTAGE, generation::getTargetV, generation::setTargetV);
+                    .doubleField("desktop.common.column.targetQ", DetailForm.MVAR, GuiParameters.Quantity.POWER, generation::getLocalTargetQ, generation::setLocalTargetQ)
+                    .booleanField("desktop.common.column.voltageRegulation", generation::isRegulating,
+                            regulating -> VoltageRegulations.setRegulating(generation, RegulationMode.VOLTAGE, regulating))
+                    .doubleField("desktop.common.column.targetV", DetailForm.KV, GuiParameters.Quantity.VOLTAGE, generation::getLocalTargetV, generation::setLocalTargetV);
         }
     }
 
@@ -68,7 +71,7 @@ public class BoundaryLineDetailController extends AbstractEquipmentDetailControl
         if (generation != null) {
             // generator convention, the terminal's being load convention
             tabs.add(reactiveLimitsTab(generation, generation::getMinP, generation::getMaxP, generation::setMinP, generation::setMaxP, () -> new ReactiveLimitsPane.OperatingPoints(
-                    generation.getTargetP(), generation.getTargetQ(), -equipment.getTerminal().getP(), -equipment.getTerminal().getQ())));
+                    generation.getTargetP(), generation.getLocalTargetQ(), -equipment.getTerminal().getP(), -equipment.getTerminal().getQ())));
         }
         tabs.add(limitsTab());
         return tabs;

@@ -84,4 +84,12 @@ class NetworkIOTest {
         assertEquals(network.getId(), imported.network().getId());
         assertEquals(network.getLineCount(), imported.network().getLineCount());
     }
+
+    // UCTE's post-processors parameters don't declare their possible values (powsybl-core 7.5)
+    @Test
+    void ucteOffersItsInstalledPostProcessors() {
+        assertTrue(NetworkIO.postProcessorNames("ucte.export.post-processors").orElseThrow().contains("deenergized-branches-out-of-operation"));
+        assertTrue(NetworkIO.postProcessorNames("ucte.import.post-processors").isPresent());
+        assertTrue(NetworkIO.postProcessorNames("iidm.import.xml.extensions").isEmpty());
+    }
 }

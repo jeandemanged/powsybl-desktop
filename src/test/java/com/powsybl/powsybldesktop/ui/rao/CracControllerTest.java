@@ -483,14 +483,16 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
         assertSame(form.root(), controller.detailsHost.getChildren().getFirst());
         assertEquals(List.of(List.of("1", "A", "-150", "150")), form.thresholdsEditor.getRows());
 
-        // the role in place
+        // the role by replacing it, like anything else: kept selected, in the same form
         int revision = study.cracRevisionProperty().get();
         interact(() -> form.monitoredCheckBox.setSelected(true));
-        assertSame(cnec, study.getCrac().getFlowCnec("L1 curative"));
-        assertTrue(cnec.isMonitored());
+        FlowCnec roleChanged = study.getCrac().getFlowCnec("L1 curative");
+        assertNotSame(cnec, roleChanged);
+        assertTrue(roleChanged.isMonitored());
+        assertSame(roleChanged, form.cnec());
         assertEquals(revision + 1, study.cracRevisionProperty().get());
+        cnec = roleChanged;
 
-        // anything else by replacing it: kept selected, in the same form
         interact(() -> {
             form.reliabilityMarginField.setText("10");
             form.reliabilityMarginField.fireEvent(new ActionEvent());
@@ -542,7 +544,8 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
         FlowCnecForm form = controller.flowCnecForm;
         assertFalse(form.idField.isEditable());
         assertTrue(form.thresholdsEditor.isDisabled());
-        assertFalse(form.optimizedCheckBox.isDisabled());
+        assertTrue(form.optimizedCheckBox.isDisabled());
+        assertTrue(form.monitoredCheckBox.isDisabled());
         assertEquals(Messages.get("crac.cnec.referencedBy", "on constraint"), form.referencesLabel.getText());
 
         interact(controller::onRemoveSelected);

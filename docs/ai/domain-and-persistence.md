@@ -172,9 +172,9 @@ Maven cache may contain unrelated versions.
   `NetworkStudy.cracEdited()`; the CRAC view refreshes on the revision, keeping each list's selection by id and the
   selected contingency's `ContingencyForm` (so the field being edited keeps its focus). `NewCracDialog` and
   `NewInstantDialog` apply on OK, staying open with OpenRAO's reason when it refuses.
-- Flow CNEC editing: `…/rao/CnecEdits.java`. A `FlowCnec` is immutable but for its role (`setOptimized`,
-  `setMonitored`): any other change replaces it by a new one built from a `FlowCnecSpec` record (`FlowCnecSpec.of`
-  reads one), the old one put back when OpenRAO refuses the new one (no threshold, % of iMax without iMax...), so the
+- Flow CNEC editing: `…/rao/CnecEdits.java`. A `FlowCnec` is treated as immutable (its role setters are deprecated
+  since OpenRAO 3.0): any change, the role's included, replaces it by a new one built from a `FlowCnecSpec` record
+  (`FlowCnecSpec.of` reads one), the old one put back when OpenRAO refuses the new one (no threshold, % of iMax without iMax...), so the
   object of an id may change even on a refused edit. The replace-style edits (CNECs, network and range actions, contingency
   renames) share `CracEdits.replace`: an OpenRAO refusal comes as an `IllegalArgumentException`, and a put back failing
   too (an object OpenRAO read but won't rebuild) is one telling the object is gone, the forms then refreshing the view

@@ -249,19 +249,18 @@ public final class CnecEdits {
     }
 
     /**
-     * Makes {@code cnec} as {@code spec} says: its role in place, anything else by replacing it, only when no usage
-     * rule refers to it. When OpenRAO refuses {@code spec}, {@code cnec} is put back (a new object of the same id).
+     * Makes {@code cnec} as {@code spec} says by replacing it, only when no usage rule refers to it: OpenRAO sets the role
+     * too only when adding a CNEC, its setters being deprecated. When OpenRAO refuses {@code spec}, {@code cnec} is put
+     * back (a new object of the same id).
      *
-     * @return the CNEC as edited: {@code cnec} itself unless replaced
+     * @return the CNEC as edited: {@code cnec} itself when {@code spec} is its own
      */
     public static FlowCnec change(Crac crac, FlowCnec cnec, FlowCnecSpec spec) {
         FlowCnecSpec current = FlowCnecSpec.of(cnec);
         FlowCnecSpec sorted = new FlowCnecSpec(spec.id(), spec.name(), spec.branchId(), spec.state(), spec.optimized(), spec.monitored(),
                 spec.reliabilityMargin(), spec.operator(), spec.border(), spec.nominalVoltage1(), spec.nominalVoltage2(), spec.iMax1(), spec.iMax2(),
                 spec.thresholds().stream().sorted(THRESHOLD_ORDER).toList());
-        if (current.withRole(sorted.optimized(), sorted.monitored()).equals(sorted)) {
-            cnec.setOptimized(sorted.optimized());
-            cnec.setMonitored(sorted.monitored());
+        if (current.equals(sorted)) {
             return cnec;
         }
         List<String> references = references(crac, cnec.getId());
