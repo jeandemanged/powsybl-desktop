@@ -114,8 +114,9 @@ Maven cache may contain unrelated versions.
   being held back by the network busy lock; `compute` reads it back for the network, the slow part, with schema
   validation). `compute` makes both copies on the task's thread, the network still held busy, and only then hands them
   to the RAO's own daemon thread: that thread goes on after a cancellation, once the network is released. On the network itself (OpenRAO 7.6.1) it switches the working variant while running, so the FX thread
-  would read intermediate states; with thread-local variants (`VariantMultiThreadAccess`) its multi-threaded network
-  pool silently falls back to the initial situation; it leaves variants behind, failing the next run ("Target variants
+  would read intermediate states; with thread-local variants (`VariantMultiThreadAccess`) its network pool's copies
+  fail ("Variant index not set for current thread", only logged), so a multi-threaded run silently skips the curative
+  optimization and still reports a success; it leaves variants behind, failing the next run ("Target variants
   already exist"); and it adds network actions to the CRAC for HVDC range actions. Its result is never applied to the
   network (OpenRAO has no API for that). OpenRAO swallows interruptions: on a cancellation `compute` sends an
   `AtomicRaoStopCondition` the `AS_SOON_AS_POSSIBLE` stop signal (7.6), which the RAO checks between its steps; its

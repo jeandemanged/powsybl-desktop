@@ -62,9 +62,10 @@ import java.util.concurrent.Executor;
  * the network (the slow part: schema validation and import) and copies the network on the calling thread, the network
  * held busy, before handing both copies to the RAO's own thread. On the network, it switches the working
  * variant (an FX thread reading the network meanwhile would see its intermediate states, and thread-local variants
- * don't help: they make its multi-threaded optimization silently fall back to the initial situation) and leaves
- * variants behind (a second run then fails: "Target variants already exist"); its result is not applied to the network
- * anyway. It changes the CRAC (network actions added for the HVDC range actions), which the user may edit meanwhile.
+ * don't help: its network pool then fails to copy the network, the error only logged, and a multi-threaded run silently
+ * skips the curative optimization, still a success) and leaves variants behind (a second run then fails: "Target
+ * variants already exist"); its result is not applied to the network anyway. It changes the CRAC (network actions added
+ * for the HVDC range actions), which the user may edit meanwhile.
  * OpenRAO ignores thread interruptions: a cancelled run is told to stop through its stop condition instead, its thread
  * going on with the copies until OpenRAO's next check of it.
  *
