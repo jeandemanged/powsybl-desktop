@@ -68,7 +68,7 @@ class CnecEditsTest {
         assertEquals(List.of("L1_preventive", "L1_L2 out_curative", "L2_preventive", "L2_L2 out_curative"),
                 added.added().stream().map(FlowCnec::getId).toList());
         assertEquals(List.of(Messages.get("cnecEdits.skipped", "LD2", Messages.get("cnecEdits.notABranch"))), added.skipped());
-        assertEquals(2, crac.getFlowCnec("L1_preventive").getThresholds().size());
+        assertEquals(2, CnecEdits.thresholds(crac.getFlowCnec("L1_preventive")).size());
         assertSame(crac.getContingency(RaoTestCases.CONTINGENCY), crac.getFlowCnec("L2_L2 out_curative").getState().getContingency().orElseThrow());
 
         // again: already there
@@ -76,14 +76,20 @@ class CnecEditsTest {
     }
 
     @Test
-    void changesTheRoleInPlaceAndAnythingElseByReplacing() {
+    void changesByReplacing() {
         FlowCnec cnec = crac.getFlowCnec("L1 curative");
         FlowCnecSpec spec = FlowCnecSpec.of(cnec);
         assertEquals(curative, spec.state());
+        assertSame(cnec, CnecEdits.change(crac, cnec, spec));
 
-        assertSame(cnec, CnecEdits.change(crac, cnec, spec.withRole(false, true)));
-        assertFalse(cnec.isOptimized());
-        assertTrue(cnec.isMonitored());
+        // the role too
+        FlowCnec roleChanged = CnecEdits.change(crac, cnec, spec.withRole(false, true));
+        assertNotSame(cnec, roleChanged);
+        assertSame(roleChanged, crac.getFlowCnec("L1 curative"));
+        assertFalse(roleChanged.isOptimized());
+        assertTrue(roleChanged.isMonitored());
+        assertEquals(spec.withRole(false, true), FlowCnecSpec.of(roleChanged));
+        cnec = roleChanged;
 
         FlowCnecSpec changed = new FlowCnecSpec("L1 curative 2", "", "L1", preventive, true, false, 5, "operator", " ", spec.nominalVoltage1(),
                 spec.nominalVoltage2(), null, null, List.of(new ThresholdSpec(TwoSides.TWO, Unit.MEGAWATT, null, 100.)));
@@ -116,8 +122,10 @@ class CnecEditsTest {
         FlowCnec cnec = crac.getFlowCnec("L1 curative");
         assertEquals(List.of("on constraint"), CnecEdits.references(crac, "L1 curative"));
         FlowCnecSpec spec = FlowCnecSpec.of(cnec);
-        // its role can be changed
-        assertSame(cnec, CnecEdits.change(crac, cnec, spec.withRole(true, true)));
+        assertSame(cnec, CnecEdits.change(crac, cnec, spec));
+        // not even its role can be changed
+        assertEquals(Messages.get("cnecEdits.referenced", "L1 curative", "on constraint"),
+                assertThrows(IllegalArgumentException.class, () -> CnecEdits.change(crac, cnec, spec.withRole(true, true))).getMessage());
         FlowCnecSpec renamed = new FlowCnecSpec("other", null, spec.branchId(), spec.state(), true, true, 0, null, null, spec.nominalVoltage1(),
                 spec.nominalVoltage2(), null, null, spec.thresholds());
         assertEquals(Messages.get("cnecEdits.referenced", "L1 curative", "on constraint"),
@@ -142,5 +150,9 @@ class CnecEditsTest {
         assertThrows(IllegalArgumentException.class, () -> CnecEdits.parseThresholds(List.of(List.of("1", "kV", "1", ""))));
         assertThrows(IllegalArgumentException.class, () -> CnecEdits.parseThresholds(List.of(List.of("1", "A", "", ""))));
         assertThrows(IllegalArgumentException.class, () -> CnecEdits.parseThresholds(List.of(List.of("1", "A", "x", ""))));
+        // a single min and a single max per side
+        assertEquals(2, CnecEdits.parseThresholds(List.of(List.of("1", "A", "-1", ""), List.of("1", "MW", "", "1"))).size());
+        assertEquals(Messages.get("cracCreation.row.invalid", 2, Messages.get("cnecEdits.threshold.severalBounds", 1)), assertThrows(IllegalArgumentException.class,
+                () -> CnecEdits.parseThresholds(List.of(List.of("1", "A", "", "1"), List.of("1", "MW", "", "2")))).getMessage());
     }
 }

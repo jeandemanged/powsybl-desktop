@@ -7,12 +7,15 @@
  */
 package com.powsybl.powsybldesktop.rao;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.powsybl.entsoe.utils.CapacityCalculationRegion;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
 import com.powsybl.openrao.data.crac.io.cim.parameters.CimCracCreationParameters;
 import com.powsybl.openrao.data.crac.io.cse.parameters.CseCracCreationParameters;
 import com.powsybl.openrao.data.crac.io.fbconstraint.parameters.FbConstraintCracCreationParameters;
 import com.powsybl.openrao.data.crac.io.nc.parameters.NcCracCreationParameters;
+import com.powsybl.openrao.virtualhubs.InternalHvdc;
 import com.powsybl.powsybldesktop.utils.Messages;
 import org.junit.jupiter.api.Test;
 
@@ -131,16 +134,43 @@ class CracCreationParametersSupportTest {
     @Test
     void internalHvdcsGroupedByHvdcAndPole() {
         FbConstraintCracCreationParameters flowBased = CracCreationParametersSupport.flowBasedConstraint(parameters);
-        List<List<String>> converters = List.of(List.of("eic1", "code1", "pole1", "node1", "station1"), List.of("eic1", "code1", "pole1", "node2", "station2"),
-                List.of("eic1", "code1", "pole2", "node3", "station3"));
+        List<List<String>> converters = List.of(List.of("eic1", "code1", "pole1", "poleEic1", "node1", "station1"),
+                List.of("eic1", "code1", "pole1", "", "node2", "station2"), List.of("eic1", "code1", "pole2", "", "node3", "station3"));
         List<List<String>> lines = List.of(List.of("eic1", "code1", "pole1", "line1", "node1", "node2"));
 
         CracCreationParametersSupport.setInternalHvdcs(flowBased, converters, lines);
 
         assertEquals(1, flowBased.getInternalHvdcs().size());
         assertEquals(2, flowBased.getInternalHvdcs().getFirst().poles().size());
-        assertEquals(converters, CracCreationParametersSupport.hvdcConvertersRows(flowBased));
+        assertEquals("poleEic1", flowBased.getInternalHvdcs().getFirst().poles().getFirst().eic());
+        assertEquals("", flowBased.getInternalHvdcs().getFirst().poles().getLast().eic());
+        // the pole's EIC on each of its converters
+        assertEquals(List.of(List.of("eic1", "code1", "pole1", "poleEic1", "node1", "station1"),
+                        List.of("eic1", "code1", "pole1", "poleEic1", "node2", "station2"), List.of("eic1", "code1", "pole2", "", "node3", "station3")),
+                CracCreationParametersSupport.hvdcConvertersRows(flowBased));
         assertEquals(lines, CracCreationParametersSupport.hvdcLinesRows(flowBased));
+
+        List<List<String>> conflicting = List.of(List.of("eic1", "code1", "pole1", "poleEic1", "node1", "station1"),
+                List.of("eic1", "code1", "pole1", "poleEic2", "node2", "station2"));
+        assertEquals(Messages.get("cracCreation.row.invalid", 2, Messages.get("cracCreation.hvdc.poleEic", "pole1", "poleEic1")),
+                assertThrows(IllegalArgumentException.class, () -> CracCreationParametersSupport.setInternalHvdcs(flowBased, conflicting, lines)).getMessage());
+    }
+
+    @Test
+    void readsInternalHvdcPolesWithoutEic() {
+        FbConstraintCracCreationParameters flowBased = CracCreationParametersSupport.flowBasedConstraint(parameters);
+        CracCreationParametersSupport.setInternalHvdcs(flowBased, List.of(List.of("eic1", "code1", "pole1", "poleEic1", "node1", "station1")), List.of());
+        JsonNode json = CracCreationParametersSupport.toJson(parameters);
+        // as OpenRAO 7.5 wrote them
+        json.findParents("poles").forEach(hvdc -> hvdc.path("poles").forEach(pole -> ((ObjectNode) pole).remove("eic")));
+        assertTrue(json.findValues("eic").stream().noneMatch(eic -> eic.asText().equals("poleEic1")));
+
+        CracCreationParameters read = CracCreationParametersSupport.fromJson(json);
+
+        InternalHvdc hvdc = read.getExtension(FbConstraintCracCreationParameters.class).getInternalHvdcs().getFirst();
+        assertEquals("eic1", hvdc.eic());
+        assertEquals("", hvdc.poles().getFirst().eic());
+        assertEquals("node1", hvdc.poles().getFirst().converters().getFirst().node());
     }
 
     @Test

@@ -7,9 +7,11 @@
  */
 package com.powsybl.powsybldesktop.limitscaling;
 
+import com.powsybl.iidm.network.BoundaryLine;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.LimitType;
 import com.powsybl.iidm.network.LoadingLimits;
+import com.powsybl.iidm.network.ThreeSides;
 import com.powsybl.iidm.network.limitmodification.LimitsComputer;
 import com.powsybl.security.json.limitscaling.LimitScalingListSerDeUtil;
 import com.powsybl.security.limitscaling.DefaultLimitScalingsApplier;
@@ -19,6 +21,7 @@ import com.powsybl.security.limitscaling.LimitScalingList;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 
 /**
@@ -36,7 +39,7 @@ public final class LimitScalings {
 
     /**
      * The limits of the base case (no contingency) scaled by {@code scalings}, in order: of several scalings matching
-     * the same limit, the last one wins.
+     * the same limit, the last one wins. Unpaired boundary lines are scaled too, unlike by PowSyBl's applier.
      */
     public static LimitsComputer<Identifiable<?>, LoadingLimits> limitsComputer(List<LimitScaling> scalings) {
         return limitsComputer(scalings, null);
@@ -54,11 +57,39 @@ public final class LimitScalings {
         if (scalings.isEmpty()) {
             return LimitsComputer.NO_MODIFICATIONS;
         }
-        DefaultLimitScalingsApplier applier = new DefaultLimitScalingsApplier(scalings.stream()
+        DefaultLimitScalingsApplier applier = new BoundaryLineLimitScalingsApplier(scalings.stream()
                 .map(scaling -> scaling.isMonitoringOnly() ? toBuilder(scaling).withMonitoringOnly(false).build() : scaling)
                 .toList());
         applier.setWorkingContingency(contingencyId);
         return applier;
+    }
+
+    /**
+     * PowSyBl's applier, which gets no limits for a boundary line ({@code LimitViolationUtils.getAllSelectedLimitsGroups}),
+     * its criteria matching them though: Open Load Flow scales an unpaired boundary line's limits in a security
+     * analysis (3.0), by its own voltage level's nominal voltage. A paired one's are scaled as its tie line's.
+     */
+    private static final class BoundaryLineLimitScalingsApplier extends DefaultLimitScalingsApplier {
+
+        private BoundaryLineLimitScalingsApplier(List<LimitScaling> scalings) {
+            super(scalings);
+        }
+
+        @Override
+        protected OriginalLimitsGetter<Identifiable<?>, LoadingLimits> getOriginalLimitsGetter() {
+            OriginalLimitsGetter<Identifiable<?>, LoadingLimits> getter = super.getOriginalLimitsGetter();
+            return (identifiable, limitType, side) -> {
+                if (identifiable instanceof BoundaryLine boundaryLine) {
+                    HashMap<String, LoadingLimits> limitsByGroupId = new HashMap<>();
+                    if (side == ThreeSides.ONE && !boundaryLine.isPaired()) {
+                        boundaryLine.getAllSelectedOperationalLimitsGroups()
+                                .forEach(group -> group.getLoadingLimits(limitType).ifPresent(limits -> limitsByGroupId.put(group.getId(), limits)));
+                    }
+                    return limitsByGroupId;
+                }
+                return getter.getLimits(identifiable, limitType, side);
+            };
+        }
     }
 
     /**

@@ -41,7 +41,7 @@ resources package. Tables, editors and detail views: [editing.md](editing.md); d
   reports shown in it use the same words. Before adding or changing a key whose text is not purely about
   powsybl-desktop itself (equipment, electrical quantities, computations, parameters), look up the term in the
   report bundles shipped by the dependencies: `com/powsybl/commons/reports_fr.properties` (powsybl-commons, covers
-  `core.*` for all powsybl-core modules) and `com/powsybl/openloadflow/reports_fr.properties` (powsybl-open-loadflow),
+  `core.*` for all powsybl-core modules) and `com/powsybl/openloadflow/lf/reports_fr.properties` and `com/powsybl/na/network/reports_fr.properties` (Open Load Flow, in powsybl-network-analysis),
   e.g. `unzip -p ~/.m2/repository/com/powsybl/powsybl-commons/<version>/powsybl-commons-<version>.jar com/powsybl/commons/reports_fr.properties`
   (resolve `<version>` with `mvn -o dependency:tree`). Re-check when bumping dependency versions or adding a PowSyBl
   dependency that ships `reports*.properties`.

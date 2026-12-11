@@ -15,6 +15,7 @@ import com.powsybl.iidm.network.Country;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.commons.OpenRaoException;
+import com.powsybl.openrao.commons.Unit;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.CracCreationContext;
 import com.powsybl.openrao.data.crac.api.Instant;
@@ -31,8 +32,6 @@ import com.powsybl.openrao.data.crac.api.rangeaction.HvdcRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.InjectionRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
-import com.powsybl.openrao.data.crac.api.threshold.BranchThreshold;
-import com.powsybl.openrao.data.crac.api.threshold.Threshold;
 import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.contingency.ContingencyNames;
 import com.powsybl.powsybldesktop.core.AbstractNetworkTask;
@@ -535,18 +534,28 @@ public class CracController extends AbstractDisposableController implements Scen
         row(rows, "crac.details.operator", Objects.toString(cnec.getOperator(), "-"));
     }
 
+    // as OpenRAO keeps them (see CnecEdits.thresholds); its angle and voltage bounds include the reliability margin
     private static String thresholds(Cnec<?> cnec) {
-        List<? extends Threshold> thresholds = switch (cnec) {
-            case FlowCnec flowCnec -> List.copyOf(flowCnec.getThresholds());
-            case AngleCnec angleCnec -> List.copyOf(angleCnec.getThresholds());
-            case VoltageCnec voltageCnec -> List.copyOf(voltageCnec.getThresholds());
-            default -> List.of();
+        return switch (cnec) {
+            case FlowCnec flowCnec -> CnecEdits.thresholds(flowCnec).stream()
+                    .map(threshold -> Messages.get("crac.details.side", threshold.side().getNum()) + " "
+                            + threshold(threshold.min(), threshold.max(), threshold.unit()))
+                    .collect(Collectors.joining("\n"));
+            case AngleCnec angleCnec -> threshold(angleCnec.getLowerBound(Unit.DEGREE), angleCnec.getUpperBound(Unit.DEGREE),
+                    angleCnec.getReliabilityMargin(), Unit.DEGREE);
+            case VoltageCnec voltageCnec -> threshold(voltageCnec.getLowerBound(Unit.KILOVOLT), voltageCnec.getUpperBound(Unit.KILOVOLT),
+                    voltageCnec.getReliabilityMargin(), Unit.KILOVOLT);
+            default -> "";
         };
-        return thresholds.stream().map(threshold -> {
-            String side = threshold instanceof BranchThreshold branchThreshold ? Messages.get("crac.details.side", branchThreshold.getSide().getNum()) + " " : "";
-            return side + Messages.get("crac.details.threshold", threshold.min().map(String::valueOf).orElse("-"),
-                    threshold.max().map(String::valueOf).orElse("-"), threshold.getUnit());
-        }).sorted().collect(Collectors.joining("\n"));
+    }
+
+    private static String threshold(Optional<Double> lowerBound, Optional<Double> upperBound, double reliabilityMargin, Unit unit) {
+        return lowerBound.isEmpty() && upperBound.isEmpty() ? ""
+                : threshold(lowerBound.map(bound -> bound - reliabilityMargin).orElse(null), upperBound.map(bound -> bound + reliabilityMargin).orElse(null), unit);
+    }
+
+    private static String threshold(Double min, Double max, Unit unit) {
+        return Messages.get("crac.details.threshold", min == null ? "-" : String.valueOf(min), max == null ? "-" : String.valueOf(max), unit);
     }
 
     private void remedialActionDetails(RemedialAction<?> action, List<String[]> rows) {

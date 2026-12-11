@@ -108,7 +108,7 @@ public final class FeederOrders {
     /**
      * Applies {@code modification}, which creates the feeders of the reserved orders. Where a voltage level has busbar
      * sections both with and without a position, the reserved busbar sections' positions are hidden from it meanwhile:
-     * it would range the orders by section from all of them, failing on those without (powsybl-core 7.4), so the
+     * it would range the orders by section from all of them, failing on those without (powsybl-core 7.4 to 7.5.1), so the
      * voltage level is taken as unsectioned, as {@link #reserve} does.
      */
     public void apply(Network network, NetworkModification modification) {

@@ -25,14 +25,17 @@ import com.powsybl.openrao.data.crac.api.RemedialAction;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
 import com.powsybl.openrao.data.raoresult.api.ComputationStatus;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.raoapi.AtomicRaoStopCondition;
 import com.powsybl.openrao.raoapi.Rao;
 import com.powsybl.openrao.raoapi.RaoInput;
+import com.powsybl.openrao.raoapi.RaoInterruptionKind;
 import com.powsybl.openrao.raoapi.parameters.ObjectiveFunctionParameters;
 import com.powsybl.openrao.raoapi.parameters.RaoParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.FastRaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.LoadFlowAndSensitivityParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
-import com.powsybl.openrao.searchtreerao.commons.RaoUtil;
+import com.powsybl.openrao.raoimpl.commons.RaoUtil;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityAnalysisMode;
 import com.powsybl.powsybldesktop.utils.Futures;
 import com.powsybl.powsybldesktop.utils.Messages;
@@ -49,25 +52,28 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 /**
- * A run of OpenRAO's search tree RAO, directly or through FastRAO, which runs it on the worst CNECs only, adding CNECs
- * until the result holds for all: {@link #prepare} on the FX thread, then {@link #compute} in the background.
+ * A run of OpenRAO's search tree RAO (CASTOR), directly or through FastRAO, which runs it on the worst CNECs only, adding
+ * CNECs until the result holds for all: {@link #prepare} on the FX thread, then {@link #compute} in the background.
+ * OpenRAO's single provider ({@value #PROVIDER}) runs FastRAO when the parameters have a {@link FastRaoParameters}
+ * extension, which the application's always have: {@link #prepare} removes it from the run's copy for a direct run.
  * <p>
  * The RAO runs on a copy of the network and of the CRAC, never on the study's. {@link #prepare} only writes the CRAC's
  * JSON, on the FX thread since CRAC edits aren't held back by the network busy lock; {@link #compute} reads it back for
  * the network (the slow part: schema validation and import) and copies the network on the calling thread, the network
  * held busy, before handing both copies to the RAO's own thread. On the network, it switches the working
  * variant (an FX thread reading the network meanwhile would see its intermediate states, and thread-local variants
- * don't help: they make its multi-threaded optimization silently fall back to the initial situation) and leaves
- * variants behind (a second run then fails: "Target variants already exist"); its result is not applied to the network
- * anyway. It changes the CRAC (network actions added for the HVDC range actions), which the user may edit meanwhile.
- * OpenRAO ignores interruptions: a cancelled run is abandoned, its thread going on with the copies until done.
+ * don't help: its network pool then fails to copy the network, the error only logged, and a multi-threaded run silently
+ * skips the curative optimization, still a success) and leaves variants behind (a second run then fails: "Target
+ * variants already exist"); its result is not applied to the network anyway. It changes the CRAC (network actions added
+ * for the HVDC range actions), which the user may edit meanwhile.
+ * OpenRAO ignores thread interruptions: a cancelled run is told to stop through its stop condition instead, its thread
+ * going on with the copies until OpenRAO's next check of it.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public final class RaoRun {
 
-    public static final String SEARCH_TREE_RAO = "SearchTreeRao";
-    public static final String FAST_RAO = "FastRao";
+    public static final String PROVIDER = "OpenRAO";
 
     private static final int MAX_LISTED_IDS = 5;
     // daemon threads: an abandoned run doesn't keep the application from exiting
@@ -76,27 +82,29 @@ public final class RaoRun {
     private final Network network;
     private final byte[] cracJson;
     private final RaoParameters parameters;
-    private final boolean fastRao;
-    private volatile CompletableFuture<RaoResult> computation;
+    private final AtomicRaoStopCondition stopCondition = new AtomicRaoStopCondition();
 
-    private RaoRun(Network network, byte[] cracJson, RaoParameters parameters, boolean fastRao) {
+    private RaoRun(Network network, byte[] cracJson, RaoParameters parameters) {
         this.network = network;
         this.cracJson = cracJson;
         this.parameters = parameters;
-        this.fastRao = fastRao;
     }
 
     /**
      * Prepares a RAO of {@code network} (a root network) through FastRAO or not with {@code crac}, whose JSON is
-     * written here for {@link #compute} to copy it, and {@code parameters}, used as they are (see {@link #copyParameters}).
+     * written here for {@link #compute} to copy it, and {@code parameters}, used as they are (see {@link #copyParameters})
+     * but for their FastRAO extension, removed for a direct run.
      */
     public static RaoRun prepare(Network network, Crac crac, RaoParameters parameters, boolean fastRao) {
-        return new RaoRun(network, CracIO.toJson(crac), parameters, fastRao);
+        if (!fastRao) {
+            parameters.removeExtension(FastRaoParameters.class);
+        }
+        return new RaoRun(network, CracIO.toJson(crac), parameters);
     }
 
     /**
      * Why the RAO (through FastRAO or not) would fail on, or misread, {@code crac} with {@code parameters} on {@code network}: one line
-     * per reason, empty when it can run. Mirrors the checks of OpenRAO's {@code RaoUtil.checkParameters} (7.5.1), for the
+     * per reason, empty when it can run. Mirrors the checks of OpenRAO's {@code RaoUtil.checkParameters} (7.6.1), for the
      * inputs the application never gives (GLSKs, reference program), FastRAO's single curative instant, and the CRAC's
      * elements missing from the network.
      */
@@ -163,12 +171,17 @@ public final class RaoRun {
 
     /**
      * Runs the RAO, to be called off the FX thread with the network held busy until it returns: interrupting the calling
-     * thread abandons the RAO, once the copies are made.
+     * thread tells the RAO to stop as soon as possible, once the copies are made, and returns without waiting for it.
      *
      * @throws CracNotReadableException when the CRAC no longer reads against the network (see {@link CracIO#fromJson})
      * @throws RaoFailedException when the RAO completes with a failed result
      */
     public RaoResultAndReport compute() throws Exception {
+        return compute(EXECUTOR);
+    }
+
+    // the RAO's own thread from executor
+    RaoResultAndReport compute(Executor executor) throws Exception {
         Crac crac;
         try {
             crac = CracIO.fromJson(cracJson, network);
@@ -184,13 +197,25 @@ public final class RaoRun {
                 .withTimestamp()
                 .build();
         CompletableFuture<RaoResult> future = CompletableFuture.supplyAsync(() ->
-                Rao.find(fastRao ? FAST_RAO : SEARCH_TREE_RAO).run(RaoInput.build(networkCopy, crac).build(), parameters, reportNode), EXECUTOR);
-        computation = future;
-        RaoResult result = Futures.await(future);
-        if (result.getComputationStatus() == ComputationStatus.FAILURE) {
-            throw new RaoFailedException(result.getExecutionDetails(), reportNode);
+                Rao.find(PROVIDER).run(RaoInput.build(networkCopy, crac).build(), parameters, reportNode, stopCondition), executor);
+        RaoResult result;
+        try {
+            result = Futures.await(future);
+        } catch (InterruptedException e) {
+            stopCondition.sendStopSignal(RaoInterruptionKind.AS_SOON_AS_POSSIBLE);
+            throw e;
+        }
+        if (RaoResults.status(result) == ComputationStatus.FAILURE) {
+            throw new RaoFailedException(RaoResults.executionDetails(result).orElse(null), reportNode);
         }
         return new RaoResultAndReport(result, crac, reportNode);
+    }
+
+    /**
+     * Whether the run was told to stop (see {@link #compute}).
+     */
+    public boolean isStopRequested() {
+        return stopCondition.getInterruptionKind() != RaoInterruptionKind.DO_NOT_STOP;
     }
 
     /**
@@ -201,13 +226,6 @@ public final class RaoRun {
         public CracNotReadableException(String message, Throwable cause) {
             super(message, cause);
         }
-    }
-
-    /**
-     * The underlying computation once started: a cancelled run's goes on until the RAO is done.
-     */
-    public Optional<CompletableFuture<RaoResult>> computation() {
-        return Optional.ofNullable(computation);
     }
 
     /**

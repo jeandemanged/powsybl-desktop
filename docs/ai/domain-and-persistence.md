@@ -14,10 +14,10 @@ module used (directly, or at runtime through ServiceLoader such as the format co
 `powsybl-config-classic` and the RDF4J triple store) is declared without a version and managed by the
 `com.powsybl:powsybl-dependencies` BOM imported in `dependencyManagement` at `powsybl-dependencies.version`, under the
 `powsybl-parent` parent. The BOM manages Logback as `runtime`, so the Logback dependencies state `compile` explicitly.
-One exception: OpenRAO (`open-rao-*`) is newer than the BOM's, at `powsybl-open-rao.version`, through its own BOM
-imported first; that BOM imports an older powsybl-core, so the powsybl-core BOM is imported before it at
-`powsybl-core.version`, which must stay the version `powsybl-dependencies` manages (imports are resolved in order, the
-first managing an artifact winning). Check with `mvn dependency:tree` that no other version moves on an upgrade.
+No other BOM is imported, but `junit-bom` at `junit.version` first: BOM imports are resolved in order, the first
+managing an artifact winning, and a PowSyBl BOM managing JUnit (OpenRAO's moved to JUnit 6) would otherwise mix the
+Jupiter and Platform versions, failing test discovery. Check with `mvn dependency:tree` that no other version moves on
+an upgrade.
 Read the BOM version in `pom.xml`'s properties, and resolve the in-use ones with `mvn -o dependency:tree` before reading a PowSyBl sources jar; the local
 Maven cache may contain unrelated versions.
 
@@ -81,21 +81,23 @@ Maven cache may contain unrelated versions.
   `SensitivityFactorsIO` writes the app's own JSON for them, PowSyBl's factors only for import/export (read back
   grouped exactly: the functions of one kind of factor sharing the same variables make a matrix) and PowSyBl's
   format for variable sets. A single factor of a kind Open Load Flow doesn't compute fails the whole analysis:
-  `OlfSensitivityFactorSupport` mirrors its rules (Open Load Flow 2.4.0, AC and DC, variable sets), and
+  `OlfSensitivityFactorSupport` mirrors its rules (Open Load Flow 3.0.1, AC and DC, variable sets), and
   `OlfSensitivityFactorSupportTest` runs Open Load Flow on every kind of factor: update both on an upgrade.
   The matrices and variable sets live in `NetworkStudy.getSensitivityFactorMatrices()` /
   `getSensitivityVariableSets()`, edited by `ui/sensitivity/SensitivityFactorsController` (**Inputs** >
   **Sensitivity Factors** in the toolbar): elements are picked among `SensitivityElements.candidates`, and a matrix or variable set
   `SensitivityAnalysisRun.problems` finds fault with is marked and tells why. `SensitivityElements.isEligible`
-  mirrors Open Load Flow 2.4.0's lookups and PowSyBl's `SensitivityFactor.resolveBusId` (a bus voltage function's id
+  mirrors Open Load Flow 3.0.1's lookups and PowSyBl's `SensitivityFactor.resolveBusId` (a bus voltage function's id
   is a bus view bus or what `IdBasedBusRef` resolves to one); `SensitivityElementsTest` runs Open Load Flow on every
   kind of element of three networks to check it. Unknown branch parameter and pilot point variables, merely skipped
   by Open Load Flow, are refused too. `MainController.onSensitivityAnalysis` runs the matrices against the enabled
   contingency lists, after refusing when the study has no matrices, or with every reason
   (`SensitivityAnalysisRun.problems`: unsupported kinds,
   ineligible elements, unknown variable sets or contingency, invalid variable set members) rather than letting Open
-  Load Flow fail on the first one. A failed base case throws; failed contingencies
-  only have a `FAILURE` state status (partial success notification).
+  Load Flow fail on the first one. A failed base case throws; a state's status is per connected component since
+  powsybl-core 7.5 (`SensitivityStateStatus.ComponentStatus`, a load flow status each): `SensitivityResultRows.status`
+  makes it the app's own `SUCCESS` / `FAILURE` (any component not converged) / `NO_IMPACT` (none computed), failed
+  contingencies making a partial success notification.
 - The Sensitivity Analysis Results view (`ui/network/tables/SensitivityAnalysisResultsController`) shows one state at
   a time, optionally one matrix, through `SensitivityResultRows`: a state's factors as their contingency context
   says, mapped back to their matrix by the run's matrices (the result's factors are their expansion, in order). Open
@@ -103,20 +105,25 @@ Maven cache may contain unrelated versions.
   told apart from NaN ("Not computed"). It tells when the study's matrices differ from the run's. The result holds
   contingency ids only: `ContingencyNames.displayName(String, Network)` names them after the element of the same id.
   `SensitivityTexts` names the function and variable types.
-- Remedial action optimization: `…/rao/RaoRun.java`, OpenRAO's search tree RAO (`Rao.find("SearchTreeRao")`), or FastRAO
-  (`"FastRao"`, an app setting) which runs it on the worst CNECs, adding some until the result holds for all: not an
-  alternative optimizer, every search tree parameter applies to it too (its inner RAO is hard-coded in OpenRAO 7.5.1) with a CRAC (contingencies, CNECs, remedial actions). Unlike the other runs it works on a **copy of the network**
+- Remedial action optimization: `…/rao/RaoRun.java`, OpenRAO's single provider (`Rao.find("OpenRAO")`, 7.6) with a CRAC
+  (contingencies, CNECs, remedial actions). It runs the search tree RAO (CASTOR), or FastRAO when the parameters hold a
+  `FastRaoParameters` extension: `RaoParametersSupport.createDefault` always adds one, for its fields, so `prepare`
+  removes it from the run's copy unless FastRAO is on (an app setting). FastRAO runs CASTOR on the worst CNECs, adding
+  some until the result holds for all: not an alternative optimizer, every search tree parameter applies to it too. Unlike the other runs it works on a **copy of the network**
   (`NetworkSerDe.copy`, binary) and of the CRAC (through JSON: `prepare` writes it on the FX thread, CRAC edits not
   being held back by the network busy lock; `compute` reads it back for the network, the slow part, with schema
   validation). `compute` makes both copies on the task's thread, the network still held busy, and only then hands them
-  to the RAO's own daemon thread: that thread goes on after a cancellation, once the network is released. On the network itself (OpenRAO 7.5.1) it switches the working variant while running, so the FX thread
-  would read intermediate states; with thread-local variants (`VariantMultiThreadAccess`) its multi-threaded network
-  pool silently falls back to the initial situation; it leaves variants behind, failing the next run ("Target variants
+  to the RAO's own daemon thread: that thread goes on after a cancellation, once the network is released. On the network itself (OpenRAO 7.6.1) it switches the working variant while running, so the FX thread
+  would read intermediate states; with thread-local variants (`VariantMultiThreadAccess`) its network pool's copies
+  fail ("Variant index not set for current thread", only logged), so a multi-threaded run silently skips the curative
+  optimization and still reports a success; it leaves variants behind, failing the next run ("Target variants
   already exist"); and it adds network actions to the CRAC for HVDC range actions. Its result is never applied to the
-  network (OpenRAO has no API for that). OpenRAO swallows interruptions: a cancelled run is abandoned, its thread
-  finishing on the copies. Most failures come back as a failed result (`ComputationStatus.FAILURE`, whose other
-  getters throw) rather than an exception: `compute` turns it into a `RaoFailedException` with the execution details
-  and the report. `RaoRun.problems` refuses beforehand what OpenRAO's `RaoUtil.checkParameters` would fail on for
+  network (OpenRAO has no API for that). OpenRAO swallows interruptions: on a cancellation `compute` sends an
+  `AtomicRaoStopCondition` the `AS_SOON_AS_POSSIBLE` stop signal (7.6), which the RAO checks between its steps; its
+  thread finishes on the copies meanwhile. The result's data is in its extensions (7.6: `Metadata`, `CostResult`,
+  `FlowResult`...), read through `RaoResults`: the deprecated getters throw when one is missing. Most failures come
+  back as a failed result (`ComputationStatus.FAILURE`, without the other extensions) rather than an exception:
+  `compute` turns it into a `RaoFailedException` with the execution details and the report. `RaoRun.problems` refuses beforehand what OpenRAO's `RaoUtil.checkParameters` would fail on for
   inputs the application never gives (GLSKs, reference program: relative margins, loop flows), costly min margin
   parameters missing for `MIN_COST`, HVDC AC emulation, the PST model with elementary action limits, curative usage
   limits, FastRAO's single curative instant, and the CRAC's elements missing from the network (edited since the import):
@@ -152,10 +159,10 @@ Maven cache may contain unrelated versions.
   only for the formats having some (`…/rao/CracImportParameters.java`: the time stamp of CIM, NC and flow-based
   constraint documents, NC's capacity calculation region, pre-filled from the tab and from the last import of the
   format), then the CRAC is created in an `AbstractNetworkTask` (it reads the network). A failed creation (null CRAC) keeps the CRAC in
-  place, its report reachable from the error notification. OpenRAO 7.5.1's CRAC creation parameters serializers write
+  place, its report reachable from the error notification. OpenRAO 7.6.1's CRAC creation parameters serializers write
   time stamps with a literal 'Z' without converting them to UTC: `CracImportParameters.copy` restores them after its JSON
   round trip. Export writes OpenRAO's JSON, synchronously.
-- CRAC editing (instants, contingencies) goes through `…/rao/CracEdits.java`, within OpenRAO 7.5.1's API: a new
+- CRAC editing (instants, contingencies) goes through `…/rao/CracEdits.java`, within OpenRAO 7.6.1's API: a new
   CRAC (preventive, outage, an optional auto, curative instants), instants appended (never removed; an auto instant only
   before any curative one), contingencies added (empty, or from the enabled contingency lists, skipping ids already in
   the CRAC and contingencies invalid for the network: the lists resolved and checked in an `AbstractNetworkTask`,
@@ -166,17 +173,19 @@ Maven cache may contain unrelated versions.
   `NetworkStudy.cracEdited()`; the CRAC view refreshes on the revision, keeping each list's selection by id and the
   selected contingency's `ContingencyForm` (so the field being edited keeps its focus). `NewCracDialog` and
   `NewInstantDialog` apply on OK, staying open with OpenRAO's reason when it refuses.
-- Flow CNEC editing: `…/rao/CnecEdits.java`. A `FlowCnec` is immutable but for its role (`setOptimized`,
-  `setMonitored`): any other change replaces it by a new one built from a `FlowCnecSpec` record (`FlowCnecSpec.of`
-  reads one), the old one put back when OpenRAO refuses the new one (no threshold, % of iMax without iMax...), so the
+- Flow CNEC editing: `…/rao/CnecEdits.java`. A `FlowCnec` is treated as immutable (its role setters are deprecated
+  since OpenRAO 3.0): any change, the role's included, replaces it by a new one built from a `FlowCnecSpec` record
+  (`FlowCnecSpec.of` reads one), the old one put back when OpenRAO refuses the new one (no threshold, % of iMax without iMax...), so the
   object of an id may change even on a refused edit. The replace-style edits (CNECs, network and range actions, contingency
   renames) share `CracEdits.replace`: an OpenRAO refusal comes as an `IllegalArgumentException`, and a put back failing
   too (an object OpenRAO read but won't rebuild) is one telling the object is gone, the forms then refreshing the view
-  as after an edit. OpenRAO 7.5.1 removes a CNEC even when an `OnConstraint` usage
+  as after an edit. OpenRAO 7.6.1 removes a CNEC even when an `OnConstraint` usage
   rule refers to it: `CnecEdits` refuses replacing or removing such a CNEC. `defaultSpec` makes a CNEC as the CRAC
   generator's `CnecCreator` does (id `branchName_state`, ± permanent current, else active power, limit on the sides,
   permanent current limits as iMax). `FlowCnecForm` edits one (thresholds as `RowsTableEditor` rows: side, unit, min,
-  max); angle and voltage CNECs stay read-only.
+  max); angle and voltage CNECs stay read-only. OpenRAO 7.6 has no `getThresholds` any more: `CnecEdits.thresholds`
+  reads them back through `getRawLowerBound` / `getRawUpperBound` per side in A and MW (without the reliability margin;
+  a % of iMax one was converted to A), so a side holds at most one min and one max, which `parseThresholds` enforces.
 - Network action editing: `…/rao/NetworkActionEdits.java`. A `NetworkAction` is immutable (but for `addUsageRule`): any
   change replaces it by one built from a `NetworkActionSpec` (id, name, operator, speed, activation cost, sorted
   `ElementaryActionSpec`s), its usage rules re-made through the adder (`UsageRuleEdits.addTo`, re-adding the states
@@ -194,12 +203,12 @@ Maven cache may contain unrelated versions.
   silently drops a `RELATIVE_TO_PREVIOUS_INSTANT` range of a PST range action whose usage rules are all preventive (or
   none): refused instead. Defaults from the network: `pst`, `hvdc` (`IidmHvdcHelper` set point, ± max P), `injection`
   (keys as the CRAC generator's `Utils`), `counterTrade` (neighbours by `IidmCounterTradeHelper`, areas being country
-  codes). `RangeActionForm` edits one; a range action of another type keeps the read-only details. OpenRAO 7.5.1 has no
+  codes). `RangeActionForm` edits one; a range action of another type keeps the read-only details. OpenRAO 7.6.1 has no
   removal of a counter-trade (`removeRemedialAction` skips them, and `getRemedialActions` leaves them out: list remedial
   actions with `CracElements.remedialActions`): `RangeActionEdits` refuses changing or removing one, its form is read-only.
 - Usage rules: `…/rao/UsageRuleEdits.java`. A rule is a `UsageRuleSpec` record (kind: on instant, on contingency
   state, on constraint, on flow constraint in country; instant, contingency, CNEC, country), `UsageRuleSpec.of` reading
-  one. OpenRAO 7.5.1 has no removal of a rule and only an on-state adder on an existing action (`getUsageRules` happens
+  one. OpenRAO 7.6.1 has no removal of a rule and only an on-state adder on an existing action (`getUsageRules` happens
   to return the live set): `UsageRuleEdits.set` replaces the action like any other change (`NetworkActionEdits` and
   `RangeActionEdits.setUsageRules`, without checking its elements again), so that `removeRemedialAction` drops the
   states no longer used. Rules are checked beforehand as the adders check them (no outage instant, no on-state rule at
@@ -213,7 +222,7 @@ Maven cache may contain unrelated versions.
   fewer than its topological actions or PSTs) told. `InstantForm`, the details of a selected instant, edits them (the
   TSOs' as `RowsTableEditor` rows); the outage instant has none.
 - CRAC generation (**Generate** in the CRAC view): `…/rao/CracGenerator.java` runs OpenRAO's `NetworkCracCreator`
-  (crac-io-network, OpenRAO 7.5.1) with the application's `…/rao/CracGeneratorSettings.java` (the CRAC Generator
+  (crac-io-network, OpenRAO 7.6.1) with the application's `…/rao/CracGeneratorSettings.java` (the CRAC Generator
   parameters tab, `ui/parameters/CracGeneratorParametersController`) turned into `NetworkCracCreationParameters` on a
   copy of the CRAC Creation parameters. Those parameters hold lambdas (branch filters, cost and range providers) and
   have no JSON serializer: the settings are data (country sets, voltage bounds, excluded ids, text-row tables parsed by
@@ -232,7 +241,7 @@ Maven cache may contain unrelated versions.
   forms. A form edit **replaces** the list instance; the enabled flag is carried over with
   `NetworkStudy.transferContingencyListEnabled`.
 - Validity of an instantiated contingency (the view's Valid column, invalid count and filter):
-  `ContingencyElements.isValid`, every element checked on its own. PowSyBl 7.4's `Contingency.isValid` (behind
+  `ContingencyElements.isValid`, every element checked on its own. powsybl-core 7.4 to 7.5.1's `Contingency.isValid` (behind
   `ContingencyList.getValidContingencies` and `DefaultContingencyList.getContingencies(network)`) overwrites its
   result with each element's check, so only the last element counts. So **never call `list.getContingencies(network)`**:
   `ContingencyElements.contingencies(list, network)` gives what an analysis runs (security, sensitivity, the
@@ -274,8 +283,11 @@ Maven cache may contain unrelated versions.
   Monitoring only scalings scale the reported violations too (they only don't scale the conditions of remedial
   actions), but the applier only applies the scalings whose flag equals the `monitoringOnly` argument: the flag is
   cleared on copies for detection, which always asks `false`. The study, the editor, the JSON files and the security
-  analysis keep the flag as set. Limits computers don't handle boundary lines: unpaired ones stay unscaled
-  (`NetworkViolations`, `FlowViolation.of`, `AffectedLimits`, `OperationalLimitsPane`).
+  analysis keep the flag as set. PowSyBl's applier gets no limits for boundary lines: `LimitScalings`' subclass gives
+  it the unpaired ones' (paired ones are scaled as their tie line), matched like Open Load Flow 3.0's security analysis
+  does, by their own voltage level's nominal voltage. `NetworkViolations.limits` falls back to a boundary line's unmodified
+  limits for PowSyBl's own computers (`NO_MODIFICATIONS`). Used by `NetworkViolations`, `FlowViolation.of`,
+  `AffectedLimits` and `OperationalLimitsPane`.
 - Scaled limits are always shown next to the original ones, never instead: `OperationalLimitsPane` adds a read-only
   "Scaled Value" column in both modes (detail views' Limits tab: base case enabled scalings, part of its
   `structure()`; violations dialogs: one `ScaledLimits` per state, a security analysis' states scaling a limit set
@@ -284,7 +296,7 @@ Maven cache may contain unrelated versions.
   them with the result (`setSecurityAnalysisLimitScalings`): the results view and the map compute scaled permanent
   limits from them, per contingency, and the results view tells when they differ from the current enabled ones
   (`LimitScalings.sameContent`, through the JSON form, `LimitScaling` having no `equals`).
-- Open Load Flow 2.4.0 (`LimitScalingManager.isSupported`, private) skips unsupported scalings with a log line only,
+- Open Load Flow 3.0.1 (`LimitScalingManager.isSupported`, private) skips unsupported scalings with a log line only,
   ignores the countries of `IdentifiableCriterion`s and throws on one without nominal voltage criterion.
   `…/limitscaling/OlfLimitScalingSupport` mirrors these rules (`APPLIED`, `PARTIALLY_APPLIED`, `NOT_APPLIED`, `FAILS`):
   never hide them. The editor shows them per scaling and in its toolbar, `MainController.onSecurityAnalysis` asks to

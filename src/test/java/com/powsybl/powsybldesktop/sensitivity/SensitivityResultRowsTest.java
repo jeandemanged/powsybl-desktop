@@ -8,14 +8,18 @@
 package com.powsybl.powsybldesktop.sensitivity;
 
 import com.powsybl.contingency.ContingencyContext;
+import com.powsybl.loadflow.LoadFlowResult.ComponentResult.Status;
 import com.powsybl.sensitivity.SensitivityAnalysisResult;
 import com.powsybl.sensitivity.SensitivityFactor;
 import com.powsybl.sensitivity.SensitivityFunctionType;
 import com.powsybl.sensitivity.SensitivityState;
+import com.powsybl.sensitivity.SensitivityStateStatus;
+import com.powsybl.sensitivity.SensitivityStateStatus.ComponentStatus;
 import com.powsybl.sensitivity.SensitivityValue;
 import com.powsybl.sensitivity.SensitivityVariableType;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -47,17 +51,32 @@ class SensitivityResultRowsTest {
                 new SensitivityValue(0, 0, -1, 0.6, 110),
                 new SensitivityValue(3, 0, -1, 0.1, 50));
         return new SensitivityAnalysisResult(factors,
-                List.of(new SensitivityAnalysisResult.SensitivityStateStatus(SensitivityState.postContingency("c2"), SensitivityAnalysisResult.Status.FAILURE)),
-                List.of("c1", "c2"), List.of(), values);
+                List.of(stateStatus("c2", Status.FAILED)),
+                List.of("c1", "c2"), List.of(), values, true);
+    }
+
+    private static SensitivityStateStatus stateStatus(String contingencyId, Status... statuses) {
+        return new SensitivityStateStatus(SensitivityState.postContingency(contingencyId),
+                Arrays.stream(statuses).map(status -> new ComponentStatus(status == Status.NO_CALCULATION ? -1 : 0, status == Status.NO_CALCULATION ? -1 : 0, status, "")).toList());
     }
 
     @Test
     void statesArePreContingencyThenEachContingencyWithItsStatus() {
         assertEquals(List.of(
-                        new SensitivityResultRows.State(SensitivityState.PRE_CONTINGENCY, SensitivityAnalysisResult.Status.SUCCESS),
-                        new SensitivityResultRows.State(SensitivityState.postContingency("c1"), SensitivityAnalysisResult.Status.SUCCESS),
-                        new SensitivityResultRows.State(SensitivityState.postContingency("c2"), SensitivityAnalysisResult.Status.FAILURE)),
+                        new SensitivityResultRows.State(SensitivityState.PRE_CONTINGENCY, SensitivityResultRows.Status.SUCCESS),
+                        new SensitivityResultRows.State(SensitivityState.postContingency("c1"), SensitivityResultRows.Status.SUCCESS),
+                        new SensitivityResultRows.State(SensitivityState.postContingency("c2"), SensitivityResultRows.Status.FAILURE)),
                 SensitivityResultRows.states(result()));
+    }
+
+    @Test
+    void stateStatusIsAggregatedFromItsComponents() {
+        assertEquals(SensitivityResultRows.Status.SUCCESS, SensitivityResultRows.status(stateStatus("c", Status.CONVERGED)));
+        assertEquals(SensitivityResultRows.Status.SUCCESS, SensitivityResultRows.status(stateStatus("c")));
+        assertEquals(SensitivityResultRows.Status.SUCCESS, SensitivityResultRows.status(stateStatus("c", Status.CONVERGED, Status.NO_CALCULATION)));
+        assertEquals(SensitivityResultRows.Status.NO_IMPACT, SensitivityResultRows.status(stateStatus("c", Status.NO_CALCULATION)));
+        assertEquals(SensitivityResultRows.Status.FAILURE, SensitivityResultRows.status(stateStatus("c", Status.CONVERGED, Status.MAX_ITERATION_REACHED)));
+        assertEquals(SensitivityResultRows.Status.FAILURE, SensitivityResultRows.status(stateStatus("c", Status.FAILED)));
     }
 
     @Test

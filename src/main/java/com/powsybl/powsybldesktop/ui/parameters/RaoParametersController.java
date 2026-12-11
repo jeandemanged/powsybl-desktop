@@ -16,6 +16,7 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.OpenRaoSearchTreeParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoCostlyMinMarginParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoMnecParameters;
+import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoPreSolveParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoRangeActionsOptimizationParameters.LinearOptimizationSolver;
 import com.powsybl.openrao.raoapi.parameters.extensions.SearchTreeRaoTopoOptimizationParameters;
@@ -42,6 +43,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -57,7 +59,7 @@ import java.util.function.Function;
  * instance. Loop flows and relative margins, which need inputs the app doesn't provide, aren't offered, nor are the
  * predefined topological action combinations and the embedded sensitivity thresholds: JSON import only.
  * <p>
- * The MNEC and costly min margin sections are optional: their check boxes add or remove them, and editing one of their
+ * The MNEC, costly min margin and DC pre-solve sections are optional: their check boxes add or remove them, and editing one of their
  * values adds the section. Removing one replaces the parameters (see {@link RaoParametersSupport}).
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
@@ -68,6 +70,7 @@ public class RaoParametersController extends AbstractDiagramParametersController
     private static final String CAT_OBJECTIVE = "objective";
     private static final String CAT_RANGE_ACTIONS = "rangeActions";
     private static final String CAT_TOPOLOGICAL_ACTIONS = "topologicalActions";
+    private static final String CAT_PRE_SOLVE = "preSolve";
     private static final String CAT_SECOND_PREVENTIVE = "secondPreventive";
     private static final String CAT_MNEC = "mnec";
     private static final String CAT_FAST_RAO = "fastRao";
@@ -81,7 +84,8 @@ public class RaoParametersController extends AbstractDiagramParametersController
     @FXML
     private void initialize() {
         Map<String, String> titles = new LinkedHashMap<>();
-        for (String category : new String[] {CAT_GENERAL, CAT_OBJECTIVE, CAT_RANGE_ACTIONS, CAT_TOPOLOGICAL_ACTIONS, CAT_SECOND_PREVENTIVE, CAT_MNEC, CAT_FAST_RAO}) {
+        for (String category : List.of(CAT_GENERAL, CAT_OBJECTIVE, CAT_RANGE_ACTIONS, CAT_TOPOLOGICAL_ACTIONS, CAT_PRE_SOLVE,
+                CAT_SECOND_PREVENTIVE, CAT_MNEC, CAT_FAST_RAO)) {
             titles.put(category, Messages.get("rao.category." + category));
         }
         buildCategoryList(titles);
@@ -136,6 +140,12 @@ public class RaoParametersController extends AbstractDiagramParametersController
             RaoParametersSupport.addCostlyMinMargins(parameters);
         }
         return searchTree(parameters).getMinMarginsParameters().orElseGet(SearchTreeRaoCostlyMinMarginParameters::new);
+    }
+
+    // shows OpenRAO's defaults when absent
+    private static SearchTreeRaoPreSolveParameters preSolve(RaoParameters parameters, boolean adding) {
+        return adding ? RaoParametersSupport.addPreSolve(parameters)
+                : searchTree(parameters).getPreSolveParameters().orElseGet(() -> new SearchTreeRaoPreSolveParameters(ReportNode.NO_OP));
     }
 
     @Override
@@ -216,6 +226,26 @@ public class RaoParametersController extends AbstractDiagramParametersController
                 p -> topo(p).getMaxNumberOfBoundariesForSkippingActions(), (p, v) -> topo(p).setMaxNumberOfBoundariesForSkippingActions(requireNonNegative(v)));
         addBooleanField(CAT_TOPOLOGICAL_ACTIONS, label("allowElectricalIslandCreation"), tooltip("allowElectricalIslandCreation"),
                 p -> topo(p).getAllowElectricalIslandCreation(), (p, v) -> topo(p).setAllowElectricalIslandCreation(v));
+
+        addBooleanField(CAT_PRE_SOLVE, label("preSolve"), tooltip("preSolve"), RaoParametersSupport::hasPreSolve, (p, v) -> {
+            if (Boolean.TRUE.equals(v)) {
+                RaoParametersSupport.addPreSolve(p);
+            } else {
+                parametersProperty.setValue(RaoParametersSupport.withoutPreSolve(p));
+            }
+        });
+        addIntField(CAT_PRE_SOLVE, label("preSolveMaxPreventiveSearchTreeDepth"), tooltip("preSolveMaxPreventiveSearchTreeDepth"),
+                p -> preSolve(p, false).getMaxPreventiveSearchTreeDepth(),
+                (p, v) -> addingSection(() -> preSolve(p, true).setMaxPreventiveSearchTreeDepth(requireNonNegative(v))));
+        addIntField(CAT_PRE_SOLVE, label("preSolveMaxCurativeSearchTreeDepth"), tooltip("preSolveMaxCurativeSearchTreeDepth"),
+                p -> preSolve(p, false).getMaxCurativeSearchTreeDepth(),
+                (p, v) -> addingSection(() -> preSolve(p, true).setMaxCurativeSearchTreeDepth(requireNonNegative(v))));
+        addEnumField(CAT_PRE_SOLVE, label("preSolvePreventiveSolutionUsage"), tooltip("preSolvePreventiveSolutionUsage"),
+                SearchTreeRaoPreSolveParameters.SolutionUsage.class,
+                p -> preSolve(p, false).getPreventiveSolutionUsage(), (p, v) -> addingSection(() -> preSolve(p, true).setPreventiveSolutionUsage(v)));
+        addEnumField(CAT_PRE_SOLVE, label("preSolveCurativeSolutionUsage"), tooltip("preSolveCurativeSolutionUsage"),
+                SearchTreeRaoPreSolveParameters.SolutionUsage.class,
+                p -> preSolve(p, false).getCurativeSolutionUsage(), (p, v) -> addingSection(() -> preSolve(p, true).setCurativeSolutionUsage(v)));
 
         addEnumField(CAT_SECOND_PREVENTIVE, label("executionCondition"), tooltip("executionCondition"), SecondPreventiveRaoParameters.ExecutionCondition.class,
                 p -> secondPreventive(p).getExecutionCondition(), (p, v) -> secondPreventive(p).setExecutionCondition(v));

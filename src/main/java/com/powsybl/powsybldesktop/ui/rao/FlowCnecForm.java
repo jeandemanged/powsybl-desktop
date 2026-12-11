@@ -38,9 +38,8 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * The form of a flow CNEC of the CRAC view. Its role (optimized, monitored) is changed in place; any other change
- * replaces the CNEC by a new one ({@link CnecEdits#change}), refused while a usage rule refers to it, those fields then
- * read-only. Each change is applied at once (Enter or focus loss for the text fields, each edit for the thresholds) and
+ * The form of a flow CNEC of the CRAC view. A change replaces the CNEC by a new one ({@link CnecEdits#change}), refused
+ * while a usage rule refers to it, the fields then read-only. Each change is applied at once (Enter or focus loss for the text fields, each edit for the thresholds) and
  * told {@code onEdited}, with the CNEC as edited; a refused change is told below the fields and the fields reverted (the
  * thresholds kept as typed, to be fixed).
  *
@@ -205,13 +204,15 @@ final class FlowCnecForm {
             List<String> references = CnecEdits.references(crac, cnec.getId());
             referencesLabel.setText(references.isEmpty() ? Messages.get("crac.cnec.notReferenced")
                     : Messages.get("crac.cnec.referencedBy", String.join(", ", references)));
-            // a referenced CNEC can't be replaced: only its role can change
+            // a referenced CNEC can't be replaced
             boolean replaceable = references.isEmpty();
             for (TextField field : List.of(idField, nameField, reliabilityMarginField, operatorField, borderField, nominalVoltage1Field, nominalVoltage2Field,
                     iMax1Field, iMax2Field)) {
                 field.setEditable(replaceable);
             }
             changeBranchButton.setDisable(!replaceable);
+            optimizedCheckBox.setDisable(!replaceable);
+            monitoredCheckBox.setDisable(!replaceable);
             stateChoiceBox.setDisable(!replaceable);
             thresholdsEditor.setDisable(!replaceable);
             List<String> missing = CracElements.missing(network, cnec);

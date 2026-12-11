@@ -15,11 +15,13 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.ThreeSides;
 import com.powsybl.iidm.network.TieLine;
 import com.powsybl.iidm.network.VoltageLevel;
+import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.powsybldesktop.navigation.BoundaryLineNavigationState;
 import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
 import com.powsybl.powsybldesktop.navigation.NavigationEvent;
 import com.powsybl.powsybldesktop.navigation.NavigationType;
 import com.powsybl.powsybldesktop.navigation.TieLineNavigationState;
+import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
@@ -178,14 +180,14 @@ public class BoundaryLinesController extends AbstractEquipmentTableController<Bo
                 boundaryLine -> generationDouble(boundaryLine, BoundaryLine.Generation::getMaxP),
                 (boundaryLine, value) -> boundaryLine.getGeneration().setMaxP(value), format(GuiParameters.Quantity.POWER));
         TableColumnSupport.configureNullableEditableBooleanColumn(voltageRegulatorOnColumn,
-                boundaryLine -> generationBoolean(boundaryLine, BoundaryLine.Generation::isVoltageRegulationOn),
-                (boundaryLine, value) -> boundaryLine.getGeneration().setVoltageRegulationOn(value));
+                boundaryLine -> generationBoolean(boundaryLine, BoundaryLine.Generation::isRegulating),
+                (boundaryLine, value) -> VoltageRegulations.setRegulating(boundaryLine.getGeneration(), RegulationMode.VOLTAGE, value));
         TableColumnSupport.configureNullableEditableDoubleColumn(targetVColumn,
-                boundaryLine -> generationDouble(boundaryLine, BoundaryLine.Generation::getTargetV),
-                (boundaryLine, value) -> boundaryLine.getGeneration().setTargetV(value), format(GuiParameters.Quantity.VOLTAGE));
+                boundaryLine -> generationDouble(boundaryLine, BoundaryLine.Generation::getLocalTargetV),
+                (boundaryLine, value) -> boundaryLine.getGeneration().setLocalTargetV(value), format(GuiParameters.Quantity.VOLTAGE));
         TableColumnSupport.configureNullableEditableDoubleColumn(targetQColumn,
-                boundaryLine -> generationDouble(boundaryLine, BoundaryLine.Generation::getTargetQ),
-                (boundaryLine, value) -> boundaryLine.getGeneration().setTargetQ(value), format(GuiParameters.Quantity.POWER));
+                boundaryLine -> generationDouble(boundaryLine, BoundaryLine.Generation::getLocalTargetQ),
+                (boundaryLine, value) -> boundaryLine.getGeneration().setLocalTargetQ(value), format(GuiParameters.Quantity.POWER));
 
         pNetColumn.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue().getTerminal().getP()));
         TableColumnSupport.configureDoubleColumn(pNetColumn, format(GuiParameters.Quantity.POWER));

@@ -63,7 +63,7 @@ public final class ContingencyElements {
     }
 
     /**
-     * Whether every element of {@code contingency} is in {@code network}, with its type. PowSyBl 7.4's
+     * Whether every element of {@code contingency} is in {@code network}, with its type. powsybl-core 7.4 to 7.5.1's
      * {@code Contingency.isValid} (and so {@code ContingencyList.getValidContingencies}) only tells about the last one:
      * each element's check overwrites the previous one's result.
      */

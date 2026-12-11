@@ -12,6 +12,7 @@ import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
+import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailSections;
@@ -28,8 +29,10 @@ import java.util.List;
  */
 public class GeneratorDetailController extends AbstractEquipmentDetailController<Generator> {
 
-    // IIDM's settable modes for a generator (VoltageRegulationUtils), reactive power only with a remote terminal
-    static final List<RegulationMode> REGULATION_MODES = List.of(RegulationMode.VOLTAGE, RegulationMode.REACTIVE_POWER);
+    // IIDM's settable modes for a generator or a battery (VoltageRegulationUtils): reactive power only with a remote
+    // terminal, reactive power per active power (tan φ) only locally
+    static final List<RegulationMode> REGULATION_MODES = List.of(RegulationMode.VOLTAGE, RegulationMode.REACTIVE_POWER,
+            RegulationMode.REACTIVE_POWER_PER_ACTIVE_POWER);
 
     @Override
     protected List<VoltageLevel> voltageLevels() {
@@ -45,7 +48,7 @@ public class GeneratorDetailController extends AbstractEquipmentDetailController
     protected void buildMain(DetailForm form) {
         form.choiceField("detail.generator.energySource", DetailSections.values(EnergySource.class), DetailSections.enumFormat(),
                         equipment::getEnergySource, equipment::setEnergySource)
-                .text("detail.generator.condenser", () -> DetailSections.yesNo(equipment.isCondenser()))
+                .booleanField("detail.generator.condenser", equipment::hasCondenserCapability, equipment::setCondenserCapability)
                 .doubleField("transformers.column.ratedS", DetailForm.MVA, GuiParameters.Quantity.POWER, equipment::getRatedS, equipment::setRatedS);
         DetailSections.connection(form, "detail.section.connection", equipment::getTerminal);
         form.section("detail.section.activePower")
@@ -78,7 +81,7 @@ public class GeneratorDetailController extends AbstractEquipmentDetailController
 
     ReactiveLimitsPane.OperatingPoints operatingPoints() {
         // generator convention, the terminal's being load convention
-        return new ReactiveLimitsPane.OperatingPoints(equipment.getTargetP(), equipment.getLocalTargetQ(),
+        return new ReactiveLimitsPane.OperatingPoints(equipment.getTargetP(), VoltageRegulations.ownTargetQ(equipment),
                 -equipment.getTerminal().getP(), -equipment.getTerminal().getQ());
     }
 }

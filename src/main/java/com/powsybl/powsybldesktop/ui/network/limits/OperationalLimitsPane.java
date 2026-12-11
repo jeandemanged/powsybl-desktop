@@ -314,13 +314,13 @@ public final class OperationalLimitsPane extends VBox implements DetailPart {
         return new Label(Messages.get("limits.header", typeText, Double.isNaN(value) ? "-" : guiParameters.get().format(quantity(type), value)));
     }
 
-    // null when not scaled. Limits computers don't handle boundary lines (see NetworkViolations)
+    // null when not scaled
     private static LoadingLimits scaledLimits(Identifiable<?> equipment, Side side, OperationalLimitsGroup group, LimitType type,
                                               LimitsComputer<Identifiable<?>, LoadingLimits> limitsComputer) {
-        if (!(equipment instanceof Branch<?>) && !(equipment instanceof ThreeWindingsTransformer)) {
+        if (!(equipment instanceof Branch<?>) && !(equipment instanceof ThreeWindingsTransformer) && !(equipment instanceof BoundaryLine)) {
             return null;
         }
-        return limitsComputer.computeLimits(equipment, type, side.side(), false).stream()
+        return NetworkViolations.limits(limitsComputer, equipment, type, side.side()).stream()
                 .filter(container -> container.isDistinct() && group.getId().equals(container.getOperationalLimitsGroupId()))
                 .map(LimitsContainer::getLimits)
                 .findFirst().orElse(null);

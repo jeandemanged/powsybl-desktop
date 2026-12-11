@@ -26,12 +26,13 @@ import com.powsybl.powsybldesktop.utils.Messages;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 /**
- * Edits of the CNECs of a CRAC within what OpenRAO's API allows (7.5.1). A flow CNEC is immutable but for its role
+ * Edits of the CNECs of a CRAC within what OpenRAO's API allows (7.6.1). A flow CNEC is immutable but for its role
  * (optimized, monitored): any other change replaces it by a new one, described by a {@link FlowCnecSpec}, the old one
  * put back when OpenRAO refuses the new one. OpenRAO removes a CNEC even when an on-constraint usage rule refers to it,
  * leaving the rule refer to a CNEC no longer in the CRAC: a referenced CNEC is neither replaced nor removed here. A
@@ -81,18 +82,33 @@ public final class CnecEdits {
         }
 
         public static FlowCnecSpec of(FlowCnec cnec) {
-            List<ThresholdSpec> thresholds = cnec.getThresholds().stream()
-                    .map(threshold -> new ThresholdSpec(threshold.getSide(), threshold.getUnit(), threshold.min().orElse(null), threshold.max().orElse(null)))
-                    .sorted(THRESHOLD_ORDER).toList();
             return new FlowCnecSpec(cnec.getId(), cnec.getName(), cnec.getNetworkElementId(), StateRef.of(cnec.getState()), cnec.isOptimized(),
                     cnec.isMonitored(), cnec.getReliabilityMargin(), cnec.getOperator(), cnec.getBorder(), cnec.getNominalVoltage(TwoSides.ONE),
-                    cnec.getNominalVoltage(TwoSides.TWO), cnec.getIMax(TwoSides.ONE).orElse(null), cnec.getIMax(TwoSides.TWO).orElse(null), thresholds);
+                    cnec.getNominalVoltage(TwoSides.TWO), cnec.getIMax(TwoSides.ONE).orElse(null), cnec.getIMax(TwoSides.TWO).orElse(null), CnecEdits.thresholds(cnec));
         }
 
         public FlowCnecSpec withRole(boolean newOptimized, boolean newMonitored) {
             return new FlowCnecSpec(id, name, branchId, state, newOptimized, newMonitored, reliabilityMargin, operator, border, nominalVoltage1,
                     nominalVoltage2, iMax1, iMax2, thresholds);
         }
+    }
+
+    /**
+     * The thresholds of {@code cnec} as OpenRAO keeps them (7.6.1): per side and unit (A or MW), only the most limiting
+     * min and max, a percentage of iMax converted to A, without the reliability margin.
+     */
+    public static List<ThresholdSpec> thresholds(FlowCnec cnec) {
+        List<ThresholdSpec> thresholds = new ArrayList<>();
+        for (TwoSides side : TwoSides.values()) {
+            for (Unit unit : List.of(Unit.AMPERE, Unit.MEGAWATT)) {
+                Double min = cnec.getRawLowerBound(side, unit).orElse(null);
+                Double max = cnec.getRawUpperBound(side, unit).orElse(null);
+                if (min != null || max != null) {
+                    thresholds.add(new ThresholdSpec(side, unit, min, max));
+                }
+            }
+        }
+        return thresholds.stream().sorted(THRESHOLD_ORDER).toList();
     }
 
     private static final Comparator<ThresholdSpec> THRESHOLD_ORDER = Comparator.comparing(ThresholdSpec::side).thenComparing(ThresholdSpec::unit)
@@ -233,19 +249,18 @@ public final class CnecEdits {
     }
 
     /**
-     * Makes {@code cnec} as {@code spec} says: its role in place, anything else by replacing it, only when no usage
-     * rule refers to it. When OpenRAO refuses {@code spec}, {@code cnec} is put back (a new object of the same id).
+     * Makes {@code cnec} as {@code spec} says by replacing it, only when no usage rule refers to it: OpenRAO sets the role
+     * too only when adding a CNEC, its setters being deprecated. When OpenRAO refuses {@code spec}, {@code cnec} is put
+     * back (a new object of the same id).
      *
-     * @return the CNEC as edited: {@code cnec} itself unless replaced
+     * @return the CNEC as edited: {@code cnec} itself when {@code spec} is its own
      */
     public static FlowCnec change(Crac crac, FlowCnec cnec, FlowCnecSpec spec) {
         FlowCnecSpec current = FlowCnecSpec.of(cnec);
         FlowCnecSpec sorted = new FlowCnecSpec(spec.id(), spec.name(), spec.branchId(), spec.state(), spec.optimized(), spec.monitored(),
                 spec.reliabilityMargin(), spec.operator(), spec.border(), spec.nominalVoltage1(), spec.nominalVoltage2(), spec.iMax1(), spec.iMax2(),
                 spec.thresholds().stream().sorted(THRESHOLD_ORDER).toList());
-        if (current.withRole(sorted.optimized(), sorted.monitored()).equals(sorted)) {
-            cnec.setOptimized(sorted.optimized());
-            cnec.setMonitored(sorted.monitored());
+        if (current.equals(sorted)) {
             return cnec;
         }
         List<String> references = references(crac, cnec.getId());
@@ -277,8 +292,14 @@ public final class CnecEdits {
                 TableRows.text(threshold.min()), TableRows.text(threshold.max()))).toList();
     }
 
+    /**
+     * The thresholds of {@code rows}, refused when a side has several mins or several maxes: OpenRAO would keep only the
+     * most limiting one (7.6.1), and its CRAC JSON format allows a single one per side.
+     */
     public static List<ThresholdSpec> parseThresholds(List<List<String>> rows) {
         List<ThresholdSpec> thresholds = new ArrayList<>();
+        Set<TwoSides> sidesWithMin = EnumSet.noneOf(TwoSides.class);
+        Set<TwoSides> sidesWithMax = EnumSet.noneOf(TwoSides.class);
         for (int i = 0; i < rows.size(); i++) {
             List<String> row = rows.get(i);
             String sideText = TableRows.required(row, 0, i);
@@ -294,6 +315,9 @@ public final class CnecEdits {
             Double max = TableRows.number(row, 3, i);
             if (min == null && max == null) {
                 throw TableRows.invalid(i, Messages.get("cnecEdits.threshold.noBound"));
+            }
+            if (min != null && !sidesWithMin.add(side) || max != null && !sidesWithMax.add(side)) {
+                throw TableRows.invalid(i, Messages.get("cnecEdits.threshold.severalBounds", side.getNum()));
             }
             thresholds.add(new ThresholdSpec(side, unit, min, max));
         }

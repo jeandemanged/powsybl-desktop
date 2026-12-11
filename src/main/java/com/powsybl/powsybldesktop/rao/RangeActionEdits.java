@@ -573,7 +573,7 @@ public final class RangeActionEdits {
         });
     }
 
-    // a counter-trade, which OpenRAO 7.5.1 can't remove, can't be replaced
+    // a counter-trade, which OpenRAO 7.6.1 can't remove, can't be replaced
     private static RangeActionSpec current(RangeAction<?> action) {
         if (action instanceof CounterTradeRangeAction) {
             throw new IllegalArgumentException(Messages.get("rangeActionEdits.counterTradeFixed"));
@@ -589,7 +589,7 @@ public final class RangeActionEdits {
     }
 
     /**
-     * Removes the range action {@code id}: refused for a counter-trade, which OpenRAO 7.5.1 can't remove.
+     * Removes the range action {@code id}: refused for a counter-trade, which OpenRAO 7.6.1 can't remove.
      */
     public static void remove(Crac crac, String id) {
         if (crac.getCounterTradeRangeAction(id) != null) {

@@ -33,7 +33,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
- * Edits of a CRAC within what OpenRAO's API allows (7.5.1): a new empty CRAC, instants appended in their kind's order
+ * Edits of a CRAC within what OpenRAO's API allows (7.6.1): a new empty CRAC, instants appended in their kind's order
  * (preventive and outage first, then at most one auto instant, then curative ones; never removed), contingencies added,
  * their elements changed in place (PowSyBl's {@code Contingency} is mutable, the CRAC's states and CNECs keep referring
  * to it), renamed or removed only when no CNEC or usage rule refers to them (OpenRAO refuses otherwise). A refused
