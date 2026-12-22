@@ -47,7 +47,8 @@ import java.util.Set;
  *   result column otherwise fits its header alone while its values are NaN (shown empty), and shows "..." once
  *   computed.</li>
  *   <li>{@link #fitToContent} fits the columns again, as when first shown, for a table whose rows changed since: JavaFX
- *   fits a column only once, and not at all when the table has no rows then. A table not laid out yet (no skin, e.g.
+ *   fits a column only once, and not at all when the table has no rows then. Only its first {@link #FIT_ROWS} rows are
+ *   measured, as JavaFX does. A table not laid out yet (no skin, e.g.
  *   in a tab never shown) is fitted when first laid out.</li>
  *   <li>A column is made wide enough for its title when first laid out, its title never truncated then: JavaFX
  *   fits only a column at its default width, and not at all when the table has no rows.</li>
@@ -61,6 +62,9 @@ import java.util.Set;
 public final class TableAutoFitLimiter {
 
     private static final int MAX_SCANNED_ROWS = 1000;
+    // of a fit of every column, JavaFX's own number when first shown: a cell is built, styled and laid out for each row
+    // and column on the FX thread, which 1000 rows of a dozen columns freeze for tens of seconds
+    private static final int FIT_ROWS = 30;
     private static final double MAX_WINDOW_WIDTH_SHARE = 0.3;
     private static final double FIT_PADDING = 10;
     private static final String FIT_SAMPLE_KEY = TableAutoFitLimiter.class.getName() + ".fitSample";
@@ -178,7 +182,7 @@ public final class TableAutoFitLimiter {
             }
             for (TableColumnBase<?, ?> column : getSkinnable().getVisibleLeafColumns()) {
                 if (column.isResizable() && header(getTableHeaderRow().getRootHeader(), column) instanceof LimitedTableColumnHeader header) {
-                    header.resizeColumnToFitContent(MAX_SCANNED_ROWS);
+                    header.resizeColumnToFitContent(FIT_ROWS);
                 }
             }
         }

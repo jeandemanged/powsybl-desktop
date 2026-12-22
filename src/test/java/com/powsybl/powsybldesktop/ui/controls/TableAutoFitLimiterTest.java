@@ -17,8 +17,11 @@ import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.testfx.util.WaitForAsyncUtils;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -97,6 +100,22 @@ class TableAutoFitLimiterTest extends AbstractHeadlessApplicationTest {
     void capAppliesOnlyToTheFirstFit() {
         interact(() -> stage.setWidth(500));
         assertEquals(240, idColumn(unconstrained).getWidth(), 0.5);
+    }
+
+    @Test
+    void fittingALargeTableOnlyMeasuresItsFirstRows() {
+        interact(() -> unconstrained.getItems().setAll(IntStream.range(0, 5000).mapToObj(String::valueOf).toList()));
+        Set<String> measured = new HashSet<>();
+        TableColumn<String, String> id = new TableColumn<>("Id");
+        id.setCellValueFactory(features -> {
+            measured.add(features.getValue());
+            return new ReadOnlyStringWrapper(features.getValue());
+        });
+        interact(() -> unconstrained.getColumns().setAll(List.of(id)));
+        WaitForAsyncUtils.waitForFxEvents();
+        interact(() -> TableAutoFitLimiter.fitToContent(unconstrained));
+        // each measured by a cell built on the FX thread
+        assertTrue(measured.size() < 100, () -> measured.size() + " rows");
     }
 
     @Test
