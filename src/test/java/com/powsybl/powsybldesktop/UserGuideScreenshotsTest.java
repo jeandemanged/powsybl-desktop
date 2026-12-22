@@ -57,6 +57,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -121,7 +122,7 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
     private static final int TABLE_MIN_WIDTH = 720;
     private static final int TABLE_MARGIN = 8;
     private static final int DETAIL_WIDTH = 900;
-    private static final int DETAIL_HEIGHT = 620;
+    private static final int DETAIL_MIN_HEIGHT = 620;
     private static final Path OUTPUT_DIRECTORY = Path.of(System.getProperty("ug.screenshots.dir", "docs/ug/_generated/images"));
 
     private static final int WIDTH = 1680;
@@ -616,9 +617,30 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         sceneModel().navigate(mainModel.getRoutes().page(page, sceneModel().getNetwork()));
     }
 
-    // the top left part of the page, the rest being empty
+    // the page in a narrower window, as high as needed to show it without scrolling
     private void detailScreenshot(String name) {
-        screenshotPart(name, browser.activeTab().content(), DETAIL_WIDTH, DETAIL_HEIGHT);
+        Node page = browser.activeTab().content();
+        layOut(DETAIL_WIDTH, HEIGHT);
+        double[] hidden = new double[1];
+        interact(() -> hidden[0] = page.lookupAll(".scroll-pane").stream()
+                .map(ScrollPane.class::cast)
+                .filter(scrollPane -> scrollPane.getContent() != null && isShown(scrollPane))
+                .mapToDouble(scrollPane -> scrollPane.getContent().getLayoutBounds().getHeight() - scrollPane.getViewportBounds().getHeight())
+                .max().orElse(-HEIGHT));
+        double aroundPage = HEIGHT - page.getLayoutBounds().getHeight();
+        layOut(DETAIL_WIDTH, Math.max(DETAIL_MIN_HEIGHT + aroundPage, Math.ceil(HEIGHT + hidden[0])));
+        screenshotNode(name, page);
+        layOut(WIDTH, HEIGHT);
+    }
+
+    // not in a tab that isn't selected
+    private static boolean isShown(Node node) {
+        return node == null || node.isVisible() && isShown(node.getParent());
+    }
+
+    private void layOut(double width, double height) {
+        interact(() -> root.setPrefSize(width, height));
+        WaitForAsyncUtils.waitForFxEvents();
     }
 
     private void selectTab(Node scope, String textStart) {
