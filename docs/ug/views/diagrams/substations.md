@@ -9,13 +9,15 @@ a detail view header or a diagram.
 
 ### Substation tree
 
-The left part shows a toolbar, a [search box](../network/search.md) and the tree:
+The left part, shown or hidden with the button left of the tabs, shows a toolbar, a [search box](../network/search.md) and the tree:
 
 - top-level items group the substations, by default **By subnetwork** when the network has subnetworks and
   **By country** otherwise; placeholder groups such as **\<No country\>** or **\<No subnetwork\>** collect what has
   none;
 - under each substation, its voltage levels with their nominal voltage in kV, highest first;
 - voltage levels without substation are listed under a **\<No substation\>** item of their group.
+
+The tree starts hidden when the view is opened on a substation or voltage level from a link.
 
 ### Diagram and equipment tabs
 
@@ -88,13 +90,13 @@ the network. Their look is set in the **Single Line Diagram** and **Network Area
   levels shown before and after stay where they were, unless **Keep positions when centering** is unticked in the
   [User Interface](../parameters/user_interface.md) parameters.
 - Right-click a voltage level (its circle or its label) for **Details**, **Open single line diagram**, **Center the
-  diagram on** it and, in the main window, **Open in new window**, then what can be created in it and its removal.
+  diagram on** it, **Open in new tab** and **Open in new window**, then what can be created in it and its removal.
 - Right-click a line, transformer, HVDC line or, when drawn, an injection (or its values) for **Details**, **Show in
   table**, **Go to** the single line diagram of each voltage level it connects, **Center the diagram on** each of
   them, then its removal.
 - Right-click the background to create objects in the shown container.
 - Centering the diagram on a voltage level shows its network area diagram at the same depth: **Back** returns to the
-  previous one. In a separate window, the window shows it instead.
+  previous one.
 
 ![The network area diagram, depth 2, fitted to the screen](../../_generated/images/substations-nad.png)
 
@@ -107,10 +109,3 @@ Both diagram tabs share the same toolbar:
 - drag with the middle mouse button to pan;
 - **Export diagram**: **Copy to clipboard (PNG)**, **Copy to clipboard (SVG)**, **Save to file (PNG)**,
   **Save to file (SVG)**; the file name proposed is the container name.
-
-### Open in a new window
-
-- The **Open in new window** button of each diagram toolbar and of each equipment tab opens it, for the selected
-  container, in a separate window. Its arrow offers **New window** or a new tab in an existing window.
-- In a separate window, a single line diagram feeder click leading to another voltage level shows that voltage level in
-  the same window tab. See [General usage](../../general/index.md) for separate windows.

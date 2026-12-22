@@ -49,6 +49,5 @@ computation itself fails, the notification says **Load flow failed** and offers 
   [Reports](../diagnostics/reports.md) view, where each run adds its report.
 - Rerun the load flow with **Run** > **Load Flow** after changing the network or the [Parameters](../parameters/index.md): the
   table is updated with the new results.
-- Open the table in a separate window with **Open in new window** (see [General usage](../../general/index.md)).
 
 See the [Load flow tutorial](../../quickstart/loadflow.md) for a complete example.

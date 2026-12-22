@@ -6,7 +6,7 @@ The Contingencies view defines the contingency lists of the selected network: th
 
 ## Content
 
-The contingency lists belong to the network selected in the [Networks](../network/networks.md) view (to its root network, for a
+The contingency lists belong to the selected network (to its root network, for a
 subnetwork of a merged network). They are kept for the session only: export them to a file, or save them in a
 [study](../../general/index.md#studies), to reuse them.
 

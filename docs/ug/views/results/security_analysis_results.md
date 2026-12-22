@@ -39,7 +39,7 @@ first, then by most severe flow violation, most severe voltage violation, island
 - **Lost Load (MW)** and **Lost Generation (MW)**: the load and generation active power the contingency disconnected,
   "-" when none.
 - **Disconnected Elements**: the number of elements the contingency disconnected besides its own (e.g. the equipment
-  of a voltage level it isolated). When there are some, the info button lists them, with their type, id and name.
+  of a voltage level it isolated). When there are some, the info button opens their list, with their type, id and name.
 
 ![The Contingencies tab](../../_generated/images/quickstart-sa-results.png)
 

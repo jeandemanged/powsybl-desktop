@@ -123,11 +123,6 @@ Click the copy button in the **Name** column: it copies the id, or, when the obj
 - Right-clicking a row offers the same actions, and the edit menus of the object (its **New** and **Topology**
   submenus, its removal).
 
-### Open the table in another window
-
-The **Open in new window** button of the table toolbar opens the table in a separate window, or, from its menu, as a
-tab of an existing one. See [General usage](../../../general/index.md).
-
 ## Tables
 
 One page per table lists its columns, what can be edited and what can be created from it. The screenshots are taken

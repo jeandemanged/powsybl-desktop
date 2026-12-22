@@ -49,8 +49,7 @@ Rules that commonly bite:
 - `reports*.properties` must have a `fr` translation with the same keys (`Translation`). The `i18n/messages` bundle
   isn't covered by that check, but the project keeps both languages in sync anyway.
 - No two consecutive blank lines, no trailing whitespace, no tabs, newline at end of file.
-- Java line length max 200; method length limited (long dispatch methods get split, e.g.
-  `MainController.onNetworkObjectTableEvent`); lambdas max 20 lines; braces required; no unused/redundant imports;
+- Java line length max 200; method length limited; lambdas max 20 lines; braces required; no unused/redundant imports;
   custom import order; utility classes need a private constructor and `final`; catching
   `RuntimeException`/`NullPointerException` is an error, `Exception`/`Throwable` a warning.
 
@@ -134,8 +133,8 @@ tests:        read controller fields (columns, currentItems), build cells via th
               fire edit commits, mutate inside interact(...), WaitForAsyncUtils.waitForFxEvents() for async work
 ```
 
-Testing the shell: `MainControllerDragToOpenTest` (and the other `MainController*Test`s) load `main-view.fxml` with a
-controller factory supplying `new MainController(mainModel)`.
+Testing the shell: `BrowserTest` starts a `Browser` on the test's stage. The robot's mouse events carry no keyboard
+modifiers in the headless platform: Ctrl and Shift clicks are fired as synthetic events.
 
 ### Conventions
 
@@ -168,14 +167,13 @@ reproduce there. Delete the harness afterwards: network-dependent and slow, not 
 
 ### User's guide screenshots
 
-`UserGuideScreenshotsTest` is not a regression test: it drives the main window through the user's guide quick start
+`UserGuideScreenshotsTest` is not a regression test: it drives a window through the user's guide quick start
 tutorials (robot clicks through the real menus), then through the other views, and writes the PNGs the guide shows to
 `docs/ug/_generated/images` (git-ignored; override with `-Dug.screenshots.dir`). It is tagged `user-guide`, excluded by
 default through the `surefire.excludedGroups` property; the `ug-screenshots` profile runs it alone. `screenshot`
-composites every showing window over the main one, so open menus and notifications appear; `screenshotPart` crops that
+composites every showing window over the first one, so open menus and notifications appear; `screenshotPart` crops that
 composite to a node (a panel with its popups), `screenshotNode` snapshots a single control (toolbar, map box, search
-box), `screenshotScene` a separate window or dialog (detail views, the violations dialog: a `showAndWait` dialog is
-opened with `Platform.runLater`, never from `interact`). `violationBars` draws the loading and voltage range bars in
+box), `screenshotScene` any other scene. `violationBars` draws the loading and voltage range bars in
 chosen situations, in a table of its own built with `TableColumnSupport` and synthetic violations. The headless screen is a fixed 1000 x 1000
 that keeps popups within it: the window is smaller than that, at its origin, and shows the top left of a main view laid
 out larger (1680 x 1050), which is what gets snapshot; robot targets must stay in that visible part, and the

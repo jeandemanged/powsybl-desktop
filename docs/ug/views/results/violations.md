@@ -80,19 +80,18 @@ The tab title gives the number of violations, e.g. **Voltages (2)**. One row per
 ## What you can do
 
 - See all the violations and limits of an equipment: click the info button (**Show all violations and limits**) in
-  its **Loading** cell. The **Violations of** dialog lists every violation of the equipment, the one shown in the
+  its **Loading** cell. The **Violations of** view lists every violation of the equipment, the one shown in the
   table marked with a star, with its side, limit type, operational limits group, limit name, acceptable duration,
   value, permanent limit and loading. Below the list, the equipment's operational limits are shown with the present
   values, and, for the limits that enabled [limit scalings](../inputs/limit_scalings.md) scale, a **Scaled Value** column next
   to the original values.
 
-  ![The violations and limits of a line](../../_generated/images/violations-dialog.png)
+  ![The violations and limits of a line](../../_generated/images/violations-equipment.png)
 
 - Click a **Subject** or **Voltage Level** link to show it in the [Substations](../diagrams/substations.md) view.
 - Sort a tab by clicking a column header; show or hide columns, e.g. **Limit Scaling**, from the **+** menu button at
   the right end of the column headers.
 - Update the list after changing the network: run a load flow (**Run** > **Load Flow**).
-- Open the view in a separate window with **Open in new window** (see [General usage](../../general/index.md)).
 
 The violations found by a security analysis, before and after each contingency, are shown in the
 [Security analysis results](security_analysis_results.md) view.

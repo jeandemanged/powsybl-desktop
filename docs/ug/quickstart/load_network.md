@@ -14,7 +14,7 @@ When the application starts, it shows the **Networks** view, empty: no network i
 ![The application at startup](../_generated/images/quickstart-start.png)
 
 The main toolbar, at the top, gives access to all the views and computations. See
-[General usage](../general/index.md) for a tour of the main window.
+[General usage](../general/index.md) for a tour of the windows and tabs.
 
 ## Load the sample network
 

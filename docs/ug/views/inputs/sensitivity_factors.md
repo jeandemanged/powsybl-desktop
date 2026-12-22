@@ -6,7 +6,7 @@ it with **Inputs** > **Sensitivity Factors** in the main toolbar.
 
 ## Content
 
-The factors belong to the network selected in the [Networks](../network/networks.md) view (to its root network, for a
+The factors belong to the selected network (to its root network, for a
 subnetwork of a merged network). They are kept for the session; save them in a
 [study](../../general/index.md#studies), or export them to files.
 

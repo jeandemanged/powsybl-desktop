@@ -12,10 +12,9 @@ resources package. The busy lock every editor respects is described in [threadin
   bay's switches, a voltage level's contents, a converter station's HVDC line) - and publishes it as a
   `NetworkStructureChange` through `MainModel.setStructureChange`, then `setUpdate()` (only the latter when nothing was
   created nor removed, e.g. an internal connection).
-- `setStructureChange` purges the navigation history of entries whose state `refersTo` a removed object (every
-  equipment `NavigationState` implements it, by identity). Listeners then: `MainController` updates every search index
-  of the root network in place (`NetworkSearchIndex.applyStructureChange`) and closes the separate-window views of
-  removed objects (`SeparateWindows.closeRemoved`: detail views, container diagrams and tabs); `SubstationsController`
+- Listeners then: every tab's history forgets the removed objects, a tab showing one going back
+  ([windows.md](windows.md#history)); `NetworkJobs` updates every search index of the root network in place
+  (`NetworkSearchIndex.applyStructureChange`); `SubstationsController`
   rebuilds its tree keeping expansion and selection (or the closest remaining ancestor); `NetworksController` refreshes
   the statistics; editable tables reload their rows (see [Equipment tables](#equipment-tables)). Diagrams re-query on
   `updateProperty()`.
@@ -37,8 +36,8 @@ Pattern for "one row per equipment of a kind" tables (Loads, Generators, Lines, 
 2. `@FXML private void initialize()` calls `initializeTable()` first, then configures each column with a
    `TableColumnSupport.configure*Column(...)` factory and `setCellValueFactory`.
 3. Implement the hooks: `tableView()`, `searchBox()`, `searchKinds()`, `networkItems(network)`,
-   `voltageLevelsOf(item)`, `asOwnEntity(match)`, `nameColumn()`, `substationColumn()`, `voltageLevelColumn()`,
-   `ownNavigationEvent(item)`; override `disableContainerLinks()` only for equipment spanning two containers, and
+   `voltageLevelsOf(item)`, `asOwnEntity(match)`, `nameColumn()`, `substationColumn()`, `voltageLevelColumn()`;
+   override `disableContainerLinks()` only for equipment spanning two containers, and
    `creationItems(Container)` for the table's creations (see [Creation dialogs](#creation-dialogs-and-edit-menus)).
 4. Add a public `goToX(X)` that calls `goToItem(x)` for navigation restore.
 5. FXML: `VBox` root, optional `column-visibility-toolbar.fxml` include, `search-box.fxml` include, a `TableView`
@@ -179,7 +178,7 @@ the study's cached violations, never checks limits in a cell: see
 
 ## Equipment detail views
 
-Non-modal, all-fields view of one equipment (`…/ui/network/detail/`), one `AbstractEquipmentDetailController`
+All-fields page of one equipment (`…/ui/network/detail/`), one `AbstractEquipmentDetailController`
 subclass per equipment type (generators, batteries, loads, shunt and static var compensators, VSC/LCC converter
 stations, HVDC lines, lines, tie lines, boundary lines, two- and three-winding transformers, busbar sections, switches,
 substations, voltage levels, grounds, areas, overload management systems), all on the shared
@@ -187,10 +186,9 @@ substations, voltage levels, grounds, areas, overload management systems), all o
 `GeneratorDetailController` (injection), `TwoWindingsTransformerDetailController` (branch). Tested together by
 `EquipmentDetailViewsTest`.
 
-**Opening.** `EquipmentDetails.open(sceneModel, equipment)` (a no-op for an unsupported type) opens it as a tab of the
-latest separate window created, keyed by equipment id (see [windows.md](windows.md)); works from separate windows too,
-through `SceneModel.getDetailWindows()`; `EquipmentDetails.equipmentLink` links one to another. Add a type with a
-subclass and a `Kind` entry in `EquipmentDetails`. Entry points:
+**Opening.** It is the page of `routes().object(Page.EQUIPMENT, equipment)`, opened as any other
+([windows.md](windows.md#links)); `EquipmentDetails.equipmentLink` links one to another. Add a type with a subclass and a
+`Kind` entry in `EquipmentDetails`. Entry points:
 - every equipment table's name column info button (`TableColumnSupport.configureDetailNameColumn`, or
   `withDetailAndCopyButtons` around a container link for the substations and voltage levels tables);
 - the SLD/NAD toolbar info button for the shown substation or voltage level (`ContainerDiagram`);
@@ -199,14 +197,13 @@ subclass and a `Kind` entry in `EquipmentDetails`. Entry points:
   (details, HVDC line details for a converter station, go to / show in table);
 - in the NAD: a click on a branch (unless drawn as a half line, which centers beyond it) or an injection, and a
   right-click on a voltage level, branch or injection (details, single line diagrams, centering);
-- on the map, a click on a line, tie line or boundary line (a click on a substation opens its single line diagram in
-  the "Diagrams" window).
+- on the map, a click on a line, tie line or boundary line (a click on a substation opens its single line diagram).
 
 **What the base builds.**
 - The header (title, `linkedContainers()`: by default each of `substations()` followed by its voltage levels, then
   voltage levels without substation).
-- The main tab's general section: id (editable through IIDM's `setId`, the separate window's tab re-keyed with
-  `SeparateWindows.retarget`; nothing else referring to the old id is updated, e.g. contingencies), name, fictitious,
+- The main tab's general section: id (editable through IIDM's `setId`, every tab's history following with
+  `Routes.renamed`; nothing else referring to the old id is updated, e.g. contingencies), name, fictitious,
   equivalent (`Connectable` only), country (the distinct countries of `substations()`, by default the voltage levels'
   substations; not for a substation, whose country is editable in its own rows) and, when the root network has
   subnetworks, subnetwork (`Labels.networkLabel`, the equipment's parent network and its substations' ones minus the
@@ -261,7 +258,7 @@ generators and batteries (powsybl-core 7.5, local only), the target Q is the slo
 `VoltageRegulations.regulatingTargetQ` / `ownTargetQ` show it and `setRegulatingTargetQ` refuses editing it. The
 creation forms leave that mode out (no slope field).
 
-The selected network's details are not a separate view but the networks view's details pane (`NetworksController`):
+A network's details are not a separate view but the networks view's details pane (`NetworksController`):
 its fields (id and name editable, the id through IIDM's `setId`, for subnetworks too), then tabs reusing
 `ExtensionsPane` and `KeyValueTablePane` after the statistics.
 
@@ -274,10 +271,10 @@ usually needs:
 - **Search**: a `NetworkSearch.Kind`, its indexing in `NetworkSearchIndex`, and the views' kind sets
   (`SearchBoxController`).
 - **Table**: controller + FXML ([Equipment tables](#equipment-tables)), `EditLockTest.VIEWS`, an embedded tab in the
-  substations view (`SubstationsController`, `ContainerNavigationState.ContainerTab`) and the SLD's "show in table"
+  substations view (`SubstationsController`, `ContainerTab`) and the SLD's "show in table"
   (`ContainerDiagram`).
-- **Navigation**: `NavigationType`, `NavigationEvent.describe()`, a `NetworkNavigationState`, `MainController`
-  dispatch and `onX()`, the `main-view.fxml` menu item ([architecture.md](architecture.md#navigation)).
+- **Navigation**: a `Page`, its view in `Pages`, its title in `Routes.describe`, its **Tables** entry in
+  `WindowToolBarController` ([architecture.md](architecture.md#navigation)).
 - **Details**: an `AbstractEquipmentDetailController` subclass and its `EquipmentDetails.Kind`
   ([Equipment detail views](#equipment-detail-views)).
 - **Creation and removal**: a `network/edit` builder with plain JUnit tests, its dialog in `ui/network/edit`, its

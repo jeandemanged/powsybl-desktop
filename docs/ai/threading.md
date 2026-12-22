@@ -9,8 +9,8 @@ Paths `…/X.java` are relative to `src/main/java/com/powsybl/powsybldesktop/`.
    creating a `Task`.
 2. **UI and model updates happen on the FX thread** — in `setOnSucceeded` / `setOnFailed` / `setOnCancelled`
    handlers, or via `Platform.runLater` from threads that aren't a `Task` (`MapController`'s tile pool,
-   `AbstractNetworkTask`'s release, the security and sensitivity analyses' cancel paths in `MainController.onSecurityAnalysis` and
-   `onSensitivityAnalysis`).
+   `AbstractNetworkTask`'s release, the security and sensitivity analyses' cancel paths in `Computations.runSecurityAnalysis` and
+   `runSensitivityAnalysis`).
    `MainModel`, `NetworkStudy` and the sub-models are not thread-safe and are FX-thread only. `Platform.runLater` is
    also used on the FX thread to defer work until after the current event or layout pass.
 3. **IIDM is not thread-safe.** Any background job that reads or writes a *loaded* network is an
@@ -35,7 +35,7 @@ Paths `…/X.java` are relative to `src/main/java/com/powsybl/powsybldesktop/`.
 ## The busy lock
 
 - `MainModel.markBusy(network)` (returning an idempotent release action) / `NetworkStudy.busyProperty()` count running
-  jobs per root network; `MainModel.networkBusyProperty()` mirrors the selected network's study.
+  jobs per root network; `SceneModel.networkBusyProperty()` mirrors that of the tab's network.
 - While busy, the UI must not edit the network:
   - Tables with editable columns bind `TableView.editable` to `networkBusyProperty().not()`
     (`AbstractEquipmentTableController.setSceneModel`, `AbstractNetworkObjectTableController`, and the tables
@@ -45,7 +45,7 @@ Paths `…/X.java` are relative to `src/main/java/com/powsybl/powsybldesktop/`.
   - Structural edits (creations, removals, position edits) are refused by `NetworkChanges.apply` with a
     `main.networkBusy` error notification; the menus offering them (`EditMenus`, `TableEditActions`, the map's) are
     disabled.
-  - Starting a load flow, security or sensitivity analysis is refused by `MainController.refuseIfBusy`
+  - Starting a load flow, security or sensitivity analysis is refused by `Computations.refuseIfBusy`
     (`main.networkBusy`); saving or loading a study by `StudyCommands.refuseIfBusy`; diagram switch clicks by
     `ContainerDiagram.onSwitchClick`.
   - The networks view disables merge/detach and its network fields (id, name, case date, forecast).
@@ -56,7 +56,7 @@ Paths `…/X.java` are relative to `src/main/java/com/powsybl/powsybldesktop/`.
 
 ## Canonical patterns
 
-**Computation with notification** — `MainController.onLoadFlow`:
+**Computation with notification** — `Computations.runLoadFlow`:
 
 ```text
 check selection → use root network (never a subnetwork) → refuseIfBusy → copy parameters
@@ -99,7 +99,7 @@ registered on the `NetworkStudy` (`trackComputation`, `trackSearchIndexBuild`), 
 Controller-owned services are cancelled in the controller's `dispose()`.
 
 **Results arriving after removal**: success handlers check the network is still loaded before storing anything
-(see `MainController.ensureSearchIndex`, which closes an index whose network was removed meanwhile).
+(see `NetworkJobs.ensureSearchIndex`, which closes an index whose network was removed meanwhile).
 
 ## Testing background code
 

@@ -2,7 +2,7 @@
 
 Paths `…/X.java` are relative to `src/main/java/com/powsybl/powsybldesktop/`; FXML files sit in the mirrored
 resources package. Tables, editors and detail views: [editing.md](editing.md); diagrams and the map:
-[diagrams-and-map.md](diagrams-and-map.md); separate windows: [windows.md](windows.md).
+[diagrams-and-map.md](diagrams-and-map.md); windows, tabs, links and dialogs: [windows.md](windows.md).
 
 ## Screens: FXML + controller
 
@@ -24,8 +24,7 @@ resources package. Tables, editors and detail views: [editing.md](editing.md); d
   - `ui/network/tables/column-visibility-toolbar.fxml` → `ColumnVisibilityToolbarController.configure(List<ColumnGroup>)`.
   - `ui/diagram/diagram-pane.fxml` → `DiagramPaneController` (WebView diagram viewport).
   - Equipment table views themselves, included in `ui/network/substations-view.fxml` as `*Embedded` tabs.
-- Load views with `new FXMLLoader(url, Messages.bundle())`. For center views, `MainController.ensureController`
-  already does it; for separate windows, `SeparateWindows.load`.
+- Load views with `new FXMLLoader(url, Messages.bundle())`. For pages, `Pages` already does it.
 - Canonical simple screen: `…/ui/network/tables/LoadsController.java` + `loads-view.fxml`. Canonical complex screens:
   `…/ui/network/SubstationsController.java`, `…/ui/network/NetworksController.java`.
 
@@ -76,24 +75,14 @@ resources package. Tables, editors and detail views: [editing.md](editing.md); d
 - Enum display text is provided by overriding `toString()` with `Messages.get(...)` (e.g. `GroupingMode` in
   `SubstationsController`).
 
-## Dialogs and secondary windows
+## Dialogs
 
-- **Code-built modal dialogs**: a `final` class with a private constructor and a static `show(Window owner, ...)`
-  method building a `javafx.scene.control.Dialog` in code: `initOwner(owner)`, `initModality(Modality.WINDOW_MODAL)`,
-  title from `Messages`, content set on the `DialogPane`, `ButtonType.CLOSE` (or a result converter),
-  `showAndWait()`. Package-private when used from its own package (`…/ui/network/tables/GeographicalTagsDialog.java`,
-  the simplest; `…/ui/network/DropImportDialog.java`, returning a result via `setResultConverter`), public when shared
-  (`CreateDialog`, `TerminalPickerDialog`, which embeds the search box FXML). Edits inside these dialogs write to the
-  IIDM object directly and use the same error/flash helpers as tables. Exceptions: `…/ui/form/RemovalDialog.java`
-  exposes `confirmThenRemove` (an `Alert`, then the removal), and `…/ui/form/ElementPickerDialog.java` is a
-  `Dialog` subclass (same owner and modality) so that its test can reach its controls.
-- **FXML secondary windows** opened by `MainController`: memory (`onMemory`): load with `Messages.bundle()`, add
-  `styles.css` to the root, `initOwner(main window)`, set the app icon (`logo.png`), dispose the controller in
-  `setOnHidden`, and close it in `MainController.dispose()`. About (`onAbout`) is an FXML content inside a `Dialog`.
-- **Views in separate windows**: see [windows.md](windows.md). Parameters are a center view that can also be opened
-  there.
-- Confirmations and error details use `javafx.scene.control.Alert` directly (e.g. `NetworksController`,
-  `ParametersController.onReset`).
+- Dialogs are `ui/window/TabDialog`s, shown in their tab: see [windows.md](windows.md#dialogs) for the rules.
+- A form is a `final` class with a static `show(SceneModel sceneModel, ...)` returning the dialog shown, for its caller
+  to add `onResult` (`…/ui/network/DropImportDialog.java`; `CreateDialog` for creations), or a `TabDialog` subclass when
+  its test reaches its controls (`…/ui/form/ElementPickerDialog.java`).
+- Only the content and buttons of its `DialogPane` are shown: the title is the `TabDialog`'s, and there is no header,
+  graphic nor expandable content.
 - Inline forms inside a view (contingency list forms) are FXML sub-controllers swapped in by the parent controller
   (`ui/contingency/CriterionListFormController`, `DefaultContingencyListFormController`).
 
@@ -101,7 +90,7 @@ resources package. Tables, editors and detail views: [editing.md](editing.md); d
 
 - The look is an [AtlantaFX](https://github.com/mkpaz/atlantafx) theme (`atlantafx-base`), picked in the **Theme**
   menu: `…/ui/theme/AppTheme.java` sets it as the JavaFX user agent stylesheet (`Application.setUserAgentStylesheet`),
-  so a change applies at once to every window, dialog and popup, with no shell reload; `MainApplication` applies the
+  so a change applies at once to every window and popup, with no reload; `MainApplication` applies the
   persisted one at startup, and `AbstractHeadlessApplicationTest` (`@BeforeAll`, on the FX thread) the default one for
   every UI test. A test measuring rows or sizes loads `styles.css` too, as the app does. Modena is
   not used, so its looked-up colors (`-fx-base`, `-fx-accent`, `-fx-control-inner-background`, `CHART_COLOR_n`...)
@@ -118,15 +107,14 @@ resources package. Tables, editors and detail views: [editing.md](editing.md); d
   (AtlantaFX's `dense` values: 2em rows; lists include the combo box popups and the pickers' checklists), and toolbar buttons and separators are compacted so that the main toolbar fits a usual
   window width. In-cell editors (`.table-cell .text-field`/`.choice-box`) are drawn as bordered fields, which the
   themes make transparent, so that editable cells stand out; the edit flashes are an outline around a tint. It
-  lifts the themes' 600px maximum width of dialogs, except alerts: a dialog opens as wide as its content asks; one
-  holding a table or long text is also `setResizable(true)` (a JavaFX dialog is not by default). Its
+  lifts the themes' 600px maximum width of dialogs, except confirmations and errors: a dialog is as wide as its content asks, within its tab. Its
   `.root` maps the few Modena variables ControlsFX's stylesheets use to theme colors.
 - Code that mimics a theme's metrics (`FullRowMenuItems`' padding copies the AtlantaFX `.menu-item` padding) must
   follow it on an AtlantaFX upgrade; `TableAutoFitLimiter.fitSample` measures its sample inside a `table-row-cell`
   so that the theme's cell padding (`.table-row-cell > .table-cell`) applies.
-- One global stylesheet, `src/main/resources/com/powsybl/powsybldesktop/styles.css`, added to the main scene, to
-  each separate window and secondary window, to the notification overlay popup, to the `SearchableCheckComboBox`
-  popup and to the splash screen. Dialogs owned by a window (`dialog.initOwner(...)`) and popups (tooltips, context
+- One global stylesheet, `src/main/resources/com/powsybl/powsybldesktop/styles.css`, added to
+  each window, to the notification overlay popup, to the `SearchableCheckComboBox`
+  popup and to the splash screen. Popups (tooltips, context
   menus) inherit it from their owner's scene; a window or popup with no owner scene must add it itself.
 - No inline styles (`setStyle(...)` / FXML `style="..."`): add a style class to `styles.css`, in the matching section
   (generic, tables, status markers, then one section per view), with a short comment saying where it is used and why,

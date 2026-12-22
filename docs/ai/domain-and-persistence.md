@@ -23,9 +23,9 @@ Maven cache may contain unrelated versions.
 
 ## Networks and subnetworks
 
-- `MainModel.getNetworks()` contains **root** networks only. The selected network (`MainModel.getNetwork()`) may be a
+- `MainModel.getNetworks()` contains **root** networks only. A tab's network (`SceneModel.getNetwork()`) may be a
   subnetwork; `network.getNetwork()` gives its root. `MainModel.getStudy(n)` accepts either.
-- Navigation states hold the equipment's own network (`getParentNetwork()`). `MainController.networkToSelect` keeps
+- Routes name the equipment's own network (`getParentNetwork()`). `SceneModel.inNetworkToShow` keeps
   the user's selection within a root network: a selected subnetwork stays selected for its own equipment, a root network
   selected by the user stays selected for its subnetworks' equipment. Only equipment held by the root network (e.g. a
   tie line between subnetworks, which a subnetwork's views don't list) selects the root network, left again for the
@@ -35,17 +35,17 @@ Maven cache may contain unrelated versions.
   powsybl checks each network only as it merges it, so a failure leaves the networks merged before it emptied and
   unusable (a later merge of them throws an NPE in `detachDcTopologyModel`).
 - Detaching is done in `NetworksController` and goes through `MainModel.detachSubnetworks`, which
-  drops navigation entries, search indexes and map views referring to the detached subnetworks (the subnetwork object is
+  drops search indexes and map views referring to the detached subnetworks (the subnetwork object is
   left empty by `Subnetwork.detach()`).
 - Load flow, security and sensitivity analysis always run on the **root** network (a subnetwork-scoped run would ignore tie lines
-  to the rest of the merged network) — see the comment in `MainController.onLoadFlow`.
+  to the rest of the merged network) — see the comment in `Computations.runLoadFlow`.
 - Results are stored per root network in `NetworkStudy` (`setLoadFlowResult`, `setSecurityAnalysisResult`,
   `setSensitivityAnalysisResult` with the matrices and AC/DC it was computed with, which the result doesn't hold). The
   network itself carries the solved values (P/Q/I...) written by the load flow; views re-read them on
   `updateProperty()`.
 - Limit violations (`violations/NetworkViolations`: current, active and apparent power limits of branches,
   three-winding transformers and unpaired boundary lines, plus bus voltages) are computed off the FX thread once per
-  loaded root network (`MainController.computeViolations`), after each load flow run (in its task) and on every change
+  loaded root network (`NetworkJobs.computeViolations`), after each load flow run (in its task) and on every change
   of the enabled limit scalings, then cached in `NetworkStudy.setViolations`, with every equipment's loading
   (percentage of its scaled permanent limits, violated or not). Edits don't recompute them. Every violation indication
   (Violations view, the equipment tables' "Loading" and "Voltage Range" columns) reads this cache; never check limits
@@ -90,7 +90,7 @@ Maven cache may contain unrelated versions.
   mirrors Open Load Flow 3.0.2's lookups and PowSyBl's `SensitivityFactor.resolveBusId` (a bus voltage function's id
   is a bus view bus or what `IdBasedBusRef` resolves to one); `SensitivityElementsTest` runs Open Load Flow on every
   kind of element of three networks to check it. Unknown branch parameter and pilot point variables, merely skipped
-  by Open Load Flow, are refused too. `MainController.onSensitivityAnalysis` runs the matrices against the enabled
+  by Open Load Flow, are refused too. `Computations.runSensitivityAnalysis` runs the matrices against the enabled
   contingency lists, after refusing when the study has no matrices, or with every reason
   (`SensitivityAnalysisRun.problems`: unsupported kinds,
   ineligible elements, unknown variable sets or contingency, invalid variable set members) rather than letting Open
@@ -128,7 +128,7 @@ Maven cache may contain unrelated versions.
   parameters missing for `MIN_COST`, HVDC AC emulation, the PST model with elementary action limits, curative usage
   limits, FastRAO's single curative instant, and the CRAC's elements missing from the network (edited since the import):
   update it on an OpenRAO upgrade.
-  `MainController.onRao` (**Run** > **Remedial Action Optimization**) runs the study's CRAC (`NetworkStudy.cracProperty()`)
+  `Computations.runRao` (**Run** > **Remedial Action Optimization**) runs the study's CRAC (`NetworkStudy.cracProperty()`)
   after refusing when there is none, or with every `problems` reason (checked on the FX thread: lookups only, on the
   study's CRAC that edits may change meanwhile); a CRAC no longer reading against the network fails the run with
   `RaoRun.CracNotReadableException` (`compute`'s copy fails), told by an error notification; the result is kept with the run's CRAC copy it refers to and AC/DC
@@ -252,8 +252,8 @@ Maven cache may contain unrelated versions.
   contingencies on their own first, then adds the invalid ones: deduplicating them all together would rename a valid
   contingency whose id an invalid one took first, unlike the analysis (given the valid ones only).
 - The sensitivity analysis refuses factors Open Load Flow would fail on (`SensitivityAnalysisRun.problems`) in its
-  task, before running (`SensitivityAnalysisRun.UnsupportedFactorsException`, shown in an alert by
-  `MainController.onSensitivityAnalysis`), not on the FX thread before starting it: the check needs the contingencies,
+  task, before running (`SensitivityAnalysisRun.UnsupportedFactorsException`, shown in a dialog by
+  `Computations.runSensitivityAnalysis`), not on the FX thread before starting it: the check needs the contingencies,
   seconds to evaluate on a large network.
 - Explicit lists pick elements from the network with `ElementPickerDialog` over `ContingencyElements.candidates`, as
   the CRAC view's `ContingencyForm` does; `ContingencyElements.element` gives the element of the picked object's type.
@@ -276,7 +276,7 @@ Maven cache may contain unrelated versions.
   immutable. The ordered list lives in `NetworkStudy.getLimitScalings()` with identity-keyed enabled flags
   (`limitScalingEnabledProperty`, `transferLimitScalingEnabled`), like the contingency lists. Order matters: of
   several scalings matching a limit, `AbstractLimitsScaler` keeps the last one. `limitScalingsRevisionProperty()` is
-  bumped on any change of the list or of a flag; `MainController` recomputes the violations on it. A computation
+  bumped on any change of the list or of a flag; `NetworkJobs` recomputes the violations on it. A computation
   request while the network is busy (load flow, the previous computation) waits for it to be free, requests
   meanwhile coalescing (`pendingViolations`).
 - `…/limitscaling/LimitScalings.limitsComputer(scalings[, contingencyId])` wraps a `DefaultLimitScalingsApplier`.
@@ -299,7 +299,7 @@ Maven cache may contain unrelated versions.
 - Open Load Flow 3.0.2 (`LimitScalingManager.isSupported`, private) skips unsupported scalings with a log line only,
   ignores the countries of `IdentifiableCriterion`s and throws on one without nominal voltage criterion.
   `…/limitscaling/OlfLimitScalingSupport` mirrors these rules (`APPLIED`, `PARTIALLY_APPLIED`, `NOT_APPLIED`, `FAILS`):
-  never hide them. The editor shows them per scaling and in its toolbar, `MainController.onSecurityAnalysis` asks to
+  never hide them. The editor shows them per scaling and in its toolbar, `Computations.runSecurityAnalysis` asks to
   confirm (refuses on `FAILS`), the report gets a warning per scaling, the results view a message.
   `OlfLimitScalingSupportTest` runs Open Load Flow on each rule: update both on an Open Load Flow upgrade.
 - An `IdentifiableCriterion` needs a country or a nominal voltage criterion (its constructors require them non-null).
@@ -312,9 +312,9 @@ Maven cache may contain unrelated versions.
 ## Search
 
 - `…/search/NetworkSearchIndex.java`: in-memory Lucene index per (sub)network, built in the background by
-  `MainController.ensureSearchIndex` on network selection and cached in the `NetworkStudy`. Kept current in place:
+  `NetworkJobs.ensureSearchIndex` once a tab shows the network, and cached in the `NetworkStudy`. Kept current in place:
   structure changes update every index of the root network (`applyStructureChange`); on `updateProperty()`, the
-  selected network's index re-indexes its bus-view buses (`refreshBuses`), only the updated voltage level's when
+  indexes of the networks shown in tabs re-index their bus-view buses (`refreshBuses`), only the updated voltage level's when
   `setUpdate(voltageLevel)` named one. An id or name change (`Identifiable.setId`/`setName`) is re-indexed with
   `applyRename(network, identifiable, oldId)`, which swaps that one document; the detail view's id and name
   fields (`AbstractEquipmentDetailController.updateSearchIndexes`) call it on every index of the root network.
@@ -342,7 +342,7 @@ Maven cache may contain unrelated versions.
   basemap, hidden base voltages, shown violation layers and whether flows are shown, the network area diagram's
   keeping positions when centering, logs level filter and sort order, reports severity filter, whether creation
   dialogs then open the created object's details, whether exiting with networks loaded asks for confirmation
-  (`MainController.confirmExit`, used by both File > Exit and the main window's close request), decimals).
+  (`Browser.exit`, used by both **Exit** and closing the last window), decimals).
 - They are **edited in place** by the parameter tabs (two-way binding, no DTO). After an edit, a form calls its
   `onChange` hook, which bumps `ParametersModel.parametersChanged()` (and `sldParametersChanged()` /
   `nadParametersChanged()` for diagrams, so the displayed diagram re-renders).
@@ -434,7 +434,7 @@ listed explicitly in the packaging scripts since jdeps can't see it), so these s
 - `…/core/RecentStudies.java` (`MainModel.getRecentStudies()`) is the observable list of the last 10 studies saved or
   loaded successfully, most recent first, by normalized absolute path. Only the instance `MainApplication` creates
   (`RecentStudies.persisted()`) reads and writes the Java Preferences; `new MainModel()` gets an in-memory one, so that
-  tests neither show nor change the developer's list. File > Recent Studies (`MainController.updateRecentStudiesMenu`)
+  tests neither show nor change the developer's list. File > Recent Studies (`WindowToolBarController`)
   and the links of the networks view's empty state (`NetworksController.updateRecentStudies`) call
   `StudyCommands.loadRecent`: the load flow above without the file chooser, a file that no longer exists being removed
   from the list with an error notification. The empty state pane is `pickOnBounds="false"` rather than mouse

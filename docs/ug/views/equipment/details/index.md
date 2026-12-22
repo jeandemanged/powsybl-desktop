@@ -1,8 +1,8 @@
 # Equipment details
 
 An equipment detail view shows, and lets you edit, every attribute of one equipment as PowSyBl holds it, including
-those the [Equipment tables](../tables/index.md) don't show. Detail views open in a separate window, as a tab of the latest
-window opened (or of a new window if none is open), from:
+those the [Equipment tables](../tables/index.md) don't show. Open them, as any view (see
+[General usage](../../../general/index.md#opening-a-view)), from:
 
 - the **Details** button (information icon) next to the name in the equipment tables (all but **Buses** and
   **Voltage Angle Limits**);
@@ -16,8 +16,6 @@ window opened (or of a new window if none is open), from:
 - the [Map](../../diagrams/map.md): a click on a line, tie line or boundary line;
 - a creation dialog, when **Open the details after creation** is checked;
 - links inside another detail view (a voltage level's substation, a converter station's HVDC line...).
-
-Opening the details of an equipment already shown brings its tab to the front.
 
 Detail views exist for generators, batteries, loads, shunt and static var compensators, VSC and LCC converter
 stations, HVDC lines, lines, tie lines, boundary lines, two- and three-winding transformers, busbar sections,

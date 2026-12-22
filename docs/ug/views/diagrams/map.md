@@ -1,8 +1,7 @@
 # Map
 
 The Map view draws the substations and lines of the selected network on a geographical map, from the substation and
-line positions held by the network. Open it with the **Map** button of the main toolbar; drag that button out of the
-main window to open the map in a separate window.
+line positions held by the network. Open it with the **Map** button of the main toolbar.
 
 ## Content
 
@@ -17,7 +16,7 @@ main window to open the map in a separate window.
   **Positions: N substations without position, M lines without route** panel, collapsed by default.
 - Top right: the basemap choice, **Offline** (country borders drawn by the application, no internet access needed)
   or **OpenStreetMap** (needs internet access; **No internet connection: OpenStreetMap tiles cannot be loaded** is
-  shown otherwise), and the **Open in new window** button.
+  shown otherwise).
 - Below it, the **Voltage ranges** box: one checkbox per base voltage range of the single line diagrams (a range in
   kV, the highest one reading "and above"), with **Check all** and **Check none**.
 - Below it, the **Violations** box: **Base case flow violations**, **Base case voltage violations**,
@@ -55,8 +54,7 @@ main window to open the map in a separate window.
 
     ![Flow chevrons around a substation after a load flow](../../_generated/images/map-flows-close-up.png)
 
-The map view (center and zoom) is remembered per network and restored when coming back to the map. In a separate
-window, the map follows the network selected in the main window.
+The map view (center and zoom) is remembered per network and restored when coming back to the map.
 
 ## What you can do
 
@@ -82,7 +80,8 @@ The basemap, the hidden voltage ranges, the shown violations and **Show flows** 
 
 ### Open diagrams and details
 
-- Click a substation to open its single line diagram in a separate window.
+- Click a substation to open its single line diagram. As any link, Ctrl+click it to open the diagram in a new tab, and
+  Shift+click it for a new window.
 - Click a line, tie line or boundary line to open its [Equipment details](../equipment/details/index.md).
 - Click a warning bubble to open what it marks, as a click on it does.
 - Right-click a substation for **Single line diagram of** the substation or of each of its voltage levels.
