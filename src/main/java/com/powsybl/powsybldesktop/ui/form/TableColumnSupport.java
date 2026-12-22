@@ -42,7 +42,6 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Polygon;
-import javafx.stage.Window;
 import javafx.util.Callback;
 import javafx.util.Duration;
 import javafx.util.StringConverter;
@@ -327,13 +326,13 @@ public final class TableColumnSupport {
     }
 
     // Shared by the Lines/TieLines/Transformers/BoundaryLines "Loading" columns, the Violations view and
-    // FlowViolationsDialog: the loading (percentage of the permanent limit) as a LoadingBar, orange/red when violated,
-    // green otherwise, with the violation's acceptable duration in minutes, plus an info button opening onInfoClick if
+    // flow violations page: the loading (percentage of the permanent limit) as a LoadingBar, orange/red when violated,
+    // green otherwise, with the violation's acceptable duration in minutes, plus an info button, a link to openDetails, if
     // not null. Sorts most severe first.
     public static <S> void configureLoadingColumn(TableColumn<S, Loading> column, Function<S, Loading> loadingGetter,
-                                           Supplier<GuiParameters> guiParameters, BiConsumer<Window, S> onInfoClick) {
+                                           Supplier<GuiParameters> guiParameters, BiConsumer<S, OpenTarget> openDetails) {
         column.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(loadingGetter.apply(cellData.getValue())));
-        column.setCellFactory(_ -> new LoadingTableCell<>(guiParameters, onInfoClick));
+        column.setCellFactory(_ -> new LoadingTableCell<>(guiParameters, openDetails));
         column.setComparator(missingLast(column, Objects::isNull));
     }
 
@@ -343,19 +342,18 @@ public final class TableColumnSupport {
         private final Label label = new Label();
         private final HBox box = new HBox(6);
 
-        LoadingTableCell(Supplier<GuiParameters> guiParameters, BiConsumer<Window, S> onInfoClick) {
+        LoadingTableCell(Supplier<GuiParameters> guiParameters, BiConsumer<S, OpenTarget> openDetails) {
             this.guiParameters = guiParameters;
             box.setAlignment(Pos.CENTER_LEFT);
-            if (onInfoClick != null) {
+            if (openDetails != null) {
                 Button infoButton = new Button();
                 infoButton.setGraphic(new FontIcon("mdi2i-information-outline"));
                 infoButton.getStyleClass().add("icon-button");
                 infoButton.setTooltip(new Tooltip(Messages.get("violations.details")));
-                // a read-only popup: unlike configureInfoButtonColumn's, not disabled while the network is busy
-                infoButton.setOnAction(_ -> {
+                Links.install(infoButton, target -> {
                     S row = getTableRow() == null ? null : getTableRow().getItem();
                     if (row != null) {
-                        onInfoClick.accept(infoButton.getScene().getWindow(), row);
+                        openDetails.accept(row, target);
                     }
                 });
                 box.getChildren().add(infoButton);

@@ -23,10 +23,10 @@ import com.powsybl.powsybldesktop.notification.NotificationStatus;
 import com.powsybl.powsybldesktop.ui.controls.DateTimePicker;
 import com.powsybl.powsybldesktop.ui.network.NetworksController.ImportChoice;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.DialogLayer;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
-import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -54,7 +54,6 @@ import javafx.util.Pair;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.testfx.util.WaitForAsyncUtils;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -95,7 +94,9 @@ class NetworksControllerTest extends AbstractHeadlessApplicationTest {
         mainModel.addNetwork(ieee118);
         controller.setSceneModel(sceneModel);
 
-        stage.setScene(new Scene(root));
+        DialogLayer layer = new DialogLayer(sceneModel);
+        layer.setPage(root);
+        stage.setScene(new Scene(layer));
         stage.show();
     }
 
@@ -533,12 +534,12 @@ class NetworksControllerTest extends AbstractHeadlessApplicationTest {
 
         Button mergeButton = lookup("#mergeButton").queryButton();
         assertFalse(mergeButton.isDisabled());
-        // fired asynchronously: clickOn didn't reach the toolbar button headlessly, and the alert's showAndWait would block interact()
-        Platform.runLater(mergeButton::fire);
-        WaitForAsyncUtils.waitForFxEvents();
+        // clickOn didn't reach the toolbar button headlessly
+        interact(mergeButton::fire);
 
         DialogPane dialogPane = lookup(".dialog-pane").queryAs(DialogPane.class);
-        assertTrue(dialogPane.getHeaderText().startsWith("Cannot merge"), dialogPane.getHeaderText());
+        String title = lookup(".tab-dialog-title").queryAs(Label.class).getText();
+        assertTrue(title.startsWith("Cannot merge"), title);
         clickOn(dialogPane.lookupButton(ButtonType.OK));
         assertEquals(List.of(ieee14, ieee118), mainModel.getNetworks());
         assertEquals(ieee14Buses, ieee14.getBusBreakerView().getBusStream().toList().size());

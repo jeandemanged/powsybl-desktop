@@ -149,7 +149,7 @@ class ContainerAreaDiagramTest extends AbstractHeadlessApplicationTest {
                 "document.getElementById('" + id + "').dispatchEvent(new MouseEvent('mouseover', {bubbles: true})); document.body.style.cursor")).get();
     }
 
-    // its details, which open in a separate window, not available here
+    // its details, which open as a page, not available here
     @Test
     void aLineIsClickable() throws Exception {
         DiagramMetadata metadata = showAreaDiagramOf("S2VL1");

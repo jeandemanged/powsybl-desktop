@@ -14,19 +14,16 @@ import com.powsybl.iidm.network.TopologyKind;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.network.edit.Containers;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.DialogLayer;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
-import javafx.application.Platform;
-import javafx.geometry.Rectangle2D;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
 import javafx.scene.layout.StackPane;
-import javafx.stage.Screen;
 import javafx.stage.Stage;
-import org.testfx.util.WaitForAsyncUtils;
 
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -43,12 +40,9 @@ abstract class AbstractCreationDialogTest extends AbstractHeadlessApplicationTes
     @Override
     public void start(Stage stage) {
         this.stage = stage;
-        stage.setScene(new Scene(new StackPane(), 200, 200));
+        // room for the dialogs, shown in it
+        stage.setScene(new Scene(new StackPane(), 950, 900));
         stage.show();
-        // dialogs are centered on it: they must fit the headless screen (blitting outside fails)
-        Rectangle2D screen = Screen.getPrimary().getBounds();
-        stage.setX((screen.getWidth() - stage.getWidth()) / 2);
-        stage.setY((screen.getHeight() - stage.getHeight()) / 2);
     }
 
     // two node breaker voltage levels of 2 parallel busbars in one substation, and a third, bus breaker one
@@ -71,23 +65,29 @@ abstract class AbstractCreationDialogTest extends AbstractHeadlessApplicationTes
     }
 
     /**
+     * Shows the dialogs of {@code sceneModel}.
+     */
+    protected void show(SceneModel sceneModel) {
+        interact(() -> stage.getScene().setRoot(new DialogLayer(sceneModel)));
+    }
+
+    /**
      * Opens the dialog, lets {@code fill} change its fields, confirms it, and returns what it created - null if it
      * stayed open.
      */
-    protected <T> T openAndConfirm(Function<SceneModel, Optional<T>> open, Network network, Consumer<DialogPane> fill) {
+    protected <T> T openAndConfirm(Function<SceneModel, TabDialog<T>> open, Network network, Consumer<DialogPane> fill) {
         SceneModel sceneModel = sceneModel(network);
-        AtomicReference<Optional<T>> created = new AtomicReference<>();
-        Platform.runLater(() -> created.set(open.apply(sceneModel)));
-        WaitForAsyncUtils.waitForFxEvents();
-        DialogPane dialogPane = lookup(".dialog-pane").queryAs(DialogPane.class);
+        show(sceneModel);
+        AtomicReference<TabDialog<T>> dialog = new AtomicReference<>();
+        interact(() -> dialog.set(open.apply(sceneModel)));
+        DialogPane dialogPane = dialog.get().getDialogPane();
         interact(() -> fill.accept(dialogPane));
         // fired rather than clicked: an error popup may cover the button
         interact(() -> ((Button) dialogPane.lookupButton(ButtonType.OK)).fire());
-        WaitForAsyncUtils.waitForFxEvents();
-        return created.get() == null ? null : created.get().orElse(null);
+        return dialog.get().getResult();
     }
 
-    protected <T> T openAndConfirm(Function<SceneModel, Optional<T>> open, Network network) {
+    protected <T> T openAndConfirm(Function<SceneModel, TabDialog<T>> open, Network network) {
         return openAndConfirm(open, network, _ -> { });
     }
 }

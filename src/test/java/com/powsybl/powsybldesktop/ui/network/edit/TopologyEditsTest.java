@@ -49,7 +49,7 @@ class TopologyEditsTest extends AbstractCreationDialogTest {
     void sectionsAreAddedOnEveryParallelBusbar() {
         Network network = network();
 
-        openAndConfirm(sceneModel -> TopologyEdits.newBusbarSections(sceneModel, stage, network.getBusbarSection("VL400_1_1")), network);
+        openAndConfirm(sceneModel -> TopologyEdits.newBusbarSections(sceneModel, network.getBusbarSection("VL400_1_1")), network);
 
         VoltageLevel voltageLevel = network.getVoltageLevel("VL400");
         assertEquals(4, voltageLevel.getNodeBreakerView().getBusbarSectionCount());
@@ -62,7 +62,7 @@ class TopologyEditsTest extends AbstractCreationDialogTest {
         Network network = network();
         VoltageLevel voltageLevel = network.getVoltageLevel("VL400");
 
-        BusbarSection busbarSection = openAndConfirm(sceneModel -> TopologyEdits.newBusbarSection(sceneModel, stage, voltageLevel), network,
+        BusbarSection busbarSection = openAndConfirm(sceneModel -> TopologyEdits.newBusbarSection(sceneModel, voltageLevel), network,
                 dialogPane -> {
                     from(dialogPane).lookup(".text-field").nth(3).queryAs(TextField.class).setText("3");
                     from(dialogPane).lookup(".text-field").nth(4).queryAs(TextField.class).setText("1");
@@ -76,10 +76,10 @@ class TopologyEditsTest extends AbstractCreationDialogTest {
     void couplingDeviceBetweenTwoBuses() {
         Network network = network();
         VoltageLevel voltageLevel = network.getVoltageLevel("VL63");
-        Bus bus = openAndConfirm(sceneModel -> TopologyEdits.newBus(sceneModel, stage, voltageLevel), network);
+        Bus bus = openAndConfirm(sceneModel -> TopologyEdits.newBus(sceneModel, voltageLevel), network);
         assertNotNull(bus);
 
-        openAndConfirm(sceneModel -> TopologyEdits.newCouplingDevice(sceneModel, stage, voltageLevel, null), network);
+        openAndConfirm(sceneModel -> TopologyEdits.newCouplingDevice(sceneModel, voltageLevel, null), network);
 
         assertEquals(1, voltageLevel.getBusBreakerView().getSwitchCount());
     }
@@ -90,8 +90,8 @@ class TopologyEditsTest extends AbstractCreationDialogTest {
         VoltageLevel voltageLevel = network.getVoltageLevel("VL225");
         int node = network.getBusbarSection("VL225_1_1").getTerminal().getNodeBreakerView().getNode();
 
-        Switch aSwitch = openAndConfirm(sceneModel -> TopologyEdits.newSwitch(sceneModel, stage, voltageLevel, node), network);
-        openAndConfirm(sceneModel -> TopologyEdits.newInternalConnection(sceneModel, stage, voltageLevel, null), network);
+        Switch aSwitch = openAndConfirm(sceneModel -> TopologyEdits.newSwitch(sceneModel, voltageLevel, node), network);
+        openAndConfirm(sceneModel -> TopologyEdits.newInternalConnection(sceneModel, voltageLevel, null), network);
 
         assertEquals(SwitchKind.BREAKER, aSwitch.getKind());
         assertEquals(node, voltageLevel.getNodeBreakerView().getNode1(aSwitch.getId()));
@@ -102,7 +102,7 @@ class TopologyEditsTest extends AbstractCreationDialogTest {
     void busbarSectionGoesToTheChosenVoltageLevel() {
         Network network = network();
 
-        BusbarSection busbarSection = openAndConfirm(sceneModel -> TopologyEdits.newBusbarSection(sceneModel, stage, network.getVoltageLevel("VL400"), true),
+        BusbarSection busbarSection = openAndConfirm(sceneModel -> TopologyEdits.newBusbarSection(sceneModel, network.getVoltageLevel("VL400"), true),
                 network, dialogPane -> {
                     // node breaker voltage levels only
                     ComboBox<VoltageLevel> voltageLevels = from(dialogPane)
@@ -123,7 +123,7 @@ class TopologyEditsTest extends AbstractCreationDialogTest {
                 .withBusOrBusbarSectionId("VL400_1_1").withInjectionPositionOrder(1).build());
         Load load = network.getLoad("LD");
 
-        openAndConfirm(sceneModel -> TopologyEdits.moveFeeder(sceneModel, stage, load), network, dialogPane -> {
+        openAndConfirm(sceneModel -> TopologyEdits.moveFeeder(sceneModel, load), network, dialogPane -> {
             ComboBox<VoltageLevel> voltageLevels = from(dialogPane)
                     .lookup((ComboBox<?> box) -> box.getItems().contains(network.getVoltageLevel("VL63"))).query();
             voltageLevels.setValue(network.getVoltageLevel("VL63"));
@@ -137,7 +137,7 @@ class TopologyEditsTest extends AbstractCreationDialogTest {
         Network network = network();
         addLine(network);
 
-        openAndConfirm(sceneModel -> LineEdits.tapLine(sceneModel, stage, network.getLine("L")), network);
+        openAndConfirm(sceneModel -> LineEdits.tapLine(sceneModel, network.getLine("L")), network);
 
         assertNull(network.getLine("L"));
         assertNotNull(network.getLine("L_1"));
@@ -146,7 +146,7 @@ class TopologyEditsTest extends AbstractCreationDialogTest {
         assertNotNull(tap);
         assertEquals("VL63", tap.getTerminal2().getVoltageLevel().getId());
 
-        openAndConfirm(sceneModel -> LineEdits.revertTapLine(sceneModel, stage, network, network.getLine("L_1")), network);
+        openAndConfirm(sceneModel -> LineEdits.revertTapLine(sceneModel, network, network.getLine("L_1")), network);
 
         assertEquals(1, network.getLineCount());
         assertNull(network.getVoltageLevel("L_VL"));
@@ -157,12 +157,12 @@ class TopologyEditsTest extends AbstractCreationDialogTest {
         Network network = network();
         addLine(network);
 
-        openAndConfirm(sceneModel -> LineEdits.connectVoltageLevelOnLine(sceneModel, stage, network.getLine("L")), network);
+        openAndConfirm(sceneModel -> LineEdits.connectVoltageLevelOnLine(sceneModel, network.getLine("L")), network);
 
         assertEquals("VL63", network.getLine("L_1").getTerminal2().getVoltageLevel().getId());
         assertEquals("VL63", network.getLine("L_2").getTerminal1().getVoltageLevel().getId());
 
-        openAndConfirm(sceneModel -> LineEdits.revertConnectVoltageLevelOnLine(sceneModel, stage, network, network.getLine("L_1")), network);
+        openAndConfirm(sceneModel -> LineEdits.revertConnectVoltageLevelOnLine(sceneModel, network, network.getLine("L_1")), network);
 
         assertEquals(1, network.getLineCount());
     }

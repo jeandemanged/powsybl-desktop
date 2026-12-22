@@ -85,7 +85,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -354,9 +353,9 @@ public class SensitivityFactorsController extends AbstractDisposableController i
 
         ChoiceBox<SensitivityFunctionType> functionTypeBox = choiceBox(SensitivityFunctionType.values(), SensitivityTexts::function, matrix.functionType());
         ElementList functions = new ElementList(Messages.get("sensitivityFactors.matrix.functions"), matrix.functionIds(), this::elementName,
-                (title, present) -> {
+                (title, present, onPicked) -> {
                     SensitivityFunctionType type = current[0].functionType();
-                    return pickFromNetwork(title, target -> SensitivityElements.candidates(target, type), present);
+                    pickFromNetwork(title, target -> SensitivityElements.candidates(target, type), present, onPicked);
                 },
                 ids -> update.accept(current[0].withFunctions(current[0].functionType(), ids)));
         functionTypeBox.valueProperty().addListener((_, _, type) -> update.accept(current[0].withFunctions(type, current[0].functionIds())));
@@ -366,13 +365,14 @@ public class SensitivityFactorsController extends AbstractDisposableController i
         variableSetBox.setSelected(matrix.variableSet());
         ElementList variables = new ElementList(Messages.get("sensitivityFactors.matrix.variables"), matrix.variableIds(),
                 id -> current[0].variableSet() ? id : elementName(id),
-                (title, present) -> {
+                (title, present, onPicked) -> {
                     if (current[0].variableSet()) {
                         // the study's variable sets: read on the FX thread
-                        return pick(title, variableSetCandidates(), present);
+                        pick(title, variableSetCandidates(), present, onPicked);
+                        return;
                     }
                     SensitivityVariableType type = current[0].variableType();
-                    return pickFromNetwork(title, target -> SensitivityElements.candidates(target, type), present);
+                    pickFromNetwork(title, target -> SensitivityElements.candidates(target, type), present, onPicked);
                 },
                 ids -> update.accept(current[0].withVariables(current[0].variableType(), ids, current[0].variableSet())));
         variableTypeBox.valueProperty().addListener((_, _, type) ->
@@ -521,12 +521,11 @@ public class SensitivityFactorsController extends AbstractDisposableController i
         Button add = new Button(Messages.get("sensitivityFactors.add.elements"));
         add.setOnAction(_ -> {
             Set<String> present = new HashSet<>(current[0].getVariables().stream().map(WeightedSensitivityVariable::getId).toList());
-            List<String> picked = pick(Messages.get("sensitivityFactors.variableSet.add.title"), SensitivityElements.variableSetCandidates(network), present);
-            if (!picked.isEmpty()) {
+            pick(Messages.get("sensitivityFactors.variableSet.add.title"), SensitivityElements.variableSetCandidates(network), present, picked -> {
                 List<WeightedSensitivityVariable> variables = new ArrayList<>(current[0].getVariables());
                 picked.forEach(id -> variables.add(new WeightedSensitivityVariable(id, 1)));
                 updateVariables.accept(variables);
-            }
+            });
         });
         Button remove = new Button(Messages.get("desktop.common.action.remove"));
         remove.disableProperty().bind(table.getSelectionModel().selectedItemProperty().isNull());
@@ -636,14 +635,23 @@ public class SensitivityFactorsController extends AbstractDisposableController i
         return identifiable == null || identifiable.getNameOrId().equals(id) ? id : identifiable.getNameOrId() + " (" + id + ")";
     }
 
-    private List<String> pick(String title, List<ElementCandidate> candidates, Set<String> present) {
-        return new ElementPickerDialog(formHost.getScene().getWindow(), title, candidates, present).showAndWait().orElse(List.of());
+    private void pick(String title, List<ElementCandidate> candidates, Set<String> present, Consumer<List<String>> onPicked) {
+        new ElementPickerDialog(sceneModel, title, candidates, present).onResult(onPicked).show();
     }
 
     // the network's candidates read off the FX thread
-    private List<String> pickFromNetwork(String title, Function<Network, List<ElementCandidate>> candidates, Set<String> present) {
-        return new ElementPickerDialog(formHost.getScene().getWindow(), title, ElementPickerDialog.fromNetwork(mainModel, network, candidates), present, Set.of())
-                .showAndWait().orElse(List.of());
+    private void pickFromNetwork(String title, Function<Network, List<ElementCandidate>> candidates, Set<String> present,
+                                 Consumer<List<String>> onPicked) {
+        new ElementPickerDialog(sceneModel, title, ElementPickerDialog.fromNetwork(mainModel, network, candidates), present, Set.of())
+                .onResult(onPicked).show();
+    }
+
+    /**
+     * Asks for elements but those present, and gives the ids of those picked, if any.
+     */
+    @FunctionalInterface
+    private interface Picker {
+        void pick(String title, Set<String> present, Consumer<List<String>> onPicked);
     }
 
     /**
@@ -654,9 +662,9 @@ public class SensitivityFactorsController extends AbstractDisposableController i
         private final VBox node;
 
         /**
-         * @param picker the ids picked, given the list's title and the ids already in it
+         * @param picker given the list's title and the ids already in it
          */
-        ElementList(String title, List<String> ids, Function<String, String> name, BiFunction<String, Set<String>, List<String>> picker,
+        ElementList(String title, List<String> ids, Function<String, String> name, Picker picker,
                     Consumer<List<String>> onChange) {
             listView.getItems().setAll(ids);
             listView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
@@ -669,13 +677,10 @@ public class SensitivityFactorsController extends AbstractDisposableController i
                 }
             });
             Button add = new Button(Messages.get("sensitivityFactors.add.elements"));
-            add.setOnAction(_ -> {
-                List<String> picked = picker.apply(title, new HashSet<>(listView.getItems()));
-                if (!picked.isEmpty()) {
-                    listView.getItems().addAll(picked);
-                    onChange.accept(List.copyOf(listView.getItems()));
-                }
-            });
+            add.setOnAction(_ -> picker.pick(title, new HashSet<>(listView.getItems()), picked -> {
+                listView.getItems().addAll(picked);
+                onChange.accept(List.copyOf(listView.getItems()));
+            }));
             Button remove = new Button(Messages.get("desktop.common.action.remove"));
             remove.disableProperty().bind(listView.getSelectionModel().selectedItemProperty().isNull());
             remove.setOnAction(_ -> {

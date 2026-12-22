@@ -32,6 +32,7 @@ import com.powsybl.iidm.serde.test.MetrixTutorialSixBusesFactory;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.parameters.MapViolationLayer;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityResultRows;
@@ -44,7 +45,6 @@ import com.powsybl.powsybldesktop.violations.FlowViolation;
 import com.powsybl.powsybldesktop.violations.Loading;
 import com.powsybl.powsybldesktop.violations.VoltageRange;
 import com.powsybl.powsybldesktop.violations.VoltageViolation;
-import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.embed.swing.SwingFXUtils;
 import javafx.geometry.Bounds;
@@ -105,8 +105,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Not a regression test: walks through the user's guide quick start tutorials in the main window, then through the
- * views, and writes the screenshots the guide shows: of the main view, of a separate window or of a single control.
+ * Not a regression test: walks through the user's guide quick start tutorials, then through the
+ * views, and writes the screenshots the guide shows: of a window or of a single control.
  * Excluded from the default build, run with {@code mvn test -Pug-screenshots}.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
@@ -189,7 +189,7 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
                 "quickstart-rao-new-crac", "quickstart-rao-add-menu", "quickstart-rao-pick-lines", "quickstart-rao-cnec-states", "quickstart-rao-cnecs",
                 "quickstart-rao-usage-rule", "quickstart-rao-range-action", "quickstart-rao-results", "quickstart-rao-results-actions",
                 "general-main-toolbar", "networks-import-menu", "substations-nad", "substations-lines-tab",
-                "search-box-match", "search-box-approximate", "search-box-not-found", "tables-lines", "tables-column-groups", "violations-dialog",
+                "search-box-match", "search-box-approximate", "search-box-not-found", "tables-lines", "tables-column-groups", "violations-equipment",
                 "details-generator", "details-line-limits", "general-tabs", "sa-results-voltages",
                 "limit-scalings", "parameters-user-interface", "parameters-network-import", "parameters-network-export",
                 "parameters-single-line-diagram", "parameters-network-area-diagram", "parameters-load-flow", "parameters-security-analysis",
@@ -404,9 +404,8 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         });
         Button addRule = lookup((Node node) -> node instanceof Button button && button.isVisible() && button.getTooltip() != null
                 && Messages.get("crac.usageRules.add").equals(button.getTooltip().getText())).query();
-        // below the visible part of the headless window; its dialog waits, so not from interact
-        Platform.runLater(addRule::fire);
-        WaitForAsyncUtils.waitForFxEvents();
+        // below the visible part of the headless window
+        interact(addRule::fire);
         if (screenshots) {
             screenshot("quickstart-rao-usage-rule");
         }
@@ -474,7 +473,7 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         screenshotPart("tables-column-groups", solvedValues.getParent(),
                 (int) solvedValues.localToScene(solvedValues.getLayoutBounds()).getMaxX() + 8, 60);
 
-        violationsDialog();
+        equipmentViolations();
 
         Line overloaded = network.getLine(mainModel.getStudy(network).getViolations().getFlowViolations().keySet().stream()
                 .filter(id -> network.getLine(id) != null).sorted().findFirst().orElseThrow());
@@ -576,17 +575,15 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         WaitForAsyncUtils.waitForFxEvents();
     }
 
-    private void violationsDialog() {
+    private void equipmentViolations() {
         interact(() -> show(Page.NETWORK_TABLE_VIOLATIONS));
         WaitForAsyncUtils.waitForFxEvents();
         Button info = (Button) lookup((Node node) -> node instanceof Button button && button.getTooltip() != null
                 && Messages.get("violations.details").equals(button.getTooltip().getText()) && node.isVisible()).query();
-        // the dialog is shown and waited for: fired from interact(), it would never return
-        Platform.runLater(info::fire);
+        interact(info::fire);
         WaitForAsyncUtils.waitForFxEvents();
-        Stage dialog = separateWindow();
-        screenshotScene("violations-dialog", dialog.getScene());
-        interact(dialog::close);
+        screenshot("violations-equipment");
+        interact(() -> sceneModel().getHistory().navigateBackward());
     }
 
     // Selects the equipment's row in the shown table, then clicks its info button
@@ -622,12 +619,6 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
     // the top left part of the page, the rest being empty
     private void detailScreenshot(String name) {
         screenshotPart(name, browser.activeTab().content(), DETAIL_WIDTH, DETAIL_HEIGHT);
-    }
-
-    private Stage separateWindow() {
-        return (Stage) Window.getWindows().stream()
-                .filter(window -> window != stage && window instanceof Stage && window.isShowing())
-                .findFirst().orElseThrow();
     }
 
     private void selectTab(Node scope, String textStart) {
@@ -739,6 +730,7 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
      * part of its title key (e.g. {@code detail.tab.reactiveLimits}: {@code <name>-reactive-limits}).
      */
     private void detailScreenshots(String name, Identifiable<?> equipment, String... tabKeys) {
+        Route table = sceneModel().getHistory().getCurrent();
         openDetails(equipment);
         detailScreenshot(name);
         for (String tabKey : tabKeys) {
@@ -746,7 +738,8 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
             String suffix = tabKey.substring(tabKey.lastIndexOf('.') + 1).replaceAll("([A-Z])", "-$1").toLowerCase(Locale.ROOT);
             detailScreenshot(name + "-" + suffix);
         }
-        interact(() -> sceneModel().getHistory().navigateBackward());
+        // not Back: each tab shown is an entry too
+        interact(() -> sceneModel().navigate(table));
     }
 
     // The smallNodeBreakerWithVoltageLimits sample, plus an overload management system, which no sample network has
@@ -775,7 +768,7 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
             sceneModel().navigate(mainModel.getRoutes().page(Page.NETWORKS, network));
         });
         waitUntil(() -> !mainModel.isBusy(network));
-        interact(() -> new Computations(sceneModel(), browser.networkJobs(), stage).runLoadFlow());
+        interact(() -> new Computations(sceneModel(), browser.networkJobs()).runLoadFlow());
         waitUntil(() -> mainModel.getStudy(network).getLoadFlowResult() != null && !mainModel.isBusy(network));
         interact(() -> mainModel.getNotificationsModel().clear());
         return network;
@@ -964,7 +957,7 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
     }
 
     /**
-     * A separate window or a dialog, whatever part of it the headless screen holds.
+     * A scene, whatever part of it the headless screen holds.
      */
     private void screenshotScene(String name, Scene scene) {
         WaitForAsyncUtils.waitForFxEvents();

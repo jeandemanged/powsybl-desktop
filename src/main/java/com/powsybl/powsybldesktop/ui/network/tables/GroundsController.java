@@ -120,7 +120,7 @@ public class GroundsController extends AbstractEquipmentTableController<Ground> 
 
     @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return EditMenus.injectionItems(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), context,
+        return EditMenus.injectionItems(sceneModel, sceneModel.getNetwork(), context,
                 Injections.Kind.GROUND);
     }
 }

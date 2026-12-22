@@ -40,6 +40,10 @@ public final class Routes {
     private static final String SELECTED = "selected";
     private static final String TAB = "tab";
     private static final String REPORT = "report";
+    private static final String STATES = "states";
+    private static final String ALL_STATES = "all";
+    private static final String ONE_STATE = "one";
+    private static final String CONTINGENCY = "contingency";
     private static final char SUBNETWORK_SEPARATOR = ':';
     private static final int KEY_INDEX = 1;
     private static final int PAGE_INDEX = 2;
@@ -119,6 +123,53 @@ public final class Routes {
     }
 
     /**
+     * The flow violations of {@code equipment} in the present state of its network.
+     */
+    public Route flowViolations(Identifiable<?> equipment) {
+        return object(Page.FLOW_VIOLATIONS, equipment);
+    }
+
+    /**
+     * The flow violations of {@code equipment} in all the states of the security analysis results.
+     */
+    public Route securityAnalysisFlowViolations(Identifiable<?> equipment) {
+        return flowViolations(equipment).with(STATES, ALL_STATES);
+    }
+
+    /**
+     * The flow violations of {@code equipment} after {@code contingencyId}, along those before it, or only the latter if
+     * null, in the security analysis results.
+     */
+    public Route securityAnalysisFlowViolations(Identifiable<?> equipment, String contingencyId) {
+        return flowViolations(equipment).with(STATES, ONE_STATE).with(CONTINGENCY, contingencyId);
+    }
+
+    /**
+     * Whether the flow violations are those of the security analysis results.
+     */
+    public boolean isSecurityAnalysis(Route route) {
+        return route.param(STATES) != null;
+    }
+
+    public boolean isAllStates(Route route) {
+        return ALL_STATES.equals(route.param(STATES));
+    }
+
+    /**
+     * The elements {@code contingencyId} disconnected in the security analysis results of {@code network}.
+     */
+    public Route disconnectedElements(Network network, String contingencyId) {
+        return page(Page.DISCONNECTED_ELEMENTS, network).with(CONTINGENCY, contingencyId);
+    }
+
+    /**
+     * The id of the contingency, null if none.
+     */
+    public String contingencyOf(Route route) {
+        return route.param(CONTINGENCY);
+    }
+
+    /**
      * The reports page on {@code report}, or without selecting it if it was cleared since.
      */
     public Route report(ReportNode report) {
@@ -156,11 +207,11 @@ public final class Routes {
 
     /**
      * What to show instead of {@code route} once the user picked {@code network}: the same page, unless it is about an
-     * object of the former network.
+     * object or a result of the former network.
      */
     public Route switchNetwork(Route route, Network network) {
         Page page = pageOf(route);
-        if (page.isNetworkBound() && hasObject(route) && page != Page.SUBSTATIONS) {
+        if (page.isNetworkBound() && (hasObject(route) || contingencyOf(route) != null) && page != Page.SUBSTATIONS) {
             return page(Page.NETWORKS, network);
         }
         return page.isNetworkBound() || page == Page.NETWORKS ? page(page, network) : route;
@@ -325,6 +376,9 @@ public final class Routes {
         Identifiable<?> object = objectOf(route) != null ? objectOf(route) : selectedOf(route);
         if (object != null) {
             return label + " - " + object.getNameOrId();
+        }
+        if (contingencyOf(route) != null) {
+            return label + " - " + contingencyOf(route);
         }
         ReportNode report = reportOf(route);
         if (report != null) {

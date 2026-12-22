@@ -17,6 +17,7 @@ import com.powsybl.powsybldesktop.ui.controls.ColumnTitles;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import com.powsybl.powsybldesktop.violations.FlowViolation;
 import com.powsybl.powsybldesktop.violations.Loading;
 import com.powsybl.powsybldesktop.violations.ViolationTexts;
@@ -26,7 +27,6 @@ import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
-import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import java.util.Comparator;
@@ -127,7 +127,7 @@ final class ViolationColumns<S> {
      */
     ViolationColumns<S> flowViolation(Function<S, FlowViolation> violationGetter) {
         Function<S, LimitViolation> limitViolation = violationGetter.andThen(FlowViolation::violation);
-        Function<S, StringConverter<Double>> format = row -> FlowViolationsDialog.format(violationGetter.apply(row), guiParameters.get());
+        Function<S, StringConverter<Double>> format = row -> FlowViolationsController.format(violationGetter.apply(row), guiParameters.get());
         TableColumnSupport.configureNullableIntColumn(add("side", "desktop.common.column.side", 0, "centered-column"),
                 row -> limitViolation.apply(row).getSide() == null ? null : limitViolation.apply(row).getSide().getNum());
         limitType(limitViolation);
@@ -155,18 +155,18 @@ final class ViolationColumns<S> {
     /**
      * The flow violation's loading, nothing for a null one, with an info button opening {@code onInfoClick}.
      */
-    ViolationColumns<S> loading(String headerKey, Function<S, FlowViolation> violationGetter, BiConsumer<Window, S> onInfoClick) {
+    ViolationColumns<S> loading(String headerKey, Function<S, FlowViolation> violationGetter, BiConsumer<S, OpenTarget> openDetails) {
         return loading("loading", headerKey, row -> {
             FlowViolation violation = violationGetter.apply(row);
             return violation == null ? null : Loading.of(violation);
-        }, onInfoClick);
+        }, openDetails);
     }
 
     /**
-     * A loading, e.g. another state's, with an info button opening {@code onInfoClick} if not null.
+     * A loading, e.g. another state's, with an info button, a link to {@code openDetails}, if not null.
      */
-    ViolationColumns<S> loading(String id, String headerKey, Function<S, Loading> loadingGetter, BiConsumer<Window, S> onInfoClick) {
-        TableColumnSupport.configureLoadingColumn(add(id, headerKey, 230, null), loadingGetter, guiParameters, onInfoClick);
+    ViolationColumns<S> loading(String id, String headerKey, Function<S, Loading> loadingGetter, BiConsumer<S, OpenTarget> openDetails) {
+        TableColumnSupport.configureLoadingColumn(add(id, headerKey, 230, null), loadingGetter, guiParameters, openDetails);
         return this;
     }
 
@@ -175,7 +175,7 @@ final class ViolationColumns<S> {
      */
     ViolationColumns<S> flowValue(String id, String headerKey, Function<S, Double> valueGetter, Function<S, FlowViolation> violationGetter) {
         TableColumnSupport.configureNullableDoubleColumn(add(id, headerKey, 0, "right-aligned-column"), valueGetter,
-                row -> FlowViolationsDialog.format(violationGetter.apply(row), guiParameters.get()));
+                row -> FlowViolationsController.format(violationGetter.apply(row), guiParameters.get()));
         return this;
     }
 

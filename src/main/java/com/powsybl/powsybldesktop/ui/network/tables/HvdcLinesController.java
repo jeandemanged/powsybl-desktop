@@ -229,6 +229,6 @@ public class HvdcLinesController extends AbstractEquipmentTableController<HvdcLi
 
     @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return List.of(EditMenus.hvdcLineItem(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), null));
+        return List.of(EditMenus.hvdcLineItem(sceneModel, sceneModel.getNetwork(), null));
     }
 }

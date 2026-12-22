@@ -32,7 +32,7 @@ class BranchCreationsTest extends AbstractCreationDialogTest {
     void twoWindingsTransformerRatedVoltagesDefaultToTheNominalOnes() {
         Network network = network();
 
-        TwoWindingsTransformer transformer = openAndConfirm(sceneModel -> BranchCreations.newTwoWindingsTransformer(sceneModel, stage,
+        TwoWindingsTransformer transformer = openAndConfirm(sceneModel -> BranchCreations.newTwoWindingsTransformer(sceneModel,
                 network.getSubstation("S"), null, null), network);
 
         assertNotNull(transformer);
@@ -44,7 +44,7 @@ class BranchCreationsTest extends AbstractCreationDialogTest {
     void threeWindingsTransformerMixingTopologyKinds() {
         Network network = network();
 
-        ThreeWindingsTransformer transformer = openAndConfirm(sceneModel -> BranchCreations.newThreeWindingsTransformer(sceneModel, stage,
+        ThreeWindingsTransformer transformer = openAndConfirm(sceneModel -> BranchCreations.newThreeWindingsTransformer(sceneModel,
                 network.getSubstation("S"), null, null), network);
 
         assertNotNull(transformer);
@@ -70,7 +70,7 @@ class BranchCreationsTest extends AbstractCreationDialogTest {
         String boundaryLine2 = removed.getBoundaryLine2().getId();
         removed.remove();
 
-        TieLine tieLine = openAndConfirm(sceneModel -> BranchCreations.newTieLine(sceneModel, stage, network, network.getBoundaryLine(boundaryLine1)), network);
+        TieLine tieLine = openAndConfirm(sceneModel -> BranchCreations.newTieLine(sceneModel, network, network.getBoundaryLine(boundaryLine1)), network);
 
         assertNotNull(tieLine);
         assertEquals(boundaryLine1, tieLine.getBoundaryLine1().getId());
@@ -82,7 +82,7 @@ class BranchCreationsTest extends AbstractCreationDialogTest {
         Network network = HvdcTestNetwork.createVsc();
         network.getHvdcLine("L").remove();
 
-        HvdcLine hvdcLine = openAndConfirm(sceneModel -> BranchCreations.newHvdcLine(sceneModel, stage, network, null), network);
+        HvdcLine hvdcLine = openAndConfirm(sceneModel -> BranchCreations.newHvdcLine(sceneModel, network, null), network);
 
         assertNotNull(hvdcLine);
         assertEquals("C1", hvdcLine.getConverterStation1().getId());

@@ -11,6 +11,7 @@ import atlantafx.base.controls.Tab;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
+import com.powsybl.powsybldesktop.ui.window.DialogLayer;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import javafx.collections.ListChangeListener;
 import javafx.scene.control.Tooltip;
@@ -28,7 +29,7 @@ final class BrowserTab extends AbstractDisposableController {
 
     private final SceneModel sceneModel;
     private final Tab header = new Tab();
-    private final StackPane content = new StackPane();
+    private final DialogLayer content;
     private Pages.LoadedPage page;
     private boolean selected;
     // navigated to while not selected
@@ -39,6 +40,7 @@ final class BrowserTab extends AbstractDisposableController {
      */
     BrowserTab(SceneModel sceneModel, Consumer<Network> onNetwork) {
         this.sceneModel = sceneModel;
+        this.content = new DialogLayer(sceneModel);
         listenerManager.listen(sceneModel.networkProperty(), (_, _, network) -> onNetwork.accept(network));
         onNetwork.accept(sceneModel.getNetwork());
         header.setUserData(this);
@@ -71,6 +73,7 @@ final class BrowserTab extends AbstractDisposableController {
     }
 
     private void navigated(Route route) {
+        sceneModel.dismissDialogs();
         sceneModel.selectNetworkOf(route);
         toShow = route;
         if (selected) {
@@ -94,7 +97,7 @@ final class BrowserTab extends AbstractDisposableController {
         if (page == null || !page.canShow(sceneModel.routes(), route)) {
             disposePage();
             page = Pages.load(route, sceneModel);
-            content.getChildren().setAll(page.view().root());
+            content.setPage(page.view().root());
         }
         page.show().accept(route);
     }
@@ -103,6 +106,7 @@ final class BrowserTab extends AbstractDisposableController {
      * Loads the view again, e.g. in another language.
      */
     void reload() {
+        sceneModel.dismissDialogs();
         updateTitle();
         if (page != null) {
             disposePage();
@@ -123,7 +127,7 @@ final class BrowserTab extends AbstractDisposableController {
     private void disposePage() {
         if (page != null) {
             page.view().controller().dispose();
-            content.getChildren().clear();
+            content.setPage(null);
             page = null;
         }
     }
@@ -131,6 +135,7 @@ final class BrowserTab extends AbstractDisposableController {
     @Override
     public void dispose() {
         super.dispose();
+        sceneModel.dismissDialogs();
         disposePage();
         sceneModel.dispose();
     }

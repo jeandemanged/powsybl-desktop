@@ -184,7 +184,7 @@ public class LccConverterStationsController extends AbstractEquipmentTableContro
 
     @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return EditMenus.injectionItems(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), context,
+        return EditMenus.injectionItems(sceneModel, sceneModel.getNetwork(), context,
                 Injections.Kind.LCC_CONVERTER_STATION);
     }
 }

@@ -35,7 +35,7 @@ class SplashScreen {
         StackPane root = new StackPane(imageView);
         root.getStyleClass().add("splash-screen");
 
-        // not owned by the main window (shown before it), so it doesn't inherit its stylesheet
+        // shown before any other window, so it doesn't inherit its stylesheet
         Scene scene = new Scene(root, Color.WHITE);
         scene.getStylesheets().add(Objects.requireNonNull(MainApplication.class.getResource("styles.css")).toExternalForm());
         stage.setScene(scene);

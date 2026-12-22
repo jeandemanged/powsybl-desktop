@@ -15,11 +15,11 @@ import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import com.powsybl.openloadflow.sa.OpenSecurityAnalysisParameters;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.DialogLayer;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.security.SecurityAnalysisParameters;
 import javafx.scene.Scene;
-import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -46,8 +46,8 @@ class SecurityAnalysisComputationTest extends AbstractHeadlessApplicationTest {
         mainModel = new MainModel();
         sceneModel = new SceneModel(mainModel);
         networkJobs = new NetworkJobs(mainModel, _ -> { });
-        computations = new Computations(sceneModel, networkJobs, stage);
-        stage.setScene(new Scene(new Pane()));
+        computations = new Computations(sceneModel, networkJobs);
+        stage.setScene(new Scene(new DialogLayer(sceneModel)));
         stage.show();
     }
 

@@ -10,8 +10,10 @@ package com.powsybl.powsybldesktop.ui.rao;
 import com.powsybl.entsoe.utils.CapacityCalculationRegion;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
+import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.rao.CracImportParameters;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import javafx.scene.Scene;
 import javafx.scene.control.ButtonType;
 import javafx.scene.layout.StackPane;
@@ -33,11 +35,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class CracImportDialogTest extends AbstractHeadlessApplicationTest {
 
-    private Stage stage;
-
     @Override
     public void start(Stage stage) {
-        this.stage = stage;
         stage.setScene(new Scene(new StackPane(), 200, 200));
         stage.show();
     }
@@ -45,7 +44,7 @@ class CracImportDialogTest extends AbstractHeadlessApplicationTest {
     // built, not shown: its fields are driven and its result read directly
     private CracImportDialog dialog(String format, CracCreationParameters parameters) {
         AtomicReference<CracImportDialog> dialog = new AtomicReference<>();
-        interact(() -> dialog.set(new CracImportDialog(stage, "file", format, parameters)));
+        interact(() -> dialog.set(new CracImportDialog(new SceneModel(new MainModel()), "file", format, parameters)));
         return dialog.get();
     }
 
@@ -75,12 +74,12 @@ class CracImportDialogTest extends AbstractHeadlessApplicationTest {
         interact(() -> dialog.timeField.setText("10:30"));
         assertFalse(okDisabled(dialog));
 
-        CracCreationParameters result = dialog.getResultConverter().call(ButtonType.OK);
+        CracCreationParameters result = dialog.getResultConverter().apply(ButtonType.OK);
         assertEquals(OffsetDateTime.parse("2026-11-22T10:30Z"), CracImportParameters.timestamp(result, CracImportParameters.NC));
         assertEquals(CapacityCalculationRegion.SOUTH_WESTERN_EUROPE, CracImportParameters.capacityCalculationRegion(result));
         assertEquals(Set.of(TwoSides.TWO), result.getDefaultMonitoredSides());
         assertNull(CracImportParameters.timestamp(parameters, CracImportParameters.NC));
-        assertNull(dialog.getResultConverter().call(ButtonType.CANCEL));
+        assertNull(dialog.getResultConverter().apply(ButtonType.CANCEL));
     }
 
     // in UTC
@@ -110,6 +109,6 @@ class CracImportDialogTest extends AbstractHeadlessApplicationTest {
 
         assertFalse(okDisabled(dialog));
         assertEquals(OffsetDateTime.parse("2026-11-22T00:30Z"),
-                CracImportParameters.timestamp(dialog.getResultConverter().call(ButtonType.OK), CracImportParameters.FLOW_BASED_CONSTRAINT));
+                CracImportParameters.timestamp(dialog.getResultConverter().apply(ButtonType.OK), CracImportParameters.FLOW_BASED_CONSTRAINT));
     }
 }

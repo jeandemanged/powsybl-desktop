@@ -16,20 +16,18 @@ import com.powsybl.powsybldesktop.study.Study;
 import com.powsybl.powsybldesktop.study.StudyArchive;
 import com.powsybl.powsybldesktop.ui.controls.FileChooserPreferences;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.application.Platform;
 import javafx.concurrent.Service;
 import javafx.concurrent.Task;
 import javafx.concurrent.Worker;
-import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
-import javafx.stage.Modality;
 import javafx.stage.Window;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,11 +38,10 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 /**
  * File &gt; Save Study, Load Study and Recent Studies: what to save, the file, and the write or read in the background
- * behind an application-modal progress dialog, the app being unusable meanwhile.
+ * behind a progress dialog, the tab being unusable meanwhile.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
@@ -64,8 +61,12 @@ public final class StudyCommands {
      */
     private static void save(Window owner, SceneModel sceneModel, Runnable onSaved) {
         MainModel mainModel = sceneModel.getMainModel();
-        Optional<SaveStudyDialog.Choice> choice = SaveStudyDialog.show(owner, List.copyOf(mainModel.getNetworks()));
-        if (choice.isEmpty() || refuseIfBusy(mainModel, choice.get().networks())) {
+        SaveStudyDialog.show(sceneModel, List.copyOf(mainModel.getNetworks())).onResult(choice -> save(owner, sceneModel, choice, onSaved));
+    }
+
+    private static void save(Window owner, SceneModel sceneModel, SaveStudyDialog.Choice choice, Runnable onSaved) {
+        MainModel mainModel = sceneModel.getMainModel();
+        if (refuseIfBusy(mainModel, choice.networks())) {
             return;
         }
         File file = chooseFile(owner, true);
@@ -73,9 +74,9 @@ public final class StudyCommands {
             return;
         }
         Path path = withExtension(file);
-        Study study = Study.capture(mainModel, sceneModel.getNetwork(), choice.get().networks(), choice.get().parts());
+        Study study = Study.capture(mainModel, sceneModel.getNetwork(), choice.networks(), choice.parts());
         // released by the handlers below, the networks being written meanwhile
-        List<Runnable> releases = choice.get().networks().stream().map(mainModel::markBusy).toList();
+        List<Runnable> releases = choice.networks().stream().map(mainModel::markBusy).toList();
         Instant start = Instant.now();
         Service<Void> service = new Service<>() {
             @Override
@@ -105,14 +106,14 @@ public final class StudyCommands {
             releases.forEach(Runnable::run);
             failed(sceneModel, start, "study.save.failed", event.getSource().getException(), path);
         });
-        runWithProgress(owner, "study.save.title", service);
+        runWithProgress(sceneModel, "study.save.title", service);
     }
 
     public static void load(Window owner, SceneModel sceneModel) {
         confirmReplace(owner, sceneModel, () -> {
             File file = chooseFile(owner, false);
             if (file != null) {
-                read(owner, sceneModel, file.toPath());
+                read(sceneModel, file.toPath());
             }
         });
     }
@@ -128,7 +129,7 @@ public final class StudyCommands {
             mainModel.getNotificationsModel().add(Notification.createError(Instant.now(), "study.recent.missing").withMessageArgs(path));
             return;
         }
-        confirmReplace(owner, sceneModel, () -> read(owner, sceneModel, path));
+        confirmReplace(owner, sceneModel, () -> read(sceneModel, path));
     }
 
     private static void confirmReplace(Window owner, SceneModel sceneModel, Runnable load) {
@@ -142,19 +143,16 @@ public final class StudyCommands {
         }
         ButtonType saveFirst = new ButtonType(Messages.get("study.load.saveFirst"), ButtonBar.ButtonData.OTHER);
         ButtonType replace = new ButtonType(Messages.get("study.load.replace"), ButtonBar.ButtonData.OK_DONE);
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, Messages.get("study.load.confirmMessage"), saveFirst, replace, ButtonType.CANCEL);
-        alert.initOwner(owner);
-        alert.setTitle(Messages.get("study.load.title"));
-        alert.setHeaderText(null);
-        Optional<ButtonType> answer = alert.showAndWait();
-        if (answer.filter(saveFirst::equals).isPresent()) {
-            save(owner, sceneModel, load);
-        } else if (answer.filter(replace::equals).isPresent()) {
-            load.run();
-        }
+        TabDialog.question(sceneModel, Messages.get("study.load.confirmMessage"), null, saveFirst, replace, ButtonType.CANCEL).onResult(answer -> {
+            if (answer == saveFirst) {
+                save(owner, sceneModel, load);
+            } else {
+                load.run();
+            }
+        }).show();
     }
 
-    private static void read(Window owner, SceneModel sceneModel, Path path) {
+    private static void read(SceneModel sceneModel, Path path) {
         MainModel mainModel = sceneModel.getMainModel();
         Instant start = Instant.now();
         // a plain Task: the study's networks aren't loaded yet
@@ -175,6 +173,10 @@ public final class StudyCommands {
             }
         };
         service.setOnSucceeded(event -> {
+            // the other tabs, usable meanwhile, may have started computations on the networks to replace
+            if (refuseIfBusy(mainModel, mainModel.getNetworks())) {
+                return;
+            }
             Study study = (Study) event.getSource().getValue();
             study.restore(mainModel);
             study.selectedNetwork().ifPresent(network -> sceneModel.navigate(sceneModel.routes().page(Page.NETWORKS, network)));
@@ -187,7 +189,7 @@ public final class StudyCommands {
                     : Notification.createPartialSuccess(start, "study.load.partial", viewLogs).withMessageArgs(path.getFileName()));
         });
         service.setOnFailed(event -> failed(sceneModel, start, "study.load.failed", event.getSource().getException(), path));
-        runWithProgress(owner, "study.load.title", service);
+        runWithProgress(sceneModel, "study.load.title", service);
     }
 
     private static boolean refuseIfBusy(MainModel mainModel, List<Network> networks) {
@@ -224,7 +226,7 @@ public final class StudyCommands {
         return file.getName().toLowerCase(Locale.ROOT).endsWith(suffix) ? file.toPath() : file.toPath().resolveSibling(file.getName() + suffix);
     }
 
-    private static void runWithProgress(Window owner, String titleKey, Service<?> service) {
+    private static void runWithProgress(SceneModel sceneModel, String titleKey, Service<?> service) {
         Label message = new Label();
         message.textProperty().bind(service.messageProperty());
         ProgressBar progressBar = new ProgressBar();
@@ -233,17 +235,11 @@ public final class StudyCommands {
         VBox content = new VBox(8, message, progressBar);
 
         // without buttons: the user can't close it, it closes when the service is over
-        Dialog<Boolean> dialog = new Dialog<>();
-        dialog.initOwner(owner);
-        dialog.initModality(Modality.APPLICATION_MODAL);
-        dialog.setTitle(Messages.get(titleKey));
-        dialog.setHeaderText(Messages.get(titleKey));
+        TabDialog<Boolean> dialog = new TabDialog<>(sceneModel, Messages.get(titleKey));
         dialog.getDialogPane().setContent(content);
         service.stateProperty().addListener((_, _, state) -> {
             if (state == Worker.State.SUCCEEDED || state == Worker.State.FAILED || state == Worker.State.CANCELLED) {
-                // a dialog without a cancel button only closes once it has a result
-                dialog.setResult(Boolean.TRUE);
-                dialog.close();
+                dialog.close(null);
             }
         });
         dialog.show();

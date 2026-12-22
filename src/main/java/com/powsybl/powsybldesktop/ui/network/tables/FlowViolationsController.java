@@ -9,19 +9,21 @@ package com.powsybl.powsybldesktop.ui.network.tables;
 
 import com.powsybl.contingency.violations.LimitViolationType;
 import com.powsybl.iidm.network.Identifiable;
-import com.powsybl.iidm.network.LoadingLimits;
-import com.powsybl.iidm.network.limitmodification.LimitsComputer;
+import com.powsybl.powsybldesktop.core.NetworkStudy;
+import com.powsybl.powsybldesktop.limitscaling.LimitScalings;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
+import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.network.limits.OperationalLimitsPane;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.SceneView;
 import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.powsybldesktop.violations.FlowViolation;
 import com.powsybl.powsybldesktop.violations.Loading;
 import com.powsybl.powsybldesktop.violations.ViolationTexts;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.fxml.FXML;
 import javafx.geometry.Insets;
-import javafx.scene.control.ButtonType;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableCell;
@@ -29,27 +31,34 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
-import javafx.stage.Window;
+import javafx.scene.layout.StackPane;
 import javafx.util.StringConverter;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
 
 /**
- * Modal popup detailing an equipment's flow violations: all of them, most severe first (the one its loading shows
- * marked), from one or several network states (base case, pre- or post-contingency), then its limits
- * ({@link OperationalLimitsPane}) with the violated groups and crossed limits highlighted.
+ * The page of an equipment's flow violations: all of them, most severe first (the one its loading shows marked), in the
+ * network's present state, or in states of the security analysis results, then its limits ({@link OperationalLimitsPane})
+ * with the violated groups and crossed limits highlighted.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-final class FlowViolationsDialog {
+public class FlowViolationsController extends AbstractDisposableController implements SceneView {
 
-    private FlowViolationsDialog() {
-    }
+    @FXML
+    Label titleLabel;
+    @FXML
+    StackPane violationsHost;
+    @FXML
+    ScrollPane limitsScrollPane;
+
+    private SceneModel sceneModel;
+    private Runnable refresh = () -> { };
 
     /**
      * A flow violation of the network state named {@code state}, null for the network's own state.
@@ -57,47 +66,80 @@ final class FlowViolationsDialog {
     record Entry(String state, FlowViolation violation) {
     }
 
-    /**
-     * The network's own state's violations, along its sides' present values.
-     */
-    static void show(Window owner, Identifiable<?> equipment, List<FlowViolation> violations, GuiParameters guiParameters,
-                     LimitsComputer<Identifiable<?>, LoadingLimits> limitsComputer) {
-        List<Entry> entries = violations.stream().map(v -> new Entry(null, v)).toList();
-        show(owner, equipment, entries, violations.stream().min(FlowViolation.SEVERITY).orElse(null), true, guiParameters,
-                List.of(new OperationalLimitsPane.ScaledLimits(null, limitsComputer)));
+    @Override
+    public void setSceneModel(SceneModel sceneModel) {
+        this.sceneModel = Objects.requireNonNull(sceneModel);
+        // another load flow or security analysis, limits edited
+        listenerManager.listen(sceneModel.getMainModel().updateProperty(), (_, _, _) -> refresh.run());
+        // for the decimal places
+        listenerManager.listen(sceneModel.getMainModel().getParametersModel().guiParametersRevisionProperty(), (_, _, _) -> refresh.run());
     }
 
     /**
-     * Computed states' violations, e.g. a security analysis', with a state column. The network's present values
-     * aren't shown, as they are its own state's. The limits are shown scaled as in each of {@code states}.
+     * The violations of the network's own state, along its sides' present values.
      */
-    static void showStates(Window owner, Identifiable<?> equipment, List<Entry> entries, FlowViolation worst, GuiParameters guiParameters,
-                           List<OperationalLimitsPane.ScaledLimits> states) {
-        show(owner, equipment, entries, worst, false, guiParameters, states);
+    public void show(Identifiable<?> equipment) {
+        show(equipment, study -> {
+            List<FlowViolation> violations = study.getViolations().getFlowViolations(equipment.getId());
+            show(equipment, violations.stream().map(violation -> new Entry(null, violation)).toList(),
+                    violations.stream().min(FlowViolation.SEVERITY).orElse(null), true,
+                    List.of(new OperationalLimitsPane.ScaledLimits(null, LimitScalings.limitsComputer(study.getEnabledLimitScalings()))));
+        });
     }
 
-    private static void show(Window owner, Identifiable<?> equipment, List<Entry> entries, FlowViolation worst, boolean presentValues,
-                             GuiParameters guiParameters, List<OperationalLimitsPane.ScaledLimits> scaledLimits) {
-        Dialog<Void> dialog = new Dialog<>();
-        dialog.initOwner(owner);
-        dialog.initModality(Modality.WINDOW_MODAL);
-        dialog.setResizable(true);
-        dialog.setTitle(Messages.get("violations.dialogTitle", equipment.getNameOrId()));
+    /**
+     * The violations of every state of the security analysis results.
+     */
+    public void showAllStates(Identifiable<?> equipment) {
+        show(equipment, study -> showStates(equipment, study, _ -> true, _ -> true));
+    }
 
+    /**
+     * The violations after {@code contingencyId}, along those before it, or only the latter if null, in the security
+     * analysis results.
+     */
+    public void showState(Identifiable<?> equipment, String contingencyId) {
+        show(equipment, study -> showStates(equipment, study,
+                state -> state.preContingency() || state.contingencyId().equals(contingencyId),
+                state -> Objects.equals(state.contingencyId(), contingencyId)));
+    }
+
+    private void show(Identifiable<?> equipment, Consumer<NetworkStudy> show) {
+        refresh = () -> {
+            NetworkStudy study = sceneModel.getMainModel().getStudy(equipment.getNetwork());
+            // closed, the tab about to show another page
+            if (study != null) {
+                show.accept(study);
+            }
+        };
+        refresh.run();
+    }
+
+    // The network's present values aren't shown, as they are its own state's. The limits are shown scaled as in each
+    // state. worst: the states the most severe violation is looked up in.
+    private void showStates(Identifiable<?> equipment, NetworkStudy study, Predicate<SecurityAnalysisResultsController.State> shown,
+                            Predicate<SecurityAnalysisResultsController.State> worst) {
+        List<SecurityAnalysisResultsController.ContingencyFlowRow> rows = SecurityAnalysisResultsController.flowRows(study, equipment, shown);
+        List<Entry> entries = rows.stream()
+                .flatMap(row -> row.violations().stream().map(violation -> new Entry(row.state().name(), violation))).toList();
+        show(equipment, entries,
+                rows.stream().filter(row -> worst.test(row.state())).map(SecurityAnalysisResultsController.ContingencyFlowRow::worst)
+                        .min(FlowViolation.SEVERITY).orElse(null),
+                false,
+                rows.stream().map(row -> new OperationalLimitsPane.ScaledLimits(row.state().name(),
+                        SecurityAnalysisResultsController.limitsComputer(row.state(), study.getSecurityAnalysisLimitScalings()))).toList());
+    }
+
+    private void show(Identifiable<?> equipment, List<Entry> entries, FlowViolation worst, boolean presentValues,
+                      List<OperationalLimitsPane.ScaledLimits> scaledLimits) {
+        // read fresh: a parameters reset/import replaces the instance
+        GuiParameters guiParameters = sceneModel.getMainModel().getParametersModel().getGuiParameters();
+        titleLabel.setText(Messages.get("violations.title", equipment.getNameOrId()));
+        violationsHost.getChildren().setAll(violationsTable(entries, worst, guiParameters));
         OperationalLimitsPane limitsPane = new OperationalLimitsPane(guiParameters);
         limitsPane.setEquipment(equipment, entries.stream().map(Entry::violation).toList(), presentValues, scaledLimits);
         limitsPane.setPadding(new Insets(4));
-        ScrollPane limitsScrollPane = new ScrollPane(limitsPane);
-        limitsScrollPane.setFitToWidth(true);
-        limitsScrollPane.setPrefSize(700, 400);
-        VBox.setVgrow(limitsScrollPane, Priority.ALWAYS);
-
-        VBox content = new VBox(8, violationsTable(entries, worst, guiParameters), limitsScrollPane);
-        content.setPadding(new Insets(10));
-        dialog.getDialogPane().setContent(content);
-        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-
-        dialog.showAndWait();
+        limitsScrollPane.setContent(limitsPane);
     }
 
     static TableView<Entry> violationsTable(List<Entry> entries, FlowViolation worst, GuiParameters guiParameters) {

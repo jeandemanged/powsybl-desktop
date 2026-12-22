@@ -353,7 +353,7 @@ public class WindowToolBarController extends AbstractDisposableController {
     }
 
     private Computations computations() {
-        return new Computations(sceneModel(), browser.networkJobs(), window.stage());
+        return new Computations(sceneModel(), browser.networkJobs());
     }
 
     @FXML

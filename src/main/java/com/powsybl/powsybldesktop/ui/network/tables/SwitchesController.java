@@ -96,7 +96,7 @@ public class SwitchesController extends AbstractDisposableController implements 
         // see AbstractEquipmentTableController.setSceneModel
         listenerManager.listen(mainModel.updateProperty(), (_, _, _) -> switchesTableView.refresh());
         TableEditActions.install(switchesTableView, sceneModel, () -> List.of(EditMenus.switchItem(sceneModel,
-                () -> switchesTableView.getScene().getWindow(), sceneModel.getNetwork(), container instanceof VoltageLevel voltageLevel ? voltageLevel : null)));
+                sceneModel.getNetwork(), container instanceof VoltageLevel voltageLevel ? voltageLevel : null)));
     }
 
     @Override

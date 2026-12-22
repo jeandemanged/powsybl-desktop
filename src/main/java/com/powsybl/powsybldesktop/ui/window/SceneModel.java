@@ -30,7 +30,9 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.value.ChangeListener;
+import javafx.collections.FXCollections;
 import javafx.collections.ListChangeListener;
+import javafx.collections.ObservableList;
 
 import java.util.Map;
 import java.util.Objects;
@@ -57,6 +59,7 @@ public final class SceneModel {
     private final BooleanProperty diagramFitToScreen = new SimpleBooleanProperty(false);
     private final IntegerProperty diagramAreaDepth = new SimpleIntegerProperty(1);
     private boolean treeShown;
+    private final ObservableList<TabDialog<?>> dialogs = FXCollections.observableArrayList();
     // the network, when it is a root network selected by navigation to show its own equipment rather than by the user,
     // see inNetworkToShow
     private Network implicitlySelectedRoot;
@@ -102,6 +105,22 @@ public final class SceneModel {
         mainModel.objectRenamedProperty().removeListener(renamedListener);
         networkBusy.unbind();
         searchIndexState.unbind();
+    }
+
+    /**
+     * The dialogs shown over the tab's page, the last opened last.
+     */
+    ObservableList<TabDialog<?>> getDialogs() {
+        return dialogs;
+    }
+
+    /**
+     * Closes the dialogs without result: what they are about is no longer shown.
+     */
+    public void dismissDialogs() {
+        while (!dialogs.isEmpty()) {
+            dialogs.getLast().close(null);
+        }
     }
 
     public MainModel getMainModel() {
@@ -230,6 +249,7 @@ public final class SceneModel {
         while (change.next()) {
             // the tab's network can be a subnetwork of the removed root network
             if (getNetwork() != null && change.getRemoved().contains(getNetwork().getNetwork())) {
+                dismissDialogs();
                 setNetwork(null);
             }
             if (getNetwork() == null && !change.getAddedSubList().isEmpty()) {

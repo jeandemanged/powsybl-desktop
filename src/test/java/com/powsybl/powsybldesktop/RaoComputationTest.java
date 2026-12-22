@@ -19,20 +19,19 @@ import com.powsybl.powsybldesktop.notification.NotificationStatus;
 import com.powsybl.powsybldesktop.rao.RaoTestCases;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityAnalysisMode;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.DialogLayer;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.powsybldesktop.utils.OpenTarget;
-import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
-import javafx.scene.layout.Pane;
+import javafx.scene.control.Label;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.testfx.util.WaitForAsyncUtils;
 
 import java.util.List;
 import java.util.Optional;
@@ -62,8 +61,8 @@ class RaoComputationTest extends AbstractHeadlessApplicationTest {
         mainModel = new MainModel();
         sceneModel = new SceneModel(mainModel);
         networkJobs = new NetworkJobs(mainModel, _ -> { });
-        computations = new Computations(sceneModel, networkJobs, stage);
-        stage.setScene(new Scene(new Pane(), 900, 700));
+        computations = new Computations(sceneModel, networkJobs);
+        stage.setScene(new Scene(new DialogLayer(sceneModel), 900, 700));
         stage.show();
     }
 
@@ -85,12 +84,11 @@ class RaoComputationTest extends AbstractHeadlessApplicationTest {
                 .filter(notification -> notification.messageKey().startsWith("main.rao.")).findFirst();
     }
 
-    // the refusal's alert, closed: its showAndWait would block interact()
+    // the refusal's text, its dialog then closed
     private String refusal() {
-        Platform.runLater(computations::runRao);
-        WaitForAsyncUtils.waitForFxEvents();
+        interact(computations::runRao);
         DialogPane dialogPane = lookup(".dialog-pane").queryAs(DialogPane.class);
-        String text = dialogPane.getContentText();
+        String text = ((Label) dialogPane.getContent()).getText();
         interact(() -> ((Button) dialogPane.lookupButton(ButtonType.OK)).fire());
         return text;
     }

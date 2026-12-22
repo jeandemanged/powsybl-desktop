@@ -145,7 +145,7 @@ public class TieLinesController extends AbstractEquipmentTableController<TieLine
                 tieLine -> tieLine.getTerminal1().getQ(), tieLine -> tieLine.getTerminal2().getQ(), format(GuiParameters.Quantity.POWER));
         TableColumnSupport.configureTwoSidedDoubleColumn(iColumn,
                 tieLine -> tieLine.getTerminal1().getI(), tieLine -> tieLine.getTerminal2().getI(), format(GuiParameters.Quantity.CURRENT));
-        TableColumnSupport.configureLoadingColumn(loadingColumn, this::loading, this::guiParameters, this::showFlowViolations);
+        TableColumnSupport.configureLoadingColumn(loadingColumn, this::loading, this::guiParameters, this::openFlowViolations);
 
         // the boundary (the shared fictitious X-node bus) is a single point, so both boundary lines report the
         // same values here - reading them off boundary line 1 is enough, unlike the per-side P/Q columns above
@@ -228,6 +228,6 @@ public class TieLinesController extends AbstractEquipmentTableController<TieLine
 
     @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return List.of(EditMenus.tieLineItem(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), null));
+        return List.of(EditMenus.tieLineItem(sceneModel, sceneModel.getNetwork(), null));
     }
 }

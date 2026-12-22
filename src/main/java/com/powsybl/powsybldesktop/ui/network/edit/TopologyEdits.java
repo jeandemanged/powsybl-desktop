@@ -25,17 +25,16 @@ import com.powsybl.powsybldesktop.network.edit.Topologies;
 import com.powsybl.powsybldesktop.ui.form.CreationForm;
 import com.powsybl.powsybldesktop.ui.form.DetailSections;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.scene.control.TextField;
 import javafx.scene.control.cell.CheckBoxListCell;
-import javafx.stage.Window;
 import javafx.util.StringConverter;
 import org.controlsfx.control.CheckListView;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Dialogs editing a voltage level's topology: busbar sections, couplings, switches and internal connections between
@@ -56,7 +55,7 @@ public final class TopologyEdits {
      * Adds sections next to {@code reference}, which must have a {@link BusbarSectionPosition}: on its busbar or all
      * the parallel ones, with the switches joining them.
      */
-    public static Optional<Boolean> newBusbarSections(SceneModel sceneModel, Window owner, BusbarSection reference) {
+    public static TabDialog<Boolean> newBusbarSections(SceneModel sceneModel, BusbarSection reference) {
         CreationForm form = new CreationForm();
         CreationForm.Field<Boolean> after = form.check("edit.topology.sections.after", true);
         CreationForm.Field<Boolean> allBusbars = form.check("edit.topology.sections.allBusbars", true);
@@ -68,7 +67,7 @@ public final class TopologyEdits {
         String voltageLevelId = reference.getTerminal().getVoltageLevel().getId();
         CreationForm.Field<String> busbarSectionPrefix = form.text("edit.topology.busbarSectionPrefix", voltageLevelId, true);
         CreationForm.Field<String> switchPrefix = form.text("edit.topology.switchPrefix", voltageLevelId, true);
-        return CreateDialog.show(owner, title("edit.topology.newBusbarSections"), form, () -> {
+        return CreateDialog.show(sceneModel, title("edit.topology.newBusbarSections"), form, () -> {
             Topologies.SectionsSpec spec = new Topologies.SectionsSpec(after.get(), allBusbars.get(), leftKind.get(), leftOpen.get(), rightKind.get(),
                     rightOpen.get(), busbarSectionPrefix.get(), switchPrefix.get());
             return NetworkChanges.apply(sceneModel.getMainModel(), reference.getParentNetwork(), network -> Topologies.addBusbarSections(network, reference, spec));
@@ -78,14 +77,14 @@ public final class TopologyEdits {
     /**
      * Adds a busbar section at a node of {@code voltageLevel}, optionally positioned in its grid of busbars and sections.
      */
-    public static Optional<BusbarSection> newBusbarSection(SceneModel sceneModel, Window owner, VoltageLevel voltageLevel) {
-        return newBusbarSection(sceneModel, owner, voltageLevel, false);
+    public static TabDialog<BusbarSection> newBusbarSection(SceneModel sceneModel, VoltageLevel voltageLevel) {
+        return newBusbarSection(sceneModel, voltageLevel, false);
     }
 
     /**
      * @param chooseVoltageLevel whether the voltage level is chosen in the dialog, {@code voltageLevel} first
      */
-    public static Optional<BusbarSection> newBusbarSection(SceneModel sceneModel, Window owner, VoltageLevel voltageLevel, boolean chooseVoltageLevel) {
+    public static TabDialog<BusbarSection> newBusbarSection(SceneModel sceneModel, VoltageLevel voltageLevel, boolean chooseVoltageLevel) {
         Network network = voltageLevel.getParentNetwork();
         CreationForm form = new CreationForm();
         VoltageLevelChoice choice = chooseVoltageLevel ? sameTopologyChoice(form, voltageLevel) : null;
@@ -102,7 +101,7 @@ public final class TopologyEdits {
                 }
             });
         }
-        return CreateDialog.showThenDetails(sceneModel, owner, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.busbarSection")),
+        return CreateDialog.showThenDetails(sceneModel, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.busbarSection")),
                 form, () -> {
                     VoltageLevel chosen = choice == null ? voltageLevel : choice.get();
                     String busbarSectionId = id.get();
@@ -124,7 +123,7 @@ public final class TopologyEdits {
      * Adds a coupling device between two busbar sections or buses of {@code voltageLevel}: a breaker with its
      * disconnectors (node breaker), a switch (bus breaker).
      */
-    public static Optional<Boolean> newCouplingDevice(SceneModel sceneModel, Window owner, VoltageLevel voltageLevel, Identifiable<?> first) {
+    public static TabDialog<Boolean> newCouplingDevice(SceneModel sceneModel, VoltageLevel voltageLevel, Identifiable<?> first) {
         List<Identifiable<?>> buses = Topologies.busesOrBusbarSections(voltageLevel);
         CreationForm form = new CreationForm();
         Identifiable<?> initial1 = first != null ? first : buses.stream().findFirst().orElse(null);
@@ -132,7 +131,7 @@ public final class TopologyEdits {
         CreationForm.Field<Identifiable<?>> bus2 = form.choice("edit.topology.coupling.second", buses, CreationForm.identifiableFormat(),
                 buses.stream().filter(bus -> bus != initial1).findFirst().orElse(null), true);
         CreationForm.Field<String> prefix = form.text("edit.topology.switchPrefix", null, false);
-        return CreateDialog.show(owner, title("edit.topology.newCouplingDevice"), form, () -> {
+        return CreateDialog.show(sceneModel, title("edit.topology.newCouplingDevice"), form, () -> {
             if (bus1.get() == bus2.get()) {
                 throw new CreationForm.FieldException(bus2.getEditor(), Messages.get("edit.topology.coupling.same"));
             }
@@ -147,15 +146,15 @@ public final class TopologyEdits {
     /**
      * Adds a switch between two nodes of {@code voltageLevel}, the first one being {@code node1} if not null.
      */
-    public static Optional<Switch> newSwitch(SceneModel sceneModel, Window owner, VoltageLevel voltageLevel, Integer node1) {
-        return newSwitch(sceneModel, owner, voltageLevel, node1, false);
+    public static TabDialog<Switch> newSwitch(SceneModel sceneModel, VoltageLevel voltageLevel, Integer node1) {
+        return newSwitch(sceneModel, voltageLevel, node1, false);
     }
 
     /**
      * @param chooseVoltageLevel whether the voltage level is chosen in the dialog, {@code voltageLevel} first; only
      *                           without {@code node1}
      */
-    public static Optional<Switch> newSwitch(SceneModel sceneModel, Window owner, VoltageLevel voltageLevel, Integer node1, boolean chooseVoltageLevel) {
+    public static TabDialog<Switch> newSwitch(SceneModel sceneModel, VoltageLevel voltageLevel, Integer node1, boolean chooseVoltageLevel) {
         Network network = voltageLevel.getParentNetwork();
         int nextNode = voltageLevel.getNodeBreakerView().getMaximumNodeIndex() + 1;
         CreationForm form = new CreationForm();
@@ -178,7 +177,7 @@ public final class TopologyEdits {
                 }
             });
         }
-        return CreateDialog.showThenDetails(sceneModel, owner, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.switch")),
+        return CreateDialog.showThenDetails(sceneModel, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.switch")),
                 form, () -> {
                     VoltageLevel chosen = choice == null ? voltageLevel : choice.get();
                     Topologies.SwitchSpec spec = new Topologies.SwitchSpec(id.get(), name.get(), kind.get(), from.get(), to.get(), open.get(), retained.get());
@@ -190,12 +189,12 @@ public final class TopologyEdits {
     /**
      * Adds an internal connection (a zero impedance link, without switch) between two nodes of {@code voltageLevel}.
      */
-    public static Optional<Boolean> newInternalConnection(SceneModel sceneModel, Window owner, VoltageLevel voltageLevel, Integer node1) {
+    public static TabDialog<Boolean> newInternalConnection(SceneModel sceneModel, VoltageLevel voltageLevel, Integer node1) {
         int nextNode = voltageLevel.getNodeBreakerView().getMaximumNodeIndex() + 1;
         CreationForm form = new CreationForm();
         CreationForm.Field<Integer> from = form.integer("edit.topology.node1", node1 != null ? node1 : nextNode);
         CreationForm.Field<Integer> to = form.integer("edit.topology.node2", node1 != null ? nextNode : nextNode + 1);
-        return CreateDialog.show(owner, title("edit.topology.newInternalConnection"), form, () -> {
+        return CreateDialog.show(sceneModel, title("edit.topology.newInternalConnection"), form, () -> {
             int fromNode = from.get();
             int toNode = to.get();
             return NetworkChanges.apply(sceneModel.getMainModel(), voltageLevel.getParentNetwork(),
@@ -206,14 +205,14 @@ public final class TopologyEdits {
     /**
      * Adds a bus to a bus breaker {@code voltageLevel}.
      */
-    public static Optional<Bus> newBus(SceneModel sceneModel, Window owner, VoltageLevel voltageLevel) {
-        return newBus(sceneModel, owner, voltageLevel, false);
+    public static TabDialog<Bus> newBus(SceneModel sceneModel, VoltageLevel voltageLevel) {
+        return newBus(sceneModel, voltageLevel, false);
     }
 
     /**
      * @param chooseVoltageLevel whether the voltage level is chosen in the dialog, {@code voltageLevel} first
      */
-    public static Optional<Bus> newBus(SceneModel sceneModel, Window owner, VoltageLevel voltageLevel, boolean chooseVoltageLevel) {
+    public static TabDialog<Bus> newBus(SceneModel sceneModel, VoltageLevel voltageLevel, boolean chooseVoltageLevel) {
         Network network = voltageLevel.getParentNetwork();
         CreationForm form = new CreationForm();
         VoltageLevelChoice choice = chooseVoltageLevel ? sameTopologyChoice(form, voltageLevel) : null;
@@ -226,7 +225,7 @@ public final class TopologyEdits {
                 }
             });
         }
-        return CreateDialog.show(owner, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.bus")), form, () -> {
+        return CreateDialog.show(sceneModel, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.bus")), form, () -> {
             VoltageLevel chosen = choice == null ? voltageLevel : choice.get();
             String busId = id.get();
             String busName = name.get();
@@ -245,7 +244,7 @@ public final class TopologyEdits {
      * Connects feeders of a node breaker {@code voltageLevel} to busbar sections, with disconnectors from their bays,
      * which their busbar sections need a {@link BusbarSectionPosition} for.
      */
-    public static Optional<Boolean> connectFeeders(SceneModel sceneModel, Window owner, VoltageLevel voltageLevel) {
+    public static TabDialog<Boolean> connectFeeders(SceneModel sceneModel, VoltageLevel voltageLevel) {
         CreationForm form = new CreationForm();
         CheckListView<BusbarSection> busbarSections = checkList(voltageLevel.getNodeBreakerView().getBusbarSectionStream()
                 .filter(busbarSection -> busbarSection.getExtension(BusbarSectionPosition.class) != null)
@@ -257,7 +256,7 @@ public final class TopologyEdits {
         form.custom("desktop.common.equipment.busbarSection.plural", busbarSections, null, () -> null);
         form.custom("edit.topology.feeders", feeders, null, () -> null);
         CreationForm.Field<Boolean> couplings = form.check("edit.topology.connectCouplingDevices", false);
-        return CreateDialog.show(owner, title("edit.topology.connectFeeders"), form, () -> {
+        return CreateDialog.show(sceneModel, title("edit.topology.connectFeeders"), form, () -> {
             List<BusbarSection> chosenBusbarSections = List.copyOf(busbarSections.getCheckModel().getCheckedItems());
             List<Connectable> chosenFeeders = List.copyOf(feeders.getCheckModel().getCheckedItems());
             if (chosenBusbarSections.isEmpty()) {
@@ -291,7 +290,7 @@ public final class TopologyEdits {
      * Moves one of {@code connectable}'s terminals to another busbar section or bus, possibly of another voltage level:
      * its bay moves with it in node breaker voltage levels.
      */
-    public static Optional<Boolean> moveFeeder(SceneModel sceneModel, Window owner, Connectable<?> connectable) {
+    public static TabDialog<Boolean> moveFeeder(SceneModel sceneModel, Connectable<?> connectable) {
         Network network = connectable.getParentNetwork();
         List<Terminal> terminals = new ArrayList<>(connectable.getTerminals());
         CreationForm form = new CreationForm();
@@ -299,7 +298,7 @@ public final class TopologyEdits {
         VoltageLevel voltageLevel = terminals.getFirst().getVoltageLevel();
         ConnectionSection target = new ConnectionSection(form, Messages.get("edit.topology.target"), network.getVoltageLevelStream().toList(),
                 voltageLevel, null, ConnectablePosition.Direction.BOTTOM);
-        return CreateDialog.show(owner, Messages.get("edit.topology.moveTitle", Kinds.describe(connectable)), form, () -> {
+        return CreateDialog.show(sceneModel, Messages.get("edit.topology.moveTitle", Kinds.describe(connectable)), form, () -> {
             Terminal moved = terminal.get();
             VoltageLevel targetVoltageLevel = target.voltageLevel();
             String targetId = target.busOrBusbarSectionId();

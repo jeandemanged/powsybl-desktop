@@ -65,6 +65,7 @@ import com.powsybl.powsybldesktop.ui.network.detail.KeyValueTablePane;
 import com.powsybl.powsybldesktop.ui.network.edit.ContainerCreations;
 import com.powsybl.powsybldesktop.ui.study.StudyCommands;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Labels;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.beans.property.SimpleStringProperty;
@@ -73,9 +74,7 @@ import javafx.collections.ObservableList;
 import javafx.concurrent.Service;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
@@ -922,8 +921,7 @@ public class NetworksController extends AbstractDisposableController {
 
     private void importDropped(List<Path> paths) {
         Map<String, List<Importer>> formats = NetworkIO.importFormats();
-        // detection reads the dropped files, hence off the FX thread; this also defers the dialogs below until
-        // after the drop handler has returned, since a modal dialog inside it blocks the drag source application
+        // detection reads the dropped files, hence off the FX thread
         Service<List<DroppedPath>> detectionService = new Service<>() {
             @Override
             protected Task<List<DroppedPath>> createTask() {
@@ -948,7 +946,7 @@ public class NetworksController extends AbstractDisposableController {
             } else if (dropped.stream().allMatch(droppedPath -> droppedPath.accepting().isEmpty())) {
                 showUnsupportedDrop(paths, formats);
             } else {
-                DropImportDialog.show(networksTreeView.getScene().getWindow(), dropped).ifPresent(this::importAll);
+                DropImportDialog.show(sceneModel, dropped).onResult(this::importAll);
             }
         });
         detectionService.setOnFailed(event -> {
@@ -971,40 +969,20 @@ public class NetworksController extends AbstractDisposableController {
     }
 
     private void showTooManyDropped(long importable) {
-        showError(Messages.get("networks.drop.tooMany.title"),
-                Messages.get("networks.drop.tooMany.header", MAX_DROPPED_IMPORTS),
+        TabDialog.error(sceneModel, Messages.get("networks.drop.tooMany.header", MAX_DROPPED_IMPORTS),
                 Messages.get("networks.drop.tooMany.content", importable, MAX_DROPPED_IMPORTS));
     }
 
     private void showUnsupportedDrop(List<Path> paths, Map<String, List<Importer>> formats) {
         String importers = String.join(", ", formats.keySet());
         if (paths.size() == 1) {
-            showError(Messages.get("networks.drop.unsupported.title"),
-                    Messages.get("networks.drop.unsupported.header", paths.getFirst().getFileName()),
+            TabDialog.error(sceneModel, Messages.get("networks.drop.unsupported.header", paths.getFirst().getFileName()),
                     Messages.get("networks.drop.unsupported.content", importers));
         } else {
-            showError(Messages.get("networks.drop.unsupported.title"),
-                    Messages.get("networks.drop.unsupportedAll.header", paths.size()),
+            TabDialog.error(sceneModel, Messages.get("networks.drop.unsupportedAll.header", paths.size()),
                     Messages.get("networks.drop.unsupportedAll.content", importers,
                             paths.stream().map(path -> "- " + path.getFileName()).collect(Collectors.joining("\n"))));
         }
-    }
-
-    private void showError(String title, String header, String content) {
-        // Alert's built-in content label is sized before wrapping is accounted for and gets truncated with an
-        // ellipsis on long text: a fixed-width wrapping label and a dialog kept at its preferred height avoid it
-        Label contentLabel = new Label(content);
-        contentLabel.setWrapText(true);
-        contentLabel.setPrefWidth(480);
-        contentLabel.setMinHeight(Region.USE_PREF_SIZE);
-        Alert alert = new Alert(Alert.AlertType.ERROR, null, ButtonType.OK);
-        alert.initOwner(networksTreeView.getScene().getWindow());
-        alert.setTitle(title);
-        alert.setHeaderText(header);
-        alert.getDialogPane().setContent(contentLabel);
-        alert.getDialogPane().setMinHeight(Region.USE_PREF_SIZE);
-        alert.setResizable(true);
-        alert.showAndWait();
     }
 
     private static void addExtensionFilters(FileChooser fileChooser, List<String> baseExtensions) {
@@ -1168,28 +1146,18 @@ public class NetworksController extends AbstractDisposableController {
 
     @FXML
     private void onNewNetwork() {
-        ContainerCreations.newNetwork(networksTreeView.getScene().getWindow(), mainModel).ifPresent(this::navigateTo);
+        ContainerCreations.newNetwork(sceneModel).onResult(this::navigateTo);
     }
 
     @FXML
     private void onClose() {
-        if (confirmClose(Messages.get("networks.close.confirmMessage"))) {
-            getSelectedNetworks().forEach(mainModel::removeNetwork);
-        }
+        List<Network> selected = getSelectedNetworks();
+        TabDialog.confirm(sceneModel, Messages.get("networks.close.confirmMessage"), () -> selected.forEach(mainModel::removeNetwork));
     }
 
     @FXML
     private void onCloseAll() {
-        if (confirmClose(Messages.get("networks.closeAll.confirmMessage"))) {
-            mainModel.removeAllNetworks();
-        }
-    }
-
-    private boolean confirmClose(String message) {
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, message, ButtonType.YES, ButtonType.NO);
-        alert.initOwner(networksTreeView.getScene().getWindow());
-        alert.setHeaderText(null);
-        return alert.showAndWait().filter(ButtonType.YES::equals).isPresent();
+        TabDialog.confirm(sceneModel, Messages.get("networks.closeAll.confirmMessage"), mainModel::removeAllNetworks);
     }
 
     @FXML
@@ -1200,14 +1168,10 @@ public class NetworksController extends AbstractDisposableController {
         }
         mainModel.mergeNetworks(selectedNetworks).ifPresent(refusal -> {
             switch (refusal) {
-                case NetworkMerges.SharedIds(List<String> ids, boolean truncated) -> showError(
-                        Messages.get("networks.merge.failed.title"),
-                        Messages.get("networks.merge.sharedIds.header"),
+                case NetworkMerges.SharedIds(List<String> ids, boolean truncated) -> TabDialog.error(sceneModel, Messages.get("networks.merge.sharedIds.header"),
                         Messages.get(truncated ? "networks.merge.sharedIds.contentTruncated" : "networks.merge.sharedIds.content",
                                 String.join(", ", ids)));
-                case NetworkMerges.MultipleVariants(List<String> networkIds) -> showError(
-                        Messages.get("networks.merge.failed.title"),
-                        Messages.get("networks.merge.multipleVariants.header"),
+                case NetworkMerges.MultipleVariants(List<String> networkIds) -> TabDialog.error(sceneModel, Messages.get("networks.merge.multipleVariants.header"),
                         Messages.get("networks.merge.multipleVariants.content", String.join(", ", networkIds)));
             }
         });

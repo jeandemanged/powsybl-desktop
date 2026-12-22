@@ -27,13 +27,12 @@ import com.powsybl.powsybldesktop.ui.form.CreationForm;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailSections;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
-import javafx.stage.Window;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Creation dialogs of the branches - lines and two-winding transformers connected with their bays
@@ -51,7 +50,7 @@ public final class BranchCreations {
      * Creates a line in {@code network}, its first side on {@code voltageLevel} and {@code busOrBusbarSection} if not
      * null, its second side by default on the {@link Branches#otherEnd} of {@code voltageLevel}.
      */
-    public static Optional<Line> newLine(SceneModel sceneModel, Window owner, Network network, VoltageLevel voltageLevel,
+    public static TabDialog<Line> newLine(SceneModel sceneModel, Network network, VoltageLevel voltageLevel,
                                          Identifiable<?> busOrBusbarSection) {
         CreationForm form = new CreationForm();
         CreationForm.Field<String> id = form.id(network, NetworkEdits.uniqueId(network, "L"));
@@ -68,7 +67,7 @@ public final class BranchCreations {
                 ConnectablePosition.Direction.TOP);
         ConnectionSection side2 = new ConnectionSection(form, Messages.get("limits.side", 2), voltageLevels,
                 Branches.otherEnd(voltageLevels, voltageLevel), null, ConnectablePosition.Direction.TOP);
-        return CreateDialog.showThenDetails(sceneModel, owner, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.line")), form, () -> {
+        return CreateDialog.showThenDetails(sceneModel, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.line")), form, () -> {
             Branches.LineSpec spec = new Branches.LineSpec(id.get(), name.get(), r.get(), x.get(), g1.get(), b1.get(), g2.get(), b2.get());
             Connection at1 = side1.connection();
             Connection at2 = side2.connection();
@@ -81,7 +80,7 @@ public final class BranchCreations {
      * Creates a two-winding transformer in {@code substation}, its first side on {@code voltageLevel} and
      * {@code busOrBusbarSection} if not null.
      */
-    public static Optional<TwoWindingsTransformer> newTwoWindingsTransformer(SceneModel sceneModel, Window owner, Substation substation,
+    public static TabDialog<TwoWindingsTransformer> newTwoWindingsTransformer(SceneModel sceneModel, Substation substation,
                                                                              VoltageLevel voltageLevel, Identifiable<?> busOrBusbarSection) {
         Network network = substation.getParentNetwork();
         CreationForm form = new CreationForm();
@@ -101,7 +100,7 @@ public final class BranchCreations {
                 ConnectablePosition.Direction.TOP);
         ConnectionSection side2 = new ConnectionSection(form, Messages.get("limits.side", 2), voltageLevels, Branches.otherThan(voltageLevels, first), null,
                 ConnectablePosition.Direction.BOTTOM);
-        return CreateDialog.showThenDetails(sceneModel, owner,
+        return CreateDialog.showThenDetails(sceneModel,
                 Messages.get("edit.create.title", Messages.get("desktop.common.equipment.twoWindingsTransformer")), form, () -> {
                     Branches.TwoWindingsTransformerSpec spec = new Branches.TwoWindingsTransformerSpec(id.get(), name.get(), r.get(), x.get(),
                             g.get(), b.get(), ratedU1.get(), ratedU2.get(), ratedS.get());
@@ -116,10 +115,10 @@ public final class BranchCreations {
      * Creates a three-winding transformer in {@code substation}, its first leg on {@code voltageLevel} and
      * {@code busOrBusbarSection} if not null.
      */
-    public static Optional<ThreeWindingsTransformer> newThreeWindingsTransformer(SceneModel sceneModel, Window owner, Substation substation,
+    public static TabDialog<ThreeWindingsTransformer> newThreeWindingsTransformer(SceneModel sceneModel, Substation substation,
                                                                                  VoltageLevel voltageLevel, Identifiable<?> busOrBusbarSection) {
         ThreeWindingsTransformerForm form = new ThreeWindingsTransformerForm(substation, voltageLevel, busOrBusbarSection);
-        return CreateDialog.showThenDetails(sceneModel, owner,
+        return CreateDialog.showThenDetails(sceneModel,
                 Messages.get("edit.create.title", Messages.get("desktop.common.equipment.threeWindingsTransformer")), form.form, () -> form.create(sceneModel));
     }
 
@@ -174,7 +173,7 @@ public final class BranchCreations {
     /**
      * Creates a tie line pairing two unpaired boundary lines, {@code boundaryLine} if not null.
      */
-    public static Optional<TieLine> newTieLine(SceneModel sceneModel, Window owner, Network network, BoundaryLine boundaryLine) {
+    public static TabDialog<TieLine> newTieLine(SceneModel sceneModel, Network network, BoundaryLine boundaryLine) {
         List<BoundaryLine> unpaired = network.getBoundaryLineStream().filter(line -> !line.isPaired())
                 .sorted(Comparator.comparing(BoundaryLine::getNameOrId)).toList();
         CreationForm form = new CreationForm();
@@ -184,7 +183,7 @@ public final class BranchCreations {
         CreationForm.Field<BoundaryLine> boundaryLine1 = form.choice("edit.create.boundaryLine1", unpaired, CreationForm.identifiableFormat(), first, true);
         CreationForm.Field<BoundaryLine> boundaryLine2 = form.choice("edit.create.boundaryLine2", unpaired, CreationForm.identifiableFormat(),
                 Branches.matchingBoundaryLine(unpaired, first), true);
-        return CreateDialog.showThenDetails(sceneModel, owner, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.tieLine")), form, () -> {
+        return CreateDialog.showThenDetails(sceneModel, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.tieLine")), form, () -> {
             String tieLineId = id.get();
             BoundaryLine line1 = boundaryLine1.get();
             BoundaryLine line2 = boundaryLine2.get();
@@ -200,7 +199,7 @@ public final class BranchCreations {
     /**
      * Creates an HVDC line between two converter stations of the same type, {@code station} if not null.
      */
-    public static Optional<HvdcLine> newHvdcLine(SceneModel sceneModel, Window owner, Network network, HvdcConverterStation<?> station) {
+    public static TabDialog<HvdcLine> newHvdcLine(SceneModel sceneModel, Network network, HvdcConverterStation<?> station) {
         List<HvdcConverterStation<?>> free = network.getHvdcConverterStationStream().filter(s -> s.getHvdcLine() == null)
                 .sorted(Comparator.comparing(HvdcConverterStation::getNameOrId)).toList();
         CreationForm form = new CreationForm();
@@ -216,7 +215,7 @@ public final class BranchCreations {
                 DetailSections.values(HvdcLine.ConvertersMode.class), DetailSections.enumFormat(), HvdcLine.ConvertersMode.SIDE_1_RECTIFIER_SIDE_2_INVERTER, true);
         CreationForm.Field<Double> setpoint = form.number("hvdcLines.column.activePowerSetpoint", DetailForm.MW, 0, true);
         CreationForm.Field<Double> maxP = form.number("desktop.common.column.maxP", DetailForm.MW, 100, true);
-        return CreateDialog.showThenDetails(sceneModel, owner, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.hvdcLine")), form, () -> {
+        return CreateDialog.showThenDetails(sceneModel, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.hvdcLine")), form, () -> {
             String hvdcLineId = id.get();
             HvdcConverterStation<?> converter1 = station1.get();
             HvdcConverterStation<?> converter2 = station2.get();

@@ -209,7 +209,7 @@ public class TransformersController extends AbstractEquipmentTableController<Ide
                 transformer -> terminalsOf(transformer).stream().map(Terminal::getQ).toList(), format(GuiParameters.Quantity.POWER));
         TableColumnSupport.configureMultiSidedDoubleColumn(iColumn,
                 transformer -> terminalsOf(transformer).stream().map(Terminal::getI).toList(), format(GuiParameters.Quantity.CURRENT));
-        TableColumnSupport.configureLoadingColumn(loadingColumn, this::loading, this::guiParameters, this::showFlowViolations);
+        TableColumnSupport.configureLoadingColumn(loadingColumn, this::loading, this::guiParameters, this::openFlowViolations);
 
         columnVisibilityToolbarController.configure(List.of(
                 ColumnVisibilityToolbarController.ColumnGroup.of("desktop.common.parameters", false,
@@ -498,7 +498,7 @@ public class TransformersController extends AbstractEquipmentTableController<Ide
             case VoltageLevel voltageLevel -> voltageLevel.getNullableSubstation();
             case null, default -> null;
         };
-        return EditMenus.transformerItems(sceneModel, () -> tableView().getScene().getWindow(), substation,
+        return EditMenus.transformerItems(sceneModel, substation,
                 context instanceof VoltageLevel voltageLevel ? voltageLevel : null, null);
     }
 }

@@ -46,6 +46,7 @@ import com.powsybl.powsybldesktop.ui.theme.AppTheme;
 import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.ui.window.WebClicks;
 import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.powsybldesktop.utils.OpenTarget;
@@ -65,9 +66,7 @@ import javafx.concurrent.Task;
 import javafx.concurrent.Worker;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContextMenu;
@@ -882,7 +881,7 @@ public class MapController extends AbstractDisposableController implements Scene
         }
         MenuItem newSubstation = new MenuItem(Messages.get("edit.menu.newSubstationHere"), new FontIcon("mdi2p-plus"));
         newSubstation.setDisable(mainModel.isBusy(network));
-        newSubstation.setOnAction(_ -> ContainerCreations.newSubstation(sceneModel, webView.getScene().getWindow(), network,
+        newSubstation.setOnAction(_ -> ContainerCreations.newSubstation(sceneModel, network,
                 new Coordinate(latitude, longitude), MapTileRenderer.countryAt(latitude, longitude)));
         items.add(newSubstation);
         if (identifiable != null) {
@@ -891,7 +890,7 @@ public class MapController extends AbstractDisposableController implements Scene
                 items.add(new SeparatorMenuItem());
                 items.addAll(positions);
             }
-            List<MenuItem> edits = EditMenus.items(sceneModel, () -> webView.getScene().getWindow(), network, identifiable);
+            List<MenuItem> edits = EditMenus.items(sceneModel, network, identifiable);
             if (!edits.isEmpty()) {
                 items.add(new SeparatorMenuItem());
                 items.addAll(edits);
@@ -1001,13 +1000,8 @@ public class MapController extends AbstractDisposableController implements Scene
         if (network == null || networkData == null) {
             return;
         }
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-        alert.initOwner(webView.getScene().getWindow());
-        alert.setTitle(Messages.get("edit.menu.straightRoute"));
-        alert.setHeaderText(Messages.get("map.position.straightRoutes.confirm", networkData.unroutedCount()));
-        if (alert.showAndWait().filter(ButtonType.OK::equals).isPresent()) {
-            NetworkChanges.apply(mainModel, network, PositionEdits::createStraightRoutes);
-        }
+        TabDialog.confirm(sceneModel, Messages.get("map.position.straightRoutes.confirm", networkData.unroutedCount()),
+                () -> NetworkChanges.apply(mainModel, network, PositionEdits::createStraightRoutes));
     }
 
     // moving a substation or editing a route on the map, and changing a position at once

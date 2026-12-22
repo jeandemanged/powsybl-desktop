@@ -41,7 +41,7 @@ import java.util.stream.IntStream;
  * buttons. Disabled with an "indexing" status while the bound network's index is still being built (see
  * {@link MainModel#searchIndexStateProperty()}), and re-runs whatever query is currently active whenever
  * {@link MainModel#updateProperty()} fires - the index's bus entries are refreshed in place by
- * {@code MainController} on every such change, which a query in progress would otherwise not notice since it
+ * {@code NetworkJobs} on every such change, which a query in progress would otherwise not notice since it
  * doesn't affect {@link MainModel#searchIndexStateProperty()}. Such a refresh keeps the current match and doesn't
  * reveal it again. When a query has no precise match, {@link NetworkSearchIndex}
  * falls back to fuzzy/typo-tolerant matching and flags the result {@link NetworkSearchIndex.Result#approximate()};

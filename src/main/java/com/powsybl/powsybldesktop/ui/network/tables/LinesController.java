@@ -125,7 +125,7 @@ public class LinesController extends AbstractEquipmentTableController<Line> {
                 line -> line.getTerminal1().getQ(), line -> line.getTerminal2().getQ(), format(GuiParameters.Quantity.POWER));
         TableColumnSupport.configureTwoSidedDoubleColumn(iColumn,
                 line -> line.getTerminal1().getI(), line -> line.getTerminal2().getI(), format(GuiParameters.Quantity.CURRENT));
-        TableColumnSupport.configureLoadingColumn(loadingColumn, this::loading, this::guiParameters, this::showFlowViolations);
+        TableColumnSupport.configureLoadingColumn(loadingColumn, this::loading, this::guiParameters, this::openFlowViolations);
 
         columnVisibilityToolbarController.configure(List.of(
                 ColumnVisibilityToolbarController.ColumnGroup.of("desktop.common.parameters", false,
@@ -192,7 +192,7 @@ public class LinesController extends AbstractEquipmentTableController<Line> {
 
     @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return List.of(EditMenus.lineItem(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(),
+        return List.of(EditMenus.lineItem(sceneModel, sceneModel.getNetwork(),
                 context instanceof VoltageLevel voltageLevel ? voltageLevel : null, null));
     }
 }

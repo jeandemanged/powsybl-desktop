@@ -161,11 +161,6 @@ public class SubstationsController extends AbstractDisposableController implemen
     @FXML
     private BusesBusBreakerViewController busesBusBreakerViewEmbeddedController;
 
-    /**
-     * One embedded equipment table tab: which {@link ContainerTab} it is, its
-     * {@link Tab}, its text's key (for a separate window's title to follow language changes), and its controller
-     * (used to filter it to the selected container and to decide whether it currently has rows to show).
-     */
     private static final double TREE_WIDTH_RATIO = 0.35;
 
     @FXML
@@ -175,6 +170,11 @@ public class SubstationsController extends AbstractDisposableController implemen
     @FXML
     private ToggleButton treeButton;
 
+    /**
+     * One embedded equipment table tab: which {@link ContainerTab} it is, its
+     * {@link Tab}, its text's key, and its controller
+     * (used to filter it to the selected container and to decide whether it currently has rows to show).
+     */
     private record EquipmentTab(ContainerTab kind, Tab tab, EmbeddableEquipmentTable controller) {
     }
 
@@ -639,7 +639,7 @@ public class SubstationsController extends AbstractDisposableController implemen
     private List<MenuItem> editMenuItems() {
         TreeItem<Object> selected = substationsTreeView.getSelectionModel().getSelectedItem();
         Object context = selected == null || selected.getValue() instanceof GroupKey ? null : selected.getValue();
-        return EditMenus.items(sceneModel, () -> substationsTreeView.getScene().getWindow(), sceneModel.getNetwork(), context);
+        return EditMenus.items(sceneModel, sceneModel.getNetwork(), context);
     }
 
     private void openContainer(Container<?> container, OpenTarget target) {

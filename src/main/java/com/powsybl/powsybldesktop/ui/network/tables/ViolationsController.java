@@ -10,7 +10,6 @@ package com.powsybl.powsybldesktop.ui.network.tables;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.limitscaling.LimitScalings;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.controls.TableAutoFitLimiter;
@@ -33,7 +32,7 @@ import java.util.Objects;
 
 /**
  * The network's limit violations, as cached by its study (see {@link NetworkViolations}): flow violations, one row
- * per equipment showing its most severe violation, all of them in {@link FlowViolationsDialog}; and voltage
+ * per equipment showing its most severe violation, all of them in its {@link FlowViolationsController}; and voltage
  * violations, one row per bus of the bus view. Both are sorted most severe first. When a subnetwork is selected, only
  * its own equipment's violations are shown.
  *
@@ -76,8 +75,7 @@ public class ViolationsController extends AbstractDisposableController implement
                 .equipmentType(FlowRow::equipment)
                 .flowViolation(FlowRow::worst)
                 .loading("desktop.common.column.loading", FlowRow::worst,
-                        (window, row) -> FlowViolationsDialog.show(window, row.equipment(), row.violations(), guiParameters(),
-                                LimitScalings.limitsComputer(mainModel.getStudy(sceneModel.getNetwork()).getEnabledLimitScalings())));
+                        (row, target) -> sceneModel.open(sceneModel.routes().flowViolations(row.equipment()), target));
 
         SortedList<VoltageViolation> sortedVoltages = new SortedList<>(voltageData);
         sortedVoltages.comparatorProperty().bind(voltageTableView.comparatorProperty());

@@ -60,7 +60,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Detail view of one equipment, non-modal (see {@link EquipmentDetails}), one subclass per equipment type, all on
+ * Detail page of one equipment (see {@link EquipmentDetails}), one subclass per equipment type, all on
  * {@code equipment-detail-view.fxml}. This base builds what every type shares: the title and substation and voltage
  * level links, the main tab's form starting with the general section (id, editable, name, fictitious, equivalent,
  * country, subnetwork), the extensions, properties
@@ -250,7 +250,7 @@ public abstract class AbstractEquipmentDetailController<T extends Identifiable<T
             HBox.setHgrow(spacer, Priority.ALWAYS);
             Button removeButton = new Button(Messages.get("desktop.common.action.remove"), new FontIcon("mdi2d-delete"));
             removeButton.disableProperty().bind(editable.not());
-            removeButton.setOnAction(_ -> RemovalDialog.confirmThenRemove(mainModel, removeButton.getScene().getWindow(), equipment));
+            removeButton.setOnAction(_ -> RemovalDialog.confirmThenRemove(sceneModel, equipment));
             linksBox.getChildren().addAll(spacer, removeButton);
         }
 

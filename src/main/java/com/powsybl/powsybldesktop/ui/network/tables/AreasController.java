@@ -75,7 +75,7 @@ public class AreasController extends AbstractNetworkObjectTableController<Area> 
     public void setSceneModel(SceneModel sceneModel) {
         super.setSceneModel(sceneModel);
         TableEditActions.install(areasTableView, sceneModel,
-                () -> List.of(EditMenus.areaItem(sceneModel, () -> areasTableView.getScene().getWindow(), sceneModel.getNetwork())));
+                () -> List.of(EditMenus.areaItem(sceneModel, sceneModel.getNetwork())));
     }
 
     @Override

@@ -242,7 +242,7 @@ public final class ContainerDiagram extends AbstractDisposableController {
         MenuButton button = new MenuButton(null, new FontIcon("mdi2p-plus"));
         button.setTooltip(new Tooltip(Messages.get("edit.menu.tooltip")));
         button.setOnShowing(_ -> button.getItems().setAll(container == null ? List.of()
-                : EditMenus.items(sceneModel, () -> pane.getWebView().getScene().getWindow(), container.getParentNetwork(), container)));
+                : EditMenus.items(sceneModel, container.getParentNetwork(), container)));
         return button;
     }
 
@@ -551,7 +551,7 @@ public final class ContainerDiagram extends AbstractDisposableController {
             // where a click leads
             items.addAll(Links.menuItems(node.getNextVId() == null ? target -> openDetails(equipment, target) : target -> showEquipment(node, equipment, target)));
         }
-        List<MenuItem> edits = EditMenus.items(sceneModel, () -> pane.getWebView().getScene().getWindow(), equipment.getParentNetwork(), equipment);
+        List<MenuItem> edits = EditMenus.items(sceneModel, equipment.getParentNetwork(), equipment);
         if (!items.isEmpty() && !edits.isEmpty()) {
             items.add(new SeparatorMenuItem());
         }
@@ -601,7 +601,7 @@ public final class ContainerDiagram extends AbstractDisposableController {
                 items.addAll(Links.menuItems(target -> openDetails(equipment, target)));
             }
         }
-        List<MenuItem> edits = EditMenus.items(sceneModel, () -> pane.getWebView().getScene().getWindow(), equipment.getParentNetwork(), equipment);
+        List<MenuItem> edits = EditMenus.items(sceneModel, equipment.getParentNetwork(), equipment);
         if (!items.isEmpty() && !edits.isEmpty()) {
             items.add(new SeparatorMenuItem());
         }
@@ -651,7 +651,7 @@ public final class ContainerDiagram extends AbstractDisposableController {
             if (container == null) {
                 return;
             }
-            List<MenuItem> items = EditMenus.items(sceneModel, () -> pane.getWebView().getScene().getWindow(), container.getParentNetwork(), container);
+            List<MenuItem> items = EditMenus.items(sceneModel, container.getParentNetwork(), container);
             if (!items.isEmpty()) {
                 contextMenu.getItems().setAll(items);
                 contextMenu.show(pane.getWebView(), contextMenuX, contextMenuY);

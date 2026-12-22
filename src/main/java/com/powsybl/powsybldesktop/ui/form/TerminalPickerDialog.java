@@ -13,27 +13,24 @@ import com.powsybl.iidm.network.Terminal;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.network.search.SearchBoxController;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ChoiceBox;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
-import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Optional;
 
 /**
- * Modal dialog choosing a terminal of a view's network: an equipment found with the search box, then one of its
+ * Dialog choosing a terminal of a view's network: an equipment found with the search box, then one of its
  * terminals (side). Used to set a regulated terminal, an area boundary, a voltage angle limit's terminals.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
@@ -52,7 +49,7 @@ public final class TerminalPickerDialog {
     /**
      * @param sceneModel the network of its view, searched for the equipment
      */
-    public static Optional<Terminal> show(Window owner, SceneModel sceneModel) {
+    public static TabDialog<Terminal> show(SceneModel sceneModel) {
         FXMLLoader loader = new FXMLLoader(SearchBoxController.class.getResource("search-box.fxml"), Messages.bundle());
         Parent searchBox;
         try {
@@ -82,21 +79,14 @@ public final class TerminalPickerDialog {
             terminalChoiceBox.getSelectionModel().selectFirst();
         });
 
-        Dialog<Terminal> dialog = new Dialog<>();
-        dialog.initOwner(owner);
-        dialog.initModality(Modality.WINDOW_MODAL);
-        dialog.setTitle(Messages.get("detail.voltageRegulation.terminal"));
-        dialog.setHeaderText(Messages.get("detail.terminalPicker.header"));
-        dialog.getDialogPane().setContent(new VBox(8, searchBox, equipmentLabel, terminalChoiceBox));
+        TabDialog<Terminal> dialog = new TabDialog<>(sceneModel, Messages.get("detail.voltageRegulation.terminal"));
+        dialog.getDialogPane().setContent(new VBox(8, new Label(Messages.get("detail.terminalPicker.header")), searchBox, equipmentLabel, terminalChoiceBox));
         dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
         Node okButton = dialog.getDialogPane().lookupButton(ButtonType.OK);
         okButton.disableProperty().bind(terminalChoiceBox.valueProperty().isNull());
         dialog.setResultConverter(button -> button == ButtonType.OK ? terminalChoiceBox.getValue() : null);
-        try {
-            return dialog.showAndWait();
-        } finally {
-            searchBoxController.dispose();
-        }
+        dialog.setOnHidden(searchBoxController::dispose);
+        return dialog.show();
     }
 
     /**

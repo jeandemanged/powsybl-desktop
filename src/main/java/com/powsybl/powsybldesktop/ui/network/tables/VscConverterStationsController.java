@@ -209,7 +209,7 @@ public class VscConverterStationsController extends AbstractEquipmentTableContro
 
     @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return EditMenus.injectionItems(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), context,
+        return EditMenus.injectionItems(sceneModel, sceneModel.getNetwork(), context,
                 Injections.Kind.VSC_CONVERTER_STATION);
     }
 }

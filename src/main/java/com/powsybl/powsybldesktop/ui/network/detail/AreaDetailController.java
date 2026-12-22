@@ -158,8 +158,8 @@ public class AreaDetailController extends AbstractEquipmentDetailController<Area
             ac.disableProperty().bind(editable.not());
             Button add = new Button(Messages.get("desktop.common.action.add"), new FontIcon("mdi2p-plus"));
             add.disableProperty().bind(editable.not());
-            add.setOnAction(_ -> TerminalPickerDialog.show(add.getScene().getWindow(), sceneModel)
-                    .ifPresent(terminal -> DetailForm.apply(add, () -> equipment.newAreaBoundary().setTerminal(terminal).setAc(ac.isSelected()).add(), onEdit())));
+            add.setOnAction(_ -> TerminalPickerDialog.show(sceneModel)
+                    .onResult(terminal -> DetailForm.apply(add, () -> equipment.newAreaBoundary().setTerminal(terminal).setAc(ac.isSelected()).add(), onEdit())));
             Button remove = button("desktop.common.action.remove", "mdi2d-delete", () -> {
                 AreaBoundary selected = table.getSelectionModel().getSelectedItem();
                 if (selected != null) {

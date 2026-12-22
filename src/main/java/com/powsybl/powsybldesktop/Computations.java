@@ -43,6 +43,7 @@ import com.powsybl.powsybldesktop.sensitivity.SensitivityAnalysisRun;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityFactorMatrix;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityResultRows;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.security.SecurityAnalysisParameters;
 import com.powsybl.security.limitscaling.LimitScaling;
@@ -51,11 +52,9 @@ import com.powsybl.sensitivity.SensitivityVariableSet;
 import javafx.application.Platform;
 import javafx.concurrent.Service;
 import javafx.concurrent.Task;
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonType;
-import javafx.stage.Window;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -73,13 +72,11 @@ final class Computations {
     private final SceneModel sceneModel;
     private final MainModel mainModel;
     private final NetworkJobs networkJobs;
-    private final Window owner;
 
-    Computations(SceneModel sceneModel, NetworkJobs networkJobs, Window owner) {
+    Computations(SceneModel sceneModel, NetworkJobs networkJobs) {
         this.sceneModel = Objects.requireNonNull(sceneModel);
         this.mainModel = sceneModel.getMainModel();
         this.networkJobs = Objects.requireNonNull(networkJobs);
-        this.owner = owner;
     }
 
     void runLoadFlow() {
@@ -184,10 +181,16 @@ final class Computations {
         SecurityAnalysisParameters parameters = SecurityAnalysisRun.copyParameters(mainModel.getParametersModel().securityAnalysisParametersProperty().getValue());
         ContingencyList contingencyList = enabledContingencies(network);
         List<LimitScaling> limitScalings = mainModel.getStudy(network).getEnabledLimitScalings();
-        if (!confirmLimitScalings(limitScalings)) {
-            return;
-        }
+        confirmLimitScalings(limitScalings, () -> {
+            // the user took their time
+            if (!refuseIfBusy(network)) {
+                runSecurityAnalysis(network, contingencyList, parameters, limitScalings);
+            }
+        });
+    }
 
+    private void runSecurityAnalysis(Network network, ContingencyList contingencyList, SecurityAnalysisParameters parameters,
+                                     List<LimitScaling> limitScalings) {
         SecurityAnalysisRun run = SecurityAnalysisRun.prepare(network, contingencyList, parameters, limitScalings);
         Service<SecurityAnalysisResultAndReport> securityAnalysisService = new Service<>() {
             @Override
@@ -244,7 +247,7 @@ final class Computations {
 
     // Open Load Flow skips the limit scalings it doesn't support with a mere log line: the user decides whether to run
     // without them. One it would fail on is refused.
-    private boolean confirmLimitScalings(List<LimitScaling> limitScalings) {
+    private void confirmLimitScalings(List<LimitScaling> limitScalings, Runnable run) {
         List<String> failing = new ArrayList<>();
         List<String> notApplied = new ArrayList<>();
         for (int i = 0; i < limitScalings.size(); i++) {
@@ -259,20 +262,12 @@ final class Computations {
             }
         }
         if (!failing.isEmpty()) {
-            Alert alert = new Alert(Alert.AlertType.ERROR, Messages.get("main.securityAnalysis.limitScalingsFail", String.join("\n", failing)), ButtonType.OK);
-            alert.initOwner(owner);
-            alert.setHeaderText(null);
-            alert.showAndWait();
-            return false;
+            TabDialog.error(sceneModel, Messages.get("main.securityAnalysis.limitScalingsFail", String.join("\n", failing)));
+        } else if (notApplied.isEmpty()) {
+            run.run();
+        } else {
+            TabDialog.confirm(sceneModel, Messages.get("main.securityAnalysis.limitScalingsNotApplied", String.join("\n", notApplied)), run);
         }
-        if (notApplied.isEmpty()) {
-            return true;
-        }
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, Messages.get("main.securityAnalysis.limitScalingsNotApplied", String.join("\n", notApplied)),
-                ButtonType.YES, ButtonType.NO);
-        alert.initOwner(owner);
-        alert.setHeaderText(null);
-        return alert.showAndWait().filter(ButtonType.YES::equals).isPresent();
     }
 
     // completing without exception doesn't mean the base case converged - without it, no contingency was simulated
@@ -367,10 +362,7 @@ final class Computations {
     // a single factor Open Load Flow doesn't support fails the whole analysis: refused, with every reason (see
     // SensitivityAnalysisRun.compute)
     private void showSensitivityRefusal(String message) {
-        Alert alert = new Alert(Alert.AlertType.ERROR, message, ButtonType.OK);
-        alert.initOwner(owner);
-        alert.setHeaderText(null);
-        alert.showAndWait();
+        TabDialog.error(sceneModel, message);
     }
 
     // a failed base case throws (the run fails); a failed contingency has no values
@@ -479,10 +471,7 @@ final class Computations {
     }
 
     private void showRaoRefusal(String message) {
-        Alert alert = new Alert(Alert.AlertType.ERROR, message, ButtonType.OK);
-        alert.initOwner(owner);
-        alert.setHeaderText(null);
-        alert.showAndWait();
+        TabDialog.error(sceneModel, message);
     }
 
     private NotificationAction viewReportAction(ReportNode reportNode) {

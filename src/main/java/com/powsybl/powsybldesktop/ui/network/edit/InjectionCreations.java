@@ -24,14 +24,13 @@ import com.powsybl.powsybldesktop.ui.form.CreationForm;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailSections;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.scene.control.ComboBox;
-import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Creation dialogs of the injections, connected with their bay ({@code CreateFeederBay}): the values IIDM requires for
@@ -53,7 +52,7 @@ public final class InjectionCreations {
     /**
      * Creates an injection of {@code kind} in {@code voltageLevel}, on {@code busOrBusbarSection} if not null.
      */
-    public static Optional<Identifiable<?>> create(SceneModel sceneModel, Window owner, Injections.Kind kind, VoltageLevel voltageLevel,
+    public static TabDialog<Identifiable<?>> create(SceneModel sceneModel, Injections.Kind kind, VoltageLevel voltageLevel,
                                                   Identifiable<?> busOrBusbarSection) {
         Network network = voltageLevel.getParentNetwork();
         CreationForm form = new CreationForm();
@@ -73,7 +72,7 @@ public final class InjectionCreations {
         List<VoltageLevel> voltageLevels = network.getVoltageLevelStream().toList();
         ConnectionSection connection = new ConnectionSection(form, Messages.get("detail.section.connection"), voltageLevels, voltageLevel,
                 busOrBusbarSection, ConnectablePosition.Direction.BOTTOM);
-        return CreateDialog.showThenDetails(sceneModel, owner, Messages.get("edit.create.title", Messages.get(kind.key())), form, () -> {
+        return CreateDialog.showThenDetails(sceneModel, Messages.get("edit.create.title", Messages.get(kind.key())), form, () -> {
             String injectionId = id.get();
             String injectionName = name.get();
             Injections.Spec spec = specFields.read();

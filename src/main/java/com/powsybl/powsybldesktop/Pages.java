@@ -44,7 +44,10 @@ import com.powsybl.powsybldesktop.ui.network.tables.BoundaryLinesController;
 import com.powsybl.powsybldesktop.ui.network.tables.BusbarSectionsController;
 import com.powsybl.powsybldesktop.ui.network.tables.BusesBusBreakerViewController;
 import com.powsybl.powsybldesktop.ui.network.tables.BusesBusViewController;
+import com.powsybl.powsybldesktop.ui.network.tables.DisconnectedElementsController;
+import com.powsybl.powsybldesktop.ui.network.tables.FlowViolationsController;
 import com.powsybl.powsybldesktop.ui.network.tables.GeneratorsController;
+import com.powsybl.powsybldesktop.ui.network.tables.GeographicalTagsController;
 import com.powsybl.powsybldesktop.ui.network.tables.GroundsController;
 import com.powsybl.powsybldesktop.ui.network.tables.HvdcLinesController;
 import com.powsybl.powsybldesktop.ui.network.tables.LccConverterStationsController;
@@ -106,10 +109,24 @@ final class Pages {
                 controller.selectReport(report);
             }
         });
-        register(Page.PARAMETERS, "ui/parameters/parameters-view.fxml", (ParametersController controller, SceneModel sceneModel) ->
-                controller.setMainModel(sceneModel.getMainModel()), (_, _, _) -> { });
-        register(Page.MEMORY, "ui/memory/memory-view.fxml", (MemoryController _, SceneModel _) -> { }, (_, _, _) -> { });
+        register(Page.PARAMETERS, "ui/parameters/parameters-view.fxml", ParametersController::setSceneModel, (_, _, _) -> { });
+        register(Page.MEMORY, "ui/memory/memory-view.fxml", MemoryController::setSceneModel, (_, _, _) -> { });
         register(Page.ABOUT, "ui/about/about-view.fxml", (AboutController _, SceneModel _) -> { }, (_, _, _) -> { });
+        register(Page.FLOW_VIOLATIONS, "ui/network/tables/flow-violations-view.fxml", FlowViolationsController::setSceneModel,
+                (controller, routes, route) -> {
+                    Identifiable<?> equipment = routes.objectOf(route);
+                    if (!routes.isSecurityAnalysis(route)) {
+                        controller.show(equipment);
+                    } else if (routes.isAllStates(route)) {
+                        controller.showAllStates(equipment);
+                    } else {
+                        controller.showState(equipment, routes.contingencyOf(route));
+                    }
+                });
+        register(Page.DISCONNECTED_ELEMENTS, "ui/network/tables/disconnected-elements-view.fxml", DisconnectedElementsController::setSceneModel,
+                (controller, routes, route) -> controller.show(routes.contingencyOf(route)));
+        register(Page.GEOGRAPHICAL_TAGS, "ui/network/tables/geographical-tags-view.fxml", GeographicalTagsController::setSceneModel,
+                (controller, routes, route) -> controller.show((Substation) routes.objectOf(route)));
         registerView(Page.MAP, "ui/map/map-view.fxml");
         registerView(Page.CONTINGENCIES, "ui/contingency/contingencies-view.fxml");
         registerView(Page.LIMIT_SCALINGS, "ui/limitscaling/limit-scalings-view.fxml");

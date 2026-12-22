@@ -28,6 +28,7 @@ import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.security.limitscaling.LimitScaling;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -36,7 +37,6 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Hyperlink;
@@ -526,25 +526,21 @@ public class LimitScalingsController extends AbstractDisposableController implem
             loaded = LimitScalings.read(selectedFile.toPath());
         } catch (UncheckedIOException | PowsyblException e) {
             LOGGER.error(e.toString(), e);
-            Alert alert = new Alert(Alert.AlertType.ERROR, Messages.get("limitScalings.import.failed", e.getMessage()), ButtonType.OK);
-            alert.initOwner(scalingsTableView.getScene().getWindow());
-            alert.setHeaderText(null);
-            alert.showAndWait();
+            TabDialog.error(sceneModel, Messages.get("limitScalings.import.failed", e.getMessage()));
             return;
         }
         ObservableList<LimitScaling> scalings = study().getLimitScalings();
         if (!scalings.isEmpty() && !loaded.isEmpty()) {
             ButtonType append = new ButtonType(Messages.get("limitScalings.import.append"));
             ButtonType replace = new ButtonType(Messages.get("limitScalings.import.replace"));
-            Alert alert = new Alert(Alert.AlertType.CONFIRMATION, Messages.get("limitScalings.import.question", loaded.size()), append, replace, ButtonType.CANCEL);
-            alert.initOwner(scalingsTableView.getScene().getWindow());
-            alert.setHeaderText(null);
-            ButtonType choice = alert.showAndWait().orElse(ButtonType.CANCEL);
-            if (choice == replace) {
-                scalings.setAll(loaded);
-            } else if (choice == append) {
-                scalings.addAll(loaded);
-            }
+            TabDialog.question(sceneModel, Messages.get("limitScalings.import.question", loaded.size()), null, append, replace, ButtonType.CANCEL)
+                    .onResult(choice -> {
+                        if (choice == replace) {
+                            scalings.setAll(loaded);
+                        } else {
+                            scalings.addAll(loaded);
+                        }
+                    }).show();
         } else {
             scalings.addAll(loaded);
         }

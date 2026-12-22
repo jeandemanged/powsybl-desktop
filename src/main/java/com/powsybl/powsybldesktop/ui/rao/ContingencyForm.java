@@ -31,8 +31,8 @@ import javafx.scene.layout.VBox;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -48,7 +48,7 @@ final class ContingencyForm {
     private final Crac crac;
     private final Network network;
     private final Consumer<Contingency> onEdited;
-    private final Function<Set<String>, List<String>> picker;
+    private final BiConsumer<Set<String>, Consumer<List<String>>> picker;
     private Contingency contingency;
     private final VBox root;
     final TextField idField = new TextField();
@@ -61,9 +61,9 @@ final class ContingencyForm {
     final Label errorLabel = new Label();
 
     /**
-     * @param picker the ids of the network objects picked to be added, given those already in the contingency
+     * @param picker asks for the network objects to add, but those given, already in the contingency, and gives their ids
      */
-    ContingencyForm(Crac crac, Network network, Contingency contingency, Consumer<Contingency> onEdited, Function<Set<String>, List<String>> picker) {
+    ContingencyForm(Crac crac, Network network, Contingency contingency, Consumer<Contingency> onEdited, BiConsumer<Set<String>, Consumer<List<String>>> picker) {
         this.crac = crac;
         this.network = network;
         this.contingency = contingency;
@@ -186,10 +186,10 @@ final class ContingencyForm {
 
     private void addElements() {
         Set<String> present = contingency.getElements().stream().map(ContingencyElement::getId).collect(Collectors.toSet());
-        List<String> picked = picker.apply(present);
-        if (picked.isEmpty()) {
-            return;
-        }
+        picker.accept(present, this::addElements);
+    }
+
+    private void addElements(List<String> picked) {
         List<ContingencyElement> elements = new ArrayList<>(contingency.getElements());
         try {
             picked.forEach(id -> elements.add(ContingencyElements.element(network.getIdentifiable(id))));

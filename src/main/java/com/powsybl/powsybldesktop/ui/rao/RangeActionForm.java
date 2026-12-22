@@ -53,10 +53,10 @@ import java.util.stream.Collectors;
 final class RangeActionForm {
 
     /**
-     * The ids of the network elements picked for a range action of a type, given those it is already on.
+     * Asks for the network elements of a range action of a type, but those it is already on, and gives their ids.
      */
     interface Picker {
-        List<String> pick(Type type, Set<String> present);
+        void pick(Type type, Set<String> present, Consumer<List<String>> onPicked);
     }
 
     private final Crac crac;
@@ -124,8 +124,8 @@ final class RangeActionForm {
                 change(spec(current().elements(), areas, current().ranges()));
             }
         });
-        pickElementButton.setOnAction(_ -> picker.pick(type, Set.of(elementField.getText().trim())).stream().findFirst().ifPresent(id -> {
-            elementField.setText(id);
+        pickElementButton.setOnAction(_ -> picker.pick(type, Set.of(elementField.getText().trim()), picked -> {
+            elementField.setText(picked.getFirst());
             apply();
         }));
         addInjectionsButton.setOnAction(_ -> addInjections(picker));
@@ -284,9 +284,13 @@ final class RangeActionForm {
 
     // the generators and loads picked, of key 1, added to the action's injections
     private void addInjections(Picker picker) {
+        picker.pick(Type.INJECTION, current().elements().stream().map(KeyedElement::id).collect(Collectors.toSet()), this::addInjections);
+    }
+
+    private void addInjections(List<String> picked) {
         List<KeyedElement> keys = new ArrayList<>(current().elements());
         Set<String> present = keys.stream().map(KeyedElement::id).collect(Collectors.toCollection(HashSet::new));
-        for (String id : picker.pick(Type.INJECTION, Set.copyOf(present))) {
+        for (String id : picked) {
             Identifiable<?> injection = network.getIdentifiable(id);
             if ((injection instanceof Generator || injection instanceof Load) && present.add(id)) {
                 keys.add(new KeyedElement(id, 1));

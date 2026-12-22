@@ -30,7 +30,6 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.ToolBar;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.VBox;
-import javafx.stage.Window;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.ArrayList;
@@ -53,13 +52,12 @@ public final class TableEditActions {
      * @param creations the creation items of the table's kinds, built when shown; empty for a table that creates none
      */
     public static <T extends Identifiable<?>> void install(TableView<T> table, SceneModel sceneModel, Supplier<List<MenuItem>> creations) {
-        Supplier<Window> owner = () -> table.getScene().getWindow();
         table.getSelectionModel().selectedItemProperty().addListener((_, _, selected) -> {
             if (selected != null) {
                 sceneModel.selectRow(selected);
             }
         });
-        EditMenus.installContextMenu(table, () -> rowItems(table, sceneModel, owner, creations));
+        EditMenus.installContextMenu(table, () -> rowItems(table, sceneModel, creations));
 
         ToolBar toolBar = toolBar(table);
         if (toolBar == null) {
@@ -80,7 +78,7 @@ public final class TableEditActions {
         removeButton.setOnAction(_ -> {
             T selected = table.getSelectionModel().getSelectedItem();
             if (selected != null) {
-                RemovalDialog.confirmThenRemove(sceneModel.getMainModel(), owner.get(), selected);
+                RemovalDialog.confirmThenRemove(sceneModel, selected);
             }
         });
         buttons.add(removeButton);
@@ -102,7 +100,7 @@ public final class TableEditActions {
         return null;
     }
 
-    private static <T extends Identifiable<?>> List<MenuItem> rowItems(TableView<T> table, SceneModel sceneModel, Supplier<Window> owner,
+    private static <T extends Identifiable<?>> List<MenuItem> rowItems(TableView<T> table, SceneModel sceneModel,
                                                                       Supplier<List<MenuItem>> creations) {
         List<MenuItem> items = new ArrayList<>();
         T selected = table.getSelectionModel().getSelectedItem();
@@ -122,7 +120,7 @@ public final class TableEditActions {
         }
         if (selected != null) {
             Network network = selected.getParentNetwork();
-            List<MenuItem> edits = EditMenus.items(sceneModel, owner, network, selected);
+            List<MenuItem> edits = EditMenus.items(sceneModel, network, selected);
             if (!items.isEmpty() && !edits.isEmpty()) {
                 items.add(new SeparatorMenuItem());
             }

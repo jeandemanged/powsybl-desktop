@@ -175,7 +175,7 @@ public class StaticVarCompensatorsController extends AbstractEquipmentTableContr
 
     @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return EditMenus.injectionItems(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), context,
+        return EditMenus.injectionItems(sceneModel, sceneModel.getNetwork(), context,
                 Injections.Kind.STATIC_VAR_COMPENSATOR);
     }
 }

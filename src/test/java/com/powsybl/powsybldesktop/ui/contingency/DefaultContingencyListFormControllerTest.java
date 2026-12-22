@@ -16,6 +16,7 @@ import com.powsybl.ieeecdf.converter.IeeeCdfNetworkFactory;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -52,11 +53,11 @@ class DefaultContingencyListFormControllerTest extends AbstractHeadlessApplicati
                 "/com/powsybl/powsybldesktop/ui/contingency/default-contingency-list-form.fxml"), Messages.bundle());
         Parent root = loader.load();
         controller = loader.getController();
-        controller.picker = (_, excludedIds) -> {
+        controller.picker = (_, excludedIds, onPicked) -> {
             excludedIdsAsked.add(excludedIds);
-            return picked;
+            onPicked.accept(picked);
         };
-        controller.setContingencyList(new DefaultContingencyList("explicit", List.of(Contingency.line("L1-2-1"))), new MainModel(), network, replaced::set);
+        controller.setContingencyList(new DefaultContingencyList("explicit", List.of(Contingency.line("L1-2-1"))), new SceneModel(new MainModel()), network, replaced::set);
         stage.setScene(new Scene(root));
         stage.show();
     }

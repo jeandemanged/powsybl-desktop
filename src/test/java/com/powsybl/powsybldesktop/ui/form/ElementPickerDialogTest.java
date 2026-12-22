@@ -14,6 +14,7 @@ import com.powsybl.powsybldesktop.contingency.ContingencyElements;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.network.ElementCandidate;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Await;
 import javafx.scene.control.ButtonType;
 import javafx.stage.Stage;
@@ -27,6 +28,7 @@ import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -38,22 +40,22 @@ class ElementPickerDialogTest extends AbstractHeadlessApplicationTest {
 
     @Override
     public void start(Stage stage) {
-        // the dialog has its own window
+        // built, not shown
     }
 
     @Test
     void offersTheCandidatesNotAlreadyPickedAndFiltersThem() {
         List<ElementCandidate> candidates = ElementCandidate.of(network.getLineStream());
         ElementPickerDialog[] dialog = new ElementPickerDialog[1];
-        interact(() -> dialog[0] = new ElementPickerDialog(null, "t", candidates, Set.of("NHV1_NHV2_1")));
+        interact(() -> dialog[0] = new ElementPickerDialog(new SceneModel(new MainModel()), "t", candidates, Set.of("NHV1_NHV2_1")));
         assertEquals(candidates.size() - 1, dialog[0].listView.getItems().size());
         interact(() -> {
             dialog[0].searchField.setText("nhv1_nhv2");
             dialog[0].selectShownButton.fire();
         });
         assertEquals(List.of("NHV1_NHV2_2"), dialog[0].listView.getItems().stream().map(entry -> entry.candidate().id()).toList());
-        assertEquals(List.of("NHV1_NHV2_2"), dialog[0].getResultConverter().call(ButtonType.OK));
-        assertEquals(List.of(), dialog[0].getResultConverter().call(ButtonType.CANCEL));
+        assertEquals(List.of("NHV1_NHV2_2"), dialog[0].getResultConverter().apply(ButtonType.OK));
+        assertNull(dialog[0].getResultConverter().apply(ButtonType.CANCEL));
     }
 
     @Test
@@ -63,7 +65,7 @@ class ElementPickerDialogTest extends AbstractHeadlessApplicationTest {
         mainModel.addNetwork(nodeBreaker);
         String switchKind = ElementCandidate.switchKind();
         ElementPickerDialog[] dialog = new ElementPickerDialog[1];
-        interact(() -> dialog[0] = new ElementPickerDialog(null, "t",
+        interact(() -> dialog[0] = new ElementPickerDialog(new SceneModel(new MainModel()), "t",
                 ElementPickerDialog.fromNetwork(mainModel, nodeBreaker, network -> ElementCandidate.of(ContingencyElements.candidates(network))),
                 Set.of(), Set.of(switchKind)));
         // read under the network's busy lock, the dialog disabled meanwhile
@@ -75,7 +77,7 @@ class ElementPickerDialogTest extends AbstractHeadlessApplicationTest {
         assertFalse(dialog[0].listView.getItems().isEmpty());
         assertTrue(dialog[0].listView.getItems().stream().noneMatch(entry -> entry.candidate().kind().equals(switchKind)));
         interact(dialog[0].selectShownButton::fire);
-        assertTrue(dialog[0].getResultConverter().call(ButtonType.OK).stream().noneMatch(id -> nodeBreaker.getSwitch(id) != null));
+        assertTrue(dialog[0].getResultConverter().apply(ButtonType.OK).stream().noneMatch(id -> nodeBreaker.getSwitch(id) != null));
 
         interact(() -> dialog[0].kindCheckBoxes.forEach((kind, checkBox) -> checkBox.setSelected(kind.equals(switchKind))));
         assertEquals(nodeBreaker.getSwitchCount(), dialog[0].listView.getItems().size());
@@ -85,7 +87,7 @@ class ElementPickerDialogTest extends AbstractHeadlessApplicationTest {
             dialog[0].selectShownButton.fire();
             dialog[0].kindCheckBoxes.get(switchKind).setSelected(false);
         });
-        assertTrue(dialog[0].getResultConverter().call(ButtonType.OK).stream().noneMatch(id -> nodeBreaker.getSwitch(id) != null));
+        assertNull(dialog[0].getResultConverter().apply(ButtonType.OK));
     }
 
     @Test
@@ -93,7 +95,7 @@ class ElementPickerDialogTest extends AbstractHeadlessApplicationTest {
         int count = ElementPickerDialog.INSTANT_FILTER_MAX + 1;
         List<ElementCandidate> candidates = IntStream.range(0, count).mapToObj(i -> new ElementCandidate("ID_" + i, "Name " + i, "Line")).toList();
         ElementPickerDialog[] dialog = new ElementPickerDialog[1];
-        interact(() -> dialog[0] = new ElementPickerDialog(null, "t", candidates, Set.of()));
+        interact(() -> dialog[0] = new ElementPickerDialog(new SceneModel(new MainModel()), "t", candidates, Set.of()));
         // checked in the same FX event: once interact returns, a slow machine may already be past the delay
         interact(() -> {
             dialog[0].searchField.setText("name 1234");

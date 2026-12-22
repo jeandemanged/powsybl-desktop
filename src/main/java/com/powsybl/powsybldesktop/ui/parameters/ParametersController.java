@@ -15,11 +15,11 @@ import com.powsybl.powsybldesktop.parameters.ApplicationParametersJson;
 import com.powsybl.powsybldesktop.parameters.ParametersConfigFile;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.controls.FileChooserPreferences;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.fxml.FXML;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.Tooltip;
 import javafx.stage.FileChooser;
@@ -86,10 +86,12 @@ public class ParametersController extends AbstractDisposableController {
     private GuiParametersController guiEmbeddedController;
 
     private MainModel mainModel;
+    private SceneModel sceneModel;
     private Path configPath = ParametersConfigFile.defaultPath();
 
-    public void setMainModel(MainModel mainModel) {
-        this.mainModel = Objects.requireNonNull(mainModel);
+    public void setSceneModel(SceneModel sceneModel) {
+        this.sceneModel = Objects.requireNonNull(sceneModel);
+        this.mainModel = sceneModel.getMainModel();
         networkImportEmbeddedController.setImportParameters(mainModel);
         networkExportEmbeddedController.setExportParameters(mainModel);
         sldEmbeddedController.setParametersProperty(mainModel.getParametersModel().sldParametersProperty());
@@ -153,12 +155,7 @@ public class ParametersController extends AbstractDisposableController {
 
     @FXML
     private void onReset() {
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, Messages.get("parameters.reset.confirm"), ButtonType.YES, ButtonType.NO);
-        alert.initOwner(tabPane.getScene().getWindow());
-        alert.setHeaderText(null);
-        if (alert.showAndWait().filter(ButtonType.YES::equals).isPresent()) {
-            setParameters(ApplicationParameters.createDefault());
-        }
+        TabDialog.confirm(sceneModel, Messages.get("parameters.reset.confirm"), () -> setParameters(ApplicationParameters.createDefault()));
     }
 
     @FXML

@@ -22,6 +22,7 @@ import com.powsybl.powsybldesktop.parameters.ApplicationParameters;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityAnalysisMode;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityFactorMatrix;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.DialogLayer;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
@@ -29,7 +30,6 @@ import com.powsybl.sensitivity.SensitivityFunctionType;
 import com.powsybl.sensitivity.SensitivityState;
 import com.powsybl.sensitivity.SensitivityVariableType;
 import javafx.scene.Scene;
-import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -60,8 +60,8 @@ class SensitivityAnalysisComputationTest extends AbstractHeadlessApplicationTest
         mainModel = new MainModel();
         sceneModel = new SceneModel(mainModel);
         networkJobs = new NetworkJobs(mainModel, _ -> { });
-        computations = new Computations(sceneModel, networkJobs, stage);
-        stage.setScene(new Scene(new Pane()));
+        computations = new Computations(sceneModel, networkJobs);
+        stage.setScene(new Scene(new DialogLayer(sceneModel)));
         stage.show();
     }
 

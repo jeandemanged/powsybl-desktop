@@ -128,7 +128,7 @@ public class VoltageLevelsController extends AbstractDisposableController implem
         TableEditActions.install(voltageLevelsTableView, sceneModel, () -> {
             VoltageLevel selected = voltageLevelsTableView.getSelectionModel().getSelectedItem();
             return List.of(EditMenus.voltageLevelItem(sceneModel,
-                    () -> voltageLevelsTableView.getScene().getWindow(), sceneModel.getNetwork(), selected == null ? null : selected.getNullableSubstation()));
+                    sceneModel.getNetwork(), selected == null ? null : selected.getNullableSubstation()));
         });
     }
 

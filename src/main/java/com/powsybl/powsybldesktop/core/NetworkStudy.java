@@ -51,7 +51,7 @@ import java.util.Set;
 public class NetworkStudy {
     private final Network network;
     // results are kept per root network only: load flow and security analysis always run on the root, never a
-    // subnetwork (see MainController.onLoadFlow), and so are violations
+    // subnetwork (see Computations.runLoadFlow), and so are violations
     private LoadFlowResult loadFlowResult;
     private SecurityAnalysisResult securityAnalysisResult;
     private SensitivityAnalysisResult sensitivityAnalysisResult;

@@ -9,12 +9,12 @@ package com.powsybl.powsybldesktop.ui.memory;
 
 import com.powsybl.powsybldesktop.memory.MaxHeapConfig;
 import com.powsybl.powsybldesktop.ui.DisposableController;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.fxml.FXML;
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
@@ -22,6 +22,7 @@ import javafx.util.Duration;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -50,6 +51,12 @@ public class MemoryController implements DisposableController {
 
     private final Timeline refreshTimeline = new Timeline(new KeyFrame(Duration.seconds(1), _ -> refresh()));
 
+    private SceneModel sceneModel;
+
+    public void setSceneModel(SceneModel sceneModel) {
+        this.sceneModel = Objects.requireNonNull(sceneModel);
+    }
+
     @FXML
     private void initialize() {
         refreshTimeline.setCycleCount(Timeline.INDEFINITE);
@@ -76,9 +83,7 @@ public class MemoryController implements DisposableController {
             try {
                 MaxHeapConfig.write(config.get(), newValue);
             } catch (IOException e) {
-                Alert alert = new Alert(Alert.AlertType.ERROR, Messages.get("memory.saveFailed", config.get(), e.getMessage()), ButtonType.OK);
-                alert.initOwner(maxHeapCombo.getScene().getWindow());
-                alert.showAndWait();
+                TabDialog.error(sceneModel, Messages.get("memory.saveFailed", config.get(), e.getMessage()));
                 maxHeapCombo.setValue(MaxHeapConfig.read(config.get()));
             }
             updateRestartHint(runningGb);

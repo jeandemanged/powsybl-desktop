@@ -13,6 +13,7 @@ import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import javafx.scene.control.Dialog;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 
@@ -91,6 +92,12 @@ class ArchitectureTest {
         noClasses().that().resideOutsideOfPackage(ROOT)
                 .should().callConstructorWhere(target(owner(assignableTo(Stage.class))))
                 .check(CLASSES);
+    }
+
+    // forms, pickers and confirmations are shown in their tab (see TabDialog), not in a window of their own
+    @Test
+    void noDialogHasItsOwnWindow() {
+        noClasses().should().dependOnClassesThat().areAssignableTo(Dialog.class).check(CLASSES);
     }
 
     private static String[] packages(String... relative) {

@@ -82,11 +82,11 @@ public class VoltageAngleLimitsController extends AbstractNetworkObjectTableCont
         Button addButton = new Button(null, new FontIcon("mdi2p-plus"));
         addButton.setTooltip(new Tooltip(Messages.get("edit.menu.new")));
         addButton.disableProperty().bind(sceneModel.networkBusyProperty().or(sceneModel.networkProperty().isNull()));
-        addButton.setOnAction(_ -> NetworkObjectEdits.newVoltageAngleLimit(sceneModel, toolBar.getScene().getWindow(), sceneModel.getNetwork()));
+        addButton.setOnAction(_ -> NetworkObjectEdits.newVoltageAngleLimit(sceneModel, sceneModel.getNetwork()));
         Button removeButton = new Button(null, new FontIcon("mdi2d-delete"));
         removeButton.setTooltip(new Tooltip(Messages.get("desktop.common.action.remove")));
         removeButton.disableProperty().bind(sceneModel.networkBusyProperty().or(voltageAngleLimitsTableView.getSelectionModel().selectedItemProperty().isNull()));
-        removeButton.setOnAction(_ -> NetworkObjectEdits.removeVoltageAngleLimit(mainModel, toolBar.getScene().getWindow(),
+        removeButton.setOnAction(_ -> NetworkObjectEdits.removeVoltageAngleLimit(sceneModel,
                 voltageAngleLimitsTableView.getSelectionModel().getSelectedItem()));
         toolBar.getItems().addAll(0, List.of(addButton, removeButton, new Separator(Orientation.VERTICAL)));
     }

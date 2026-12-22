@@ -13,7 +13,6 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.limitscaling.LimitScalings;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
@@ -22,6 +21,7 @@ import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.network.search.SearchBoxController;
 import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import com.powsybl.powsybldesktop.violations.Loading;
 import com.powsybl.powsybldesktop.violations.NetworkViolations;
 import javafx.collections.FXCollections;
@@ -32,7 +32,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
-import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import java.util.Comparator;
@@ -203,7 +202,7 @@ abstract class AbstractEquipmentTableController<T extends Identifiable<?>> exten
         return TableColumnSupport.doubleFormat(this::guiParameters, quantity);
     }
 
-    // cached by the root network's study, recomputed after a load flow run (see MainController.onLoadFlow)
+    // cached by the root network's study, recomputed after a load flow run (see Computations.runLoadFlow)
     final NetworkViolations violations() {
         Network network = sceneModel == null ? null : sceneModel.getNetwork();
         return network == null ? NetworkViolations.EMPTY : mainModel.getStudy(network).getViolations();
@@ -213,10 +212,8 @@ abstract class AbstractEquipmentTableController<T extends Identifiable<?>> exten
         return violations().getLoading(equipment.getId());
     }
 
-    final void showFlowViolations(Window owner, Identifiable<?> equipment) {
-        Network network = sceneModel.getNetwork();
-        FlowViolationsDialog.show(owner, equipment, violations().getFlowViolations(equipment.getId()), guiParameters(),
-                LimitScalings.limitsComputer(mainModel.getStudy(network).getEnabledLimitScalings()));
+    final void openFlowViolations(Identifiable<?> equipment, OpenTarget target) {
+        sceneModel.openFromRow(equipment, sceneModel.routes().flowViolations(equipment), target);
     }
 
     @Override

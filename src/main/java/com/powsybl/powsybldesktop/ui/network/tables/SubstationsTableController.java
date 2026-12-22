@@ -14,6 +14,7 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.core.MainModel;
+import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.controls.TableAutoFitLimiter;
@@ -124,7 +125,7 @@ public class SubstationsTableController extends AbstractDisposableController imp
         listenerManager.listen(mainModel.updateProperty(), (_, _, _) -> substationsTableView.refresh());
         searchBoxController.bind(sceneModel, this::onSearchMatch);
         TableEditActions.install(substationsTableView, sceneModel,
-                () -> List.of(EditMenus.substationItem(sceneModel, () -> substationsTableView.getScene().getWindow(), sceneModel.getNetwork())));
+                () -> List.of(EditMenus.substationItem(sceneModel, sceneModel.getNetwork())));
     }
 
     @Override
@@ -170,9 +171,9 @@ public class SubstationsTableController extends AbstractDisposableController imp
         }
     }
 
-    // Displays a substation's geographical tags concatenated with ";", with a pencil button opening
-    // GeographicalTagsDialog to add more (see that class for why removal isn't offered).
-    private static final class GeographicalTagsCell extends TableCell<Substation, Substation> {
+    // Displays a substation's geographical tags concatenated with ";", with a pencil button, a link to
+    // their page to add more.
+    private final class GeographicalTagsCell extends TableCell<Substation, Substation> {
         private final Label tagsLabel = new Label();
         private final Button editButton = new Button();
         private final HBox box = new HBox(6, editButton, tagsLabel);
@@ -181,11 +182,10 @@ public class SubstationsTableController extends AbstractDisposableController imp
             editButton.setGraphic(new FontIcon("mdi2p-pencil"));
             editButton.getStyleClass().add("icon-button");
             editButton.setTooltip(new Tooltip(Messages.get("substations.geographicalTags.editTooltip")));
-            editButton.setOnAction(_ -> {
+            Links.install(editButton, target -> {
                 Substation substation = getItem();
                 if (substation != null) {
-                    GeographicalTagsDialog.show(box.getScene().getWindow(), substation);
-                    tagsLabel.setText(String.join(";", substation.getGeographicalTags()));
+                    sceneModel.openFromRow(substation, sceneModel.routes().object(Page.GEOGRAPHICAL_TAGS, substation), target);
                 }
             });
             box.setAlignment(Pos.CENTER_LEFT);

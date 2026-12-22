@@ -15,6 +15,7 @@ import com.powsybl.powsybldesktop.notification.Notification;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.window.Navigator;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.LanguagePreferences;
 import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.powsybldesktop.utils.OpenTarget;
@@ -22,7 +23,6 @@ import javafx.application.Platform;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Point2D;
 import javafx.geometry.Rectangle2D;
-import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonType;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
@@ -51,6 +51,7 @@ final class Browser extends AbstractDisposableController implements Navigator {
     private final List<BrowserWindow> windows = new ArrayList<>();
     // each one's history, the most recently closed last
     private final Deque<List<Route>> closedTabs = new ArrayDeque<>();
+    private TabDialog<ButtonType> exitDialog;
 
     Browser(MainModel mainModel) {
         this.mainModel = Objects.requireNonNull(mainModel);
@@ -212,19 +213,17 @@ final class Browser extends AbstractDisposableController implements Navigator {
 
     /**
      * Closes {@code window} and its tabs; the last one exits the application, unless the user declines.
-     *
-     * @return false if declined
      */
-    boolean close(BrowserWindow window) {
+    void close(BrowserWindow window) {
         if (windows.size() == 1) {
-            return exit();
+            exit();
+            return;
         }
         List.copyOf(window.tabs()).forEach(tab -> {
             window.remove(tab);
             dispose(tab);
         });
         closeEmpty(window);
-        return true;
     }
 
     private void closeEmpty(BrowserWindow window) {
@@ -257,23 +256,18 @@ final class Browser extends AbstractDisposableController implements Navigator {
         }
     }
 
-    boolean exit() {
-        if (!confirmExit()) {
-            return false;
-        }
-        Platform.exit();
-        return true;
-    }
-
-    // nothing tracks whether a network was changed since it was loaded, so any loaded network may hold unsaved data
-    private boolean confirmExit() {
+    /**
+     * Exits the application, once the user confirmed: nothing tracks whether a network was changed since it was loaded, so
+     * any loaded network may hold unsaved data.
+     */
+    void exit() {
         if (mainModel.getNetworks().isEmpty() || !mainModel.getParametersModel().getGuiParameters().isConfirmExit()) {
-            return true;
+            Platform.exit();
+        } else if (exitDialog == null || !exitDialog.isShowing()) {
+            activeWindow().focus();
+            exitDialog = TabDialog.question(activeTab().sceneModel(), Messages.get("main.exit.confirmMessage"), null, ButtonType.YES, ButtonType.NO)
+                    .onResult(_ -> Platform.exit()).show();
         }
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, Messages.get("main.exit.confirmMessage"), ButtonType.YES, ButtonType.NO);
-        alert.initOwner(activeWindow().stage());
-        alert.setHeaderText(null);
-        return alert.showAndWait().filter(ButtonType.YES::equals).isPresent();
     }
 
     /**

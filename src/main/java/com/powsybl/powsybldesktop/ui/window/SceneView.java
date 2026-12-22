@@ -10,8 +10,7 @@ package com.powsybl.powsybldesktop.ui.window;
 import com.powsybl.powsybldesktop.ui.DisposableController;
 
 /**
- * A view controller set up for the scene showing it, the main window's or a separate window's (see
- * {@link SceneModel}).
+ * A view controller set up for the tab showing it (see {@link SceneModel}).
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */

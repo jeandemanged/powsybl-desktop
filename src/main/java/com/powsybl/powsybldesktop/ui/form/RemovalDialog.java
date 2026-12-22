@@ -8,14 +8,12 @@
 package com.powsybl.powsybldesktop.ui.form;
 
 import com.powsybl.iidm.network.Identifiable;
-import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.NetworkChanges;
 import com.powsybl.powsybldesktop.network.edit.Kinds;
 import com.powsybl.powsybldesktop.network.edit.Removals;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonType;
-import javafx.stage.Window;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -36,24 +34,19 @@ public final class RemovalDialog {
     /**
      * Asks for confirmation, then removes {@code identifiable}; a failure is reported as an error notification.
      */
-    public static void confirmThenRemove(MainModel mainModel, Window owner, Identifiable<?> identifiable) {
-        if (confirm(owner, Kinds.describe(identifiable), Removals.dependents(identifiable))) {
-            NetworkChanges.remove(mainModel, identifiable);
-        }
+    public static void confirmThenRemove(SceneModel sceneModel, Identifiable<?> identifiable) {
+        TabDialog.confirm(sceneModel, Messages.get("edit.remove.confirm", Kinds.describe(identifiable)), details(Removals.dependents(identifiable)),
+                () -> NetworkChanges.remove(sceneModel.getMainModel(), identifiable));
     }
 
-    private static boolean confirm(Window owner, String description, List<String> dependents) {
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-        alert.initOwner(owner);
-        alert.setTitle(Messages.get("desktop.common.action.remove"));
-        alert.setHeaderText(Messages.get("edit.remove.confirm", description));
-        if (!dependents.isEmpty()) {
-            List<String> listed = dependents.stream().limit(MAX_LISTED).map(dependent -> "- " + dependent).collect(Collectors.toCollection(ArrayList::new));
-            if (dependents.size() > MAX_LISTED) {
-                listed.add(Messages.get("edit.remove.more", dependents.size() - MAX_LISTED));
-            }
-            alert.setContentText(Messages.get("edit.remove.alsoRemoved") + "\n" + String.join("\n", listed));
+    private static String details(List<String> dependents) {
+        if (dependents.isEmpty()) {
+            return null;
         }
-        return alert.showAndWait().filter(ButtonType.OK::equals).isPresent();
+        List<String> listed = dependents.stream().limit(MAX_LISTED).map(dependent -> "- " + dependent).collect(Collectors.toCollection(ArrayList::new));
+        if (dependents.size() > MAX_LISTED) {
+            listed.add(Messages.get("edit.remove.more", dependents.size() - MAX_LISTED));
+        }
+        return Messages.get("edit.remove.alsoRemoved") + "\n" + String.join("\n", listed);
     }
 }

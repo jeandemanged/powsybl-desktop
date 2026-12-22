@@ -22,10 +22,8 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
  * The usage rules of a remedial action form: listed, one asked and added, the selected ones removed. Each change hands
@@ -39,7 +37,7 @@ final class UsageRulesPane {
     /**
      * What the pane takes from the view: the text of a rule, and a rule asked to be added.
      */
-    record Context(Function<UsageRuleSpec, String> text, Supplier<Optional<UsageRuleSpec>> ask) {
+    record Context(Function<UsageRuleSpec, String> text, Consumer<Consumer<UsageRuleSpec>> ask) {
     }
 
     private final Context context;
@@ -96,7 +94,7 @@ final class UsageRulesPane {
     }
 
     private void add() {
-        context.ask().get().ifPresent(rule -> {
+        context.ask().accept(rule -> {
             if (listView.getItems().contains(rule)) {
                 showError(Messages.get("usageRuleEdits.duplicate"));
                 return;

@@ -29,6 +29,7 @@ import javafx.scene.web.WebView;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.testfx.util.WaitForAsyncUtils;
 
 import java.util.List;
 import java.util.Locale;
@@ -240,6 +241,16 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
         assertSame(network.getGenerator("GEN"), browser.activeTab().page().object());
     }
 
+    // its flow violations are a page as any other, gone with it
+    @Test
+    void anEquipmentsFlowViolationsAreAPage() {
+        open(routes.flowViolations(network.getLine("NHV1_NHV2_1")), OpenTarget.CURRENT_TAB);
+        assertEquals(Page.FLOW_VIOLATIONS, shownPage());
+
+        interact(() -> browser.activeTab().sceneModel().getHistory().navigateBackward());
+        assertEquals(Page.NETWORKS, shownPage());
+    }
+
     @Test
     void removingTheEquipmentShownGoesBack() {
         open(routes.object(Page.EQUIPMENT, network.getLoad("LOAD")), OpenTarget.CURRENT_TAB);
@@ -248,6 +259,48 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
         interact(() -> NetworkChanges.apply(mainModel, network, n -> n.getLoad("LOAD").remove()));
 
         assertEquals(Page.NETWORKS, shownPage());
+    }
+
+    // in the background too, and in the history of closed tabs
+    @Test
+    void closingANetworkForgetsItInEveryTab() {
+        Network other = EurostagTutorialExample1Factory.create();
+        interact(() -> mainModel.addNetwork(other));
+        open(routes.page(Page.NETWORK_TABLE_LINES, other), OpenTarget.BACKGROUND_TAB);
+        open(routes.object(Page.EQUIPMENT, other.getLoad("LOAD")), OpenTarget.BACKGROUND_TAB);
+        BrowserWindow window = browser.windows().getFirst();
+        interact(() -> browser.close(window.tabs().getLast()));
+        Await.untilOnFx(() -> !mainModel.isBusy(other));
+
+        interact(() -> mainModel.removeNetwork(other));
+
+        for (BrowserTab tab : window.tabs()) {
+            assertNotSame(other, tab.sceneModel().getNetwork());
+            tab.sceneModel().getHistory().getPast().forEach(route -> assertNotSame(other, routes.networkOf(route)));
+        }
+        assertEquals(network, browser.activeTab().sceneModel().getNetwork());
+        int tabs = window.tabs().size();
+        interact(() -> browser.reopenClosedTab(window));
+        window.tabs().stream().skip(tabs).forEach(tab -> assertNotSame(other, tab.sceneModel().getNetwork()));
+    }
+
+    // nothing is lost without asking, and only its own tab waits for the answer
+    @Test
+    void closingTheLastWindowAsksForConfirmationInItsTab() {
+        BrowserWindow window = browser.windows().getFirst();
+        interact(() -> browser.close(window));
+        interact(() -> browser.close(window));
+        assertEquals(1, lookup(".tab-dialog").queryAll().size());
+
+        interact(() -> browser.newTab(window));
+        assertEquals(0, lookup(".tab-dialog").queryAll().size());
+        interact(() -> browser.close(window.tabs().getLast()));
+        assertEquals(1, lookup(".tab-dialog").queryAll().size());
+        WaitForAsyncUtils.waitForFxEvents();
+        type(KeyCode.ESCAPE);
+
+        assertEquals(0, lookup(".tab-dialog").queryAll().size());
+        assertEquals(List.of(window), browser.windows());
     }
 
     @Test

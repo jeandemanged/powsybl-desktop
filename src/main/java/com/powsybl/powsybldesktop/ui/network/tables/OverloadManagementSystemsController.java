@@ -64,8 +64,7 @@ public class OverloadManagementSystemsController extends AbstractNetworkObjectTa
         super.setSceneModel(sceneModel);
         TableEditActions.install(overloadManagementSystemsTableView, sceneModel, () -> {
             OverloadManagementSystem selected = overloadManagementSystemsTableView.getSelectionModel().getSelectedItem();
-            return List.of(EditMenus.overloadManagementSystemItem(sceneModel, () -> overloadManagementSystemsTableView.getScene().getWindow(),
-                    sceneModel.getNetwork(), selected == null ? null : selected.getSubstation()));
+            return List.of(EditMenus.overloadManagementSystemItem(sceneModel, sceneModel.getNetwork(), selected == null ? null : selected.getSubstation()));
         });
     }
 

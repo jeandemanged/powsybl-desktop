@@ -139,6 +139,6 @@ public class BusesBusBreakerViewController extends AbstractBusesController {
 
     @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return List.of(EditMenus.busItem(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), context instanceof VoltageLevel voltageLevel ? voltageLevel : null));
+        return List.of(EditMenus.busItem(sceneModel, sceneModel.getNetwork(), context instanceof VoltageLevel voltageLevel ? voltageLevel : null));
     }
 }

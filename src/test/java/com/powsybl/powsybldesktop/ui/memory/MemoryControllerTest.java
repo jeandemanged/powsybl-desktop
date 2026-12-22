@@ -7,8 +7,10 @@
  */
 package com.powsybl.powsybldesktop.ui.memory;
 
+import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.memory.MaxHeapConfig;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -40,6 +42,7 @@ class MemoryControllerTest extends AbstractHeadlessApplicationTest {
         Parent root = loader.load();
         controller = loader.getController();
         maxHeapCombo = (ComboBox<Integer>) root.lookup("#maxHeapCombo");
+        controller.setSceneModel(new SceneModel(new MainModel()));
         stage.setScene(new Scene(root));
         stage.show();
     }

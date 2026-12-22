@@ -182,7 +182,6 @@ class SecurityAnalysisResultsControllerTest extends AbstractHeadlessApplicationT
         Set<String> disconnected = row.disconnectedElements().stream().map(ElementCandidate::id).collect(Collectors.toSet());
         assertEquals(result.getPostContingencyResults().getFirst().getConnectivityResult().getDisconnectedElements().size() - 2, disconnected.size());
         assertFalse(disconnected.contains(LINE_1) || disconnected.contains(LINE_2));
-        assertEquals(disconnected.size(), DisconnectedElementsDialog.table(row.disconnectedElements()).getItems().size());
         interact(splitController[0]::dispose);
     }
 

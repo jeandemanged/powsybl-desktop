@@ -60,6 +60,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -100,55 +102,64 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
     // the usage rule asked to be added
     private Optional<UsageRuleSpec> usageRule = Optional.empty();
 
-    // the import dialog and the element picker, modal: answered
+    // its dialogs, answered
     private final class AnsweringCracController extends CracController {
         @Override
-        Optional<CracCreationParameters> askParameters(String fileName, String format) {
+        void askParameters(String fileName, String format, Consumer<CracCreationParameters> onAsked) {
             askedFormats.add(format);
-            return Optional.of(new CracCreationParameters());
+            onAsked.accept(new CracCreationParameters());
         }
 
         @Override
-        List<String> pickContingencyElements(Set<String> present) {
+        void pickContingencyElements(Set<String> present, Consumer<List<String>> onPicked) {
             presentWhenPicked.add(present);
-            return List.copyOf(picked);
+            answer(picked, onPicked);
         }
 
         @Override
-        List<String> pickBranches(String title) {
-            return List.copyOf(pickedBranches);
+        void pickBranches(String title, Consumer<List<String>> onPicked) {
+            answer(pickedBranches, onPicked);
         }
 
         @Override
-        List<String> pickActionElements(Set<String> present) {
+        void pickActionElements(Set<String> present, Consumer<List<String>> onPicked) {
             presentWhenPicked.add(present);
-            return List.copyOf(pickedActionElements);
+            answer(pickedActionElements, onPicked);
         }
 
         @Override
-        List<String> pickRangeActionElements(RangeActionEdits.Type type, Set<String> present) {
+        void pickRangeActionElements(RangeActionEdits.Type type, Set<String> present, Consumer<List<String>> onPicked) {
             pickedRangeTypes.add(type);
             presentWhenPicked.add(present);
-            return List.copyOf(pickedRangeElements);
+            answer(pickedRangeElements, onPicked);
         }
 
         @Override
-        Optional<Country> askCountry() {
-            return country;
+        void askCountry(Consumer<Country> onAsked) {
+            country.ifPresent(onAsked);
         }
 
         @Override
-        Optional<AddFlowCnecsDialog.Request> askFlowCnecs(int branchCount) {
-            return Optional.of(flowCnecsRequest);
+        void askFlowCnecs(int branchCount, Consumer<AddFlowCnecsDialog.Request> onAsked) {
+            onAsked.accept(flowCnecsRequest);
         }
 
         @Override
-        Optional<UsageRuleSpec> askUsageRule() {
-            return usageRule;
+        void askUsageRule(Consumer<UsageRuleSpec> onAsked) {
+            usageRule.ifPresent(onAsked);
         }
 
         Optional<CracCreationParameters> ask(String fileName, String format) {
-            return super.askParameters(fileName, format);
+            AtomicReference<CracCreationParameters> asked = new AtomicReference<>();
+            super.askParameters(fileName, format, asked::set);
+            return Optional.ofNullable(asked.get());
+        }
+
+        // a picker gives nothing when nothing is picked
+        private void answer(List<String> ids, Consumer<List<String>> onPicked) {
+            if (!ids.isEmpty()) {
+                onPicked.accept(List.copyOf(ids));
+            }
         }
     }
 

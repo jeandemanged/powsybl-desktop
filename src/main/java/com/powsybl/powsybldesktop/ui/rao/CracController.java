@@ -9,6 +9,7 @@ package com.powsybl.powsybldesktop.ui.rao;
 
 import com.google.re2j.PatternSyntaxException;
 import com.powsybl.commons.PowsyblException;
+import com.powsybl.commons.report.ReportNode;
 import com.powsybl.contingency.Contingency;
 import com.powsybl.contingency.list.ContingencyList;
 import com.powsybl.iidm.network.Country;
@@ -47,6 +48,7 @@ import com.powsybl.powsybldesktop.rao.CracGenerator;
 import com.powsybl.powsybldesktop.rao.CracGeneratorSettings;
 import com.powsybl.powsybldesktop.rao.CracIO;
 import com.powsybl.powsybldesktop.rao.CracImportParameters;
+import com.powsybl.powsybldesktop.rao.CracReports;
 import com.powsybl.powsybldesktop.rao.NetworkActionEdits;
 import com.powsybl.powsybldesktop.rao.RangeActionEdits;
 import com.powsybl.powsybldesktop.rao.RaoResultRows;
@@ -56,6 +58,8 @@ import com.powsybl.powsybldesktop.ui.controls.FileChooserPreferences;
 import com.powsybl.powsybldesktop.ui.form.ElementPickerDialog;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
+import com.powsybl.powsybldesktop.utils.Labels;
 import com.powsybl.powsybldesktop.utils.ListenerManager;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.beans.binding.Bindings;
@@ -64,10 +68,9 @@ import javafx.collections.FXCollections;
 import javafx.concurrent.Service;
 import javafx.concurrent.Task;
 import javafx.fxml.FXML;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
-import javafx.scene.control.ChoiceDialog;
+import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -75,9 +78,9 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
 import org.kordamp.ikonli.javafx.FontIcon;
@@ -100,6 +103,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -458,7 +462,8 @@ public class CracController extends AbstractDisposableController implements Scen
             flowCnecForm = new FlowCnecForm(crac(), network, cnec, edited -> {
                 cnecToSelect = edited.getId();
                 study().cracEdited();
-            }, this::stateName, () -> pickBranches(Messages.get("crac.cnec.changeBranch.title")).stream().findFirst());
+            }, this::stateName, onPicked ->
+                    pickBranches(Messages.get("crac.cnec.changeBranch.title"), picked -> onPicked.accept(picked.getFirst())));
             detailsHost.getChildren().setAll(flowCnecForm.root());
         }
     }
@@ -494,25 +499,24 @@ public class CracController extends AbstractDisposableController implements Scen
         return new UsageRulesPane.Context(this::usageRuleText, this::askUsageRule);
     }
 
-    // a usage rule to add; overridable by a test, which can't answer a modal dialog
-    Optional<UsageRuleEdits.UsageRuleSpec> askUsageRule() {
-        return new UsageRuleDialog(detailsHost.getScene().getWindow(), crac(), network, this::stateName).showAndWait();
+    // a usage rule to add; overridable by a test
+    void askUsageRule(Consumer<UsageRuleEdits.UsageRuleSpec> onAsked) {
+        new UsageRuleDialog(sceneModel, crac(), network, this::stateName).onResult(onAsked).show();
     }
 
-    // the ids of the branches picked; overridable by a test, which can't answer a modal dialog
-    List<String> pickBranches(String title) {
-        return new ElementPickerDialog(detailsHost.getScene().getWindow(), title,
+    // the ids of the branches picked; overridable by a test
+    void pickBranches(String title, Consumer<List<String>> onPicked) {
+        new ElementPickerDialog(sceneModel, title,
                 ElementPickerDialog.fromNetwork(mainModel, network, target -> ElementCandidate.of(target.getBranchStream().map(branch -> (Identifiable<?>) branch))),
-                Set.of(), Set.of()).showAndWait().orElse(List.of());
+                Set.of(), Set.of()).onResult(onPicked).show();
     }
 
-    // the ids of the network objects picked to be added to a contingency; overridable by a test, which can't answer a
-    // modal dialog
-    List<String> pickContingencyElements(Set<String> present) {
+    // the ids of the network objects picked to be added to a contingency; overridable by a test
+    void pickContingencyElements(Set<String> present, Consumer<List<String>> onPicked) {
         // switches, which outnumber everything else on a node-breaker network, only once asked for
-        return new ElementPickerDialog(detailsHost.getScene().getWindow(), Messages.get("crac.contingency.addElements.title"),
+        new ElementPickerDialog(sceneModel, Messages.get("crac.contingency.addElements.title"),
                 ElementPickerDialog.fromNetwork(mainModel, network, target -> ElementCandidate.of(ContingencyElements.candidates(target))),
-                present, Set.of(ElementCandidate.switchKind())).showAndWait().orElse(List.of());
+                present, Set.of(ElementCandidate.switchKind())).onResult(onPicked).show();
     }
 
     private void cnecDetails(Cnec<?> cnec, List<String[]> rows) {
@@ -618,7 +622,7 @@ public class CracController extends AbstractDisposableController implements Scen
         if (network == null) {
             return;
         }
-        new NewCracDialog(detailsHost.getScene().getWindow(), network.getId(), crac() != null).showAndWait().ifPresent(this::setNewCrac);
+        new NewCracDialog(sceneModel, network.getId(), crac() != null).onResult(this::setNewCrac).show();
     }
 
     void setNewCrac(Crac crac) {
@@ -628,8 +632,8 @@ public class CracController extends AbstractDisposableController implements Scen
     @FXML
     private void onAddInstant() {
         Crac crac = crac();
-        if (crac != null && new NewInstantDialog(detailsHost.getScene().getWindow(), crac).showAndWait().orElse(false)) {
-            study().cracEdited();
+        if (crac != null) {
+            new NewInstantDialog(sceneModel, crac).onResult(_ -> study().cracEdited()).show();
         }
     }
 
@@ -754,20 +758,16 @@ public class CracController extends AbstractDisposableController implements Scen
     // on branches picked, at the states and sides asked, as OpenRAO's CRAC generator makes them
     @FXML
     void onAddFlowCnecs() {
-        Crac crac = crac();
-        if (crac == null) {
-            return;
-        }
-        List<String> branchIds = pickBranches(Messages.get("crac.cnec.add.branches"));
-        if (!branchIds.isEmpty()) {
-            askFlowCnecs(branchIds.size()).ifPresent(request -> addFlowCnecs(branchIds, request));
+        if (crac() != null) {
+            pickBranches(Messages.get("crac.cnec.add.branches"),
+                    branchIds -> askFlowCnecs(branchIds.size(), request -> addFlowCnecs(branchIds, request)));
         }
     }
 
-    // overridable by a test, which can't answer a modal dialog
-    Optional<AddFlowCnecsDialog.Request> askFlowCnecs(int branchCount) {
-        return new AddFlowCnecsDialog(detailsHost.getScene().getWindow(), branchCount, CnecEdits.states(crac()), this::stateName,
-                mainModel.getParametersModel().cracCreationParametersProperty().get().getDefaultMonitoredSides()).showAndWait();
+    // overridable by a test
+    void askFlowCnecs(int branchCount, Consumer<AddFlowCnecsDialog.Request> onAsked) {
+        new AddFlowCnecsDialog(sceneModel, branchCount, CnecEdits.states(crac()), this::stateName,
+                mainModel.getParametersModel().cracCreationParametersProperty().get().getDefaultMonitoredSides()).onResult(onAsked).show();
     }
 
     void addFlowCnecs(List<String> branchIds, AddFlowCnecsDialog.Request request) {
@@ -776,23 +776,22 @@ public class CracController extends AbstractDisposableController implements Scen
         tabPane.getSelectionModel().select(cnecsTab);
         added.added().stream().findFirst().ifPresent(first -> cnecToSelect = first.getId());
         study().cracEdited();
-        NotificationAction details = new NotificationAction("crac.cnec.add.viewSkipped", _ -> showLines(Messages.get("crac.cnec.add.skippedTitle"), added.skipped()));
         mainModel.getNotificationsModel().add(added.skipped().isEmpty()
                 ? Notification.createSuccess(start, "crac.cnec.add.completed").withMessageArgs(added.added().size(), 0)
-                : Notification.createPartialSuccess(start, "crac.cnec.add.completed", details).withMessageArgs(added.added().size(), added.skipped().size()));
+                : Notification.createPartialSuccess(start, "crac.cnec.add.completed",
+                        reportAction("crac.cnec.add.viewSkipped", CracReports.skippedCnecs(added.skipped()))).withMessageArgs(added.added().size(), added.skipped().size()));
     }
 
     // acting on network elements picked, each as {@link NetworkActionEdits#defaultAction} tells, with no usage rule yet
     @FXML
     void onAddNetworkAction() {
+        if (crac() != null) {
+            pickActionElements(Set.of(), this::addNetworkAction);
+        }
+    }
+
+    private void addNetworkAction(List<String> ids) {
         Crac crac = crac();
-        if (crac == null) {
-            return;
-        }
-        List<String> ids = pickActionElements(Set.of());
-        if (ids.isEmpty()) {
-            return;
-        }
         List<NetworkActionEdits.ElementaryActionSpec> actions = ids.stream().map(network::getIdentifiable).filter(Objects::nonNull)
                 .map(NetworkActionEdits::defaultAction).flatMap(Optional::stream).toList();
         try {
@@ -837,29 +836,24 @@ public class CracController extends AbstractDisposableController implements Scen
             return;
         }
         String prefix = Messages.get("crac.rangeAction.newId." + type.code());
+        switch (type) {
+            case PST -> pickRangeActionElements(type, Set.of(), ids -> addRangeActions(ids,
+                    pst -> RangeActionEdits.pst(network, NetworkActionEdits.newId(crac, prefix), pst)));
+            case HVDC -> pickRangeActionElements(type, Set.of(), ids -> addRangeActions(ids,
+                    hvdcLine -> RangeActionEdits.hvdc(network, NetworkActionEdits.newId(crac, prefix), hvdcLine)));
+            case INJECTION -> pickRangeActionElements(type, Set.of(), ids -> addRangeActions(List.of(ids),
+                    injections -> RangeActionEdits.injection(network, NetworkActionEdits.newId(crac, prefix), injections)));
+            case COUNTER_TRADE -> askCountry(country -> addRangeActions(List.of(country),
+                    exporting -> RangeActionEdits.counterTrade(network, NetworkActionEdits.newId(crac, prefix), exporting)));
+        }
+    }
+
+    // one per item, each made once the previous one, whose id is then taken, is added
+    private <T> void addRangeActions(List<T> items, Function<T, RangeActionEdits.RangeActionSpec> spec) {
         List<RangeAction<?>> added = new ArrayList<>();
         try {
-            switch (type) {
-                case PST, HVDC -> {
-                    for (String elementId : pickRangeActionElements(type, Set.of())) {
-                        String id = NetworkActionEdits.newId(crac, prefix);
-                        added.add(RangeActionEdits.add(crac, network, type == RangeActionEdits.Type.PST ? RangeActionEdits.pst(network, id, elementId)
-                                : RangeActionEdits.hvdc(network, id, elementId), List.of()));
-                    }
-                }
-                case INJECTION -> {
-                    List<String> injectionIds = pickRangeActionElements(type, Set.of());
-                    if (!injectionIds.isEmpty()) {
-                        added.add(RangeActionEdits.add(crac, network, RangeActionEdits.injection(network, NetworkActionEdits.newId(crac, prefix), injectionIds), List.of()));
-                    }
-                }
-                case COUNTER_TRADE -> {
-                    Optional<Country> country = askCountry();
-                    if (country.isPresent()) {
-                        added.add(RangeActionEdits.add(crac, network, RangeActionEdits.counterTrade(network, NetworkActionEdits.newId(crac, prefix), country.get()),
-                                List.of()));
-                    }
-                }
+            for (T item : items) {
+                added.add(RangeActionEdits.add(crac(), network, spec.apply(item), List.of()));
             }
         } catch (IllegalArgumentException e) {
             mainModel.getNotificationsModel().add(Notification.createError(java.time.Instant.now(), "crac.rangeAction.add.failed").withMessageArgs(e.getMessage()));
@@ -871,35 +865,36 @@ public class CracController extends AbstractDisposableController implements Scen
         }
     }
 
-    // the ids of the network elements picked for a range action of {@code type}; overridable by a test, which can't
-    // answer a modal dialog
-    List<String> pickRangeActionElements(RangeActionEdits.Type type, Set<String> present) {
-        return new ElementPickerDialog(detailsHost.getScene().getWindow(), Messages.get("crac.rangeAction.pick.title", type.label()),
+    // the ids of the network elements picked for a range action of {@code type}; overridable by a test
+    void pickRangeActionElements(RangeActionEdits.Type type, Set<String> present, Consumer<List<String>> onPicked) {
+        new ElementPickerDialog(sceneModel, Messages.get("crac.rangeAction.pick.title", type.label()),
                 ElementPickerDialog.fromNetwork(mainModel, network, target -> ElementCandidate.of(RangeActionEdits.elementCandidates(target, type))),
-                present, Set.of()).showAndWait().orElse(List.of());
+                present, Set.of()).onResult(onPicked).show();
     }
 
     // the country of a counter-trade; overridable by a test
-    Optional<Country> askCountry() {
+    void askCountry(Consumer<Country> onAsked) {
         List<Country> countries = RangeActionEdits.countries(network);
         if (countries.isEmpty()) {
             mainModel.getNotificationsModel().add(Notification.createError(java.time.Instant.now(), "crac.rangeAction.noCountry"));
-            return Optional.empty();
+            return;
         }
-        ChoiceDialog<Country> dialog = new ChoiceDialog<>(countries.getFirst(), countries);
-        dialog.initOwner(detailsHost.getScene().getWindow());
-        dialog.setTitle(Messages.get("crac.rangeAction.country.title"));
-        dialog.setHeaderText(null);
-        dialog.setContentText(Messages.get("crac.rangeAction.country"));
-        return dialog.showAndWait();
+        ChoiceBox<Country> choiceBox = new ChoiceBox<>(FXCollections.observableArrayList(countries));
+        choiceBox.setConverter(Labels.countryFormat());
+        choiceBox.setValue(countries.getFirst());
+        TabDialog<Country> dialog = new TabDialog<>(sceneModel, Messages.get("crac.rangeAction.country.title"));
+        dialog.getDialogPane().setContent(new HBox(10, new Label(Messages.get("crac.rangeAction.country")), choiceBox));
+        dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
+        dialog.setResultConverter(button -> button == ButtonType.OK ? choiceBox.getValue() : null);
+        dialog.onResult(onAsked).show();
     }
 
-    // the ids of the network elements picked to be acted on; overridable by a test, which can't answer a modal dialog
-    List<String> pickActionElements(Set<String> present) {
+    // the ids of the network elements picked to be acted on; overridable by a test
+    void pickActionElements(Set<String> present, Consumer<List<String>> onPicked) {
         // switches shown: topological actions are the most common
-        return new ElementPickerDialog(detailsHost.getScene().getWindow(), Messages.get("crac.networkAction.addActions.title"),
+        new ElementPickerDialog(sceneModel, Messages.get("crac.networkAction.addActions.title"),
                 ElementPickerDialog.fromNetwork(mainModel, network, target -> ElementCandidate.of(NetworkActionEdits.elementCandidates(target))),
-                present, Set.of()).showAndWait().orElse(List.of());
+                present, Set.of()).onResult(onPicked).show();
     }
 
     // ----- import, export, removal -----
@@ -948,7 +943,7 @@ public class CracController extends AbstractDisposableController implements Scen
                 return;
             }
             String format = file.format().get();
-            askParameters(file.name(), format).ifPresent(parameters -> {
+            askParameters(file.name(), format, parameters -> {
                 lastImportParameters.put(format, parameters);
                 importCrac(root, file.name(), file.bytes(), parameters);
             });
@@ -964,8 +959,8 @@ public class CracController extends AbstractDisposableController implements Scen
     }
 
     // the CRAC Creation parameters tab's, with the file's own values asked, if the format has any (a time stamp, a
-    // region); overridable by a test, which can't answer a modal dialog
-    Optional<CracCreationParameters> askParameters(String fileName, String format) {
+    // region); overridable by a test
+    void askParameters(String fileName, String format, Consumer<CracCreationParameters> onAsked) {
         CracCreationParameters parameters = CracImportParameters.copy(mainModel.getParametersModel().cracCreationParametersProperty().get());
         CracCreationParameters last = lastImportParameters.get(format);
         if (last != null && CracImportParameters.needsTimestamp(format) && CracImportParameters.timestamp(last, format) != null) {
@@ -975,9 +970,16 @@ public class CracController extends AbstractDisposableController implements Scen
             CracImportParameters.setCapacityCalculationRegion(parameters, CracImportParameters.capacityCalculationRegion(last));
         }
         if (!CracImportParameters.needsTimestamp(format) && !CracImportParameters.needsCapacityCalculationRegion(format)) {
-            return Optional.of(parameters);
+            onAsked.accept(parameters);
+            return;
         }
-        return new CracImportDialog(detailsHost.getScene().getWindow(), fileName, format, parameters).showAndWait();
+        new CracImportDialog(sceneModel, fileName, format, parameters).onResult(onAsked).show();
+    }
+
+    // the page of a report, added to the others
+    private NotificationAction reportAction(String key, ReportNode report) {
+        mainModel.addReport(report);
+        return new NotificationAction(key, target -> sceneModel.open(sceneModel.routes().report(report), target));
     }
 
     void importCrac(Network root, String fileName, byte[] bytes, CracCreationParameters parameters) {
@@ -1010,7 +1012,7 @@ public class CracController extends AbstractDisposableController implements Scen
         creation.setOnSucceeded(_ -> {
             CracCreationContext context = creation.getValue();
             List<String> report = CracIO.report(context);
-            NotificationAction viewReport = new NotificationAction(keyPrefix + ".viewReport", _ -> showReport(name, report));
+            NotificationAction viewReport = reportAction(keyPrefix + ".viewReport", CracReports.creation(name, report));
             if (context.isCreationSuccessful()) {
                 mainModel.getStudy(root).setCrac(context.getCrac(), report);
                 mainModel.getNotificationsModel().replace(running,
@@ -1038,23 +1040,20 @@ public class CracController extends AbstractDisposableController implements Scen
         if (network == null) {
             return;
         }
-        if (study().getCrac() != null) {
-            Alert alert = new Alert(Alert.AlertType.CONFIRMATION, Messages.get("crac.generate.confirm"), ButtonType.OK, ButtonType.CANCEL);
-            alert.initOwner(detailsHost.getScene().getWindow());
-            alert.setHeaderText(null);
-            if (alert.showAndWait().filter(ButtonType.OK::equals).isEmpty()) {
-                return;
-            }
+        if (study().getCrac() == null) {
+            checkThenGenerate();
+        } else {
+            TabDialog.confirm(sceneModel, Messages.get("crac.generate.confirm"), this::checkThenGenerate);
         }
+    }
+
+    private void checkThenGenerate() {
         List<String> problems = CracGenerator.problems(mainModel.getParametersModel().cracGeneratorSettingsProperty().get());
-        if (!problems.isEmpty()) {
-            Alert alert = new Alert(Alert.AlertType.ERROR, Messages.get("crac.generate.problems", String.join("\n", problems)), ButtonType.OK);
-            alert.initOwner(detailsHost.getScene().getWindow());
-            alert.setHeaderText(null);
-            alert.showAndWait();
-            return;
+        if (problems.isEmpty()) {
+            generate();
+        } else {
+            TabDialog.error(sceneModel, Messages.get("crac.generate.problems", String.join("\n", problems)));
         }
-        generate();
     }
 
     // with copies of the CRAC Generator and CRAC Creation parameters, as they are now
@@ -1063,24 +1062,6 @@ public class CracController extends AbstractDisposableController implements Scen
         CracGeneratorSettings settings = mainModel.getParametersModel().cracGeneratorSettingsProperty().get().copy();
         CracCreationParameters base = CracImportParameters.copy(mainModel.getParametersModel().cracCreationParametersProperty().get());
         createCrac(root, root.getNameOrId(), () -> CracGenerator.generate(root, settings, base), "crac.generate");
-    }
-
-    private void showReport(String fileName, List<String> report) {
-        showLines(Messages.get("crac.report.title", fileName), report.isEmpty() ? List.of(Messages.get("crac.report.none")) : report);
-    }
-
-    private void showLines(String title, List<String> lines) {
-        TextArea text = new TextArea(String.join("\n", lines));
-        text.setEditable(false);
-        text.setWrapText(true);
-        text.setPrefSize(700, 400);
-        Alert alert = new Alert(Alert.AlertType.INFORMATION, null, ButtonType.CLOSE);
-        alert.initOwner(detailsHost.getScene() == null ? null : detailsHost.getScene().getWindow());
-        alert.setTitle(title);
-        alert.setHeaderText(null);
-        alert.getDialogPane().setContent(text);
-        alert.setResizable(true);
-        alert.show();
     }
 
     @FXML
@@ -1113,12 +1094,7 @@ public class CracController extends AbstractDisposableController implements Scen
 
     @FXML
     private void onRemove() {
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, Messages.get("crac.remove.confirm"), ButtonType.OK, ButtonType.CANCEL);
-        alert.initOwner(detailsHost.getScene().getWindow());
-        alert.setHeaderText(null);
-        if (alert.showAndWait().filter(ButtonType.OK::equals).isPresent()) {
-            remove();
-        }
+        TabDialog.confirm(sceneModel, Messages.get("crac.remove.confirm"), this::remove);
     }
 
     void remove() {

@@ -9,6 +9,8 @@ package com.powsybl.powsybldesktop.ui.rao;
 
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.powsybldesktop.rao.CnecEdits.StateRef;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
@@ -17,15 +19,12 @@ import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.cell.CheckBoxListCell;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
-import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import java.util.ArrayList;
@@ -38,12 +37,12 @@ import java.util.function.Function;
 
 /**
  * Asks the states and monitored sides of the flow CNECs to add on the branches picked: all the states checked at first,
- * the sides the CRAC Creation tab's default ones. OK is disabled while no state or side is checked. A {@code Dialog}
+ * the sides the CRAC Creation tab's default ones. OK is disabled while no state or side is checked. A {@code TabDialog}
  * subclass so that its test can reach its controls.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-final class AddFlowCnecsDialog extends Dialog<AddFlowCnecsDialog.Request> {
+final class AddFlowCnecsDialog extends TabDialog<AddFlowCnecsDialog.Request> {
 
     /**
      * The CNECs asked: each branch at each state, with thresholds on these sides.
@@ -56,11 +55,8 @@ final class AddFlowCnecsDialog extends Dialog<AddFlowCnecsDialog.Request> {
     final CheckBox side1CheckBox = new CheckBox(Messages.get("crac.cnec.side1"));
     final CheckBox side2CheckBox = new CheckBox(Messages.get("crac.cnec.side2"));
 
-    AddFlowCnecsDialog(Window owner, int branchCount, List<StateRef> states, Function<StateRef, String> stateName, Set<TwoSides> defaultSides) {
-        initOwner(owner);
-        initModality(Modality.WINDOW_MODAL);
-        setTitle(Messages.get("crac.cnec.add.title"));
-        setResizable(true);
+    AddFlowCnecsDialog(SceneModel sceneModel, int branchCount, List<StateRef> states, Function<StateRef, String> stateName, Set<TwoSides> defaultSides) {
+        super(sceneModel, Messages.get("crac.cnec.add.title"));
         states.forEach(state -> checkedStates.put(state, new SimpleBooleanProperty(true)));
         statesListView.getItems().setAll(states);
         statesListView.setCellFactory(CheckBoxListCell.forListView(checkedStates::get, new StringConverter<>() {

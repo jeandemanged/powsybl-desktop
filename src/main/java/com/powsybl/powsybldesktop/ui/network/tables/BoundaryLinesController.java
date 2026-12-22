@@ -202,7 +202,7 @@ public class BoundaryLinesController extends AbstractEquipmentTableController<Bo
         TableColumnSupport.configureNullableDoubleColumn(vBoundaryColumn, boundaryLine -> boundaryLine.getBoundary().getV(), format(GuiParameters.Quantity.VOLTAGE));
         TableColumnSupport.configureNullableDoubleColumn(angleBoundaryColumn, boundaryLine -> boundaryLine.getBoundary().getAngle(), format(GuiParameters.Quantity.ANGLE));
         TableColumnSupport.configureLoadingColumn(loadingColumn, this::loading, this::guiParameters,
-                (window, boundaryLine) -> showFlowViolations(window, boundaryLine.getTieLine().<Identifiable<?>>map(t -> t).orElse(boundaryLine)));
+                (boundaryLine, target) -> openFlowViolations(boundaryLine.getTieLine().<Identifiable<?>>map(t -> t).orElse(boundaryLine), target));
 
         columnVisibilityToolbarController.configure(List.of(
                 ColumnVisibilityToolbarController.ColumnGroup.of("desktop.common.parameters", false,
@@ -291,7 +291,7 @@ public class BoundaryLinesController extends AbstractEquipmentTableController<Bo
 
     @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return EditMenus.injectionItems(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), context,
+        return EditMenus.injectionItems(sceneModel, sceneModel.getNetwork(), context,
                 Injections.Kind.BOUNDARY_LINE);
     }
 }

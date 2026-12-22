@@ -29,9 +29,9 @@ class PagesTest extends AbstractHeadlessApplicationTest {
         // pages are loaded without being shown
     }
 
-    // the equipment page needs one, see BrowserTest
+    // those of an equipment need one, see BrowserTest
     @ParameterizedTest
-    @EnumSource(value = Page.class, mode = EnumSource.Mode.EXCLUDE, names = "EQUIPMENT")
+    @EnumSource(value = Page.class, mode = EnumSource.Mode.EXCLUDE, names = {"EQUIPMENT", "FLOW_VIOLATIONS"})
     void everyPageIsShownWithoutNetwork(Page page) {
         interact(() -> {
             SceneModel sceneModel = new SceneModel(new MainModel());
