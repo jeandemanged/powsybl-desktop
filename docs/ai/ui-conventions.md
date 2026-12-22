@@ -117,7 +117,9 @@ resources package. Tables, editors and detail views: [editing.md](editing.md); d
 - `styles.css` adjusts the themes' metrics for a data-heavy desktop app: every table's column titles are centered, and every table, tree and list is dense
   (AtlantaFX's `dense` values: 2em rows; lists include the combo box popups and the pickers' checklists), and toolbar buttons and separators are compacted so that the main toolbar fits a usual
   window width. In-cell editors (`.table-cell .text-field`/`.choice-box`) are drawn as bordered fields, which the
-  themes make transparent, so that editable cells stand out; the edit flashes are an outline around a tint. Its
+  themes make transparent, so that editable cells stand out; the edit flashes are an outline around a tint. It
+  lifts the themes' 600px maximum width of dialogs, except alerts: a dialog opens as wide as its content asks; one
+  holding a table or long text is also `setResizable(true)` (a JavaFX dialog is not by default). Its
   `.root` maps the few Modena variables ControlsFX's stylesheets use to theme colors.
 - Code that mimics a theme's metrics (`FullRowMenuItems`' padding copies the AtlantaFX `.menu-item` padding) must
   follow it on an AtlantaFX upgrade; `TableAutoFitLimiter.fitSample` measures its sample inside a `table-row-cell`

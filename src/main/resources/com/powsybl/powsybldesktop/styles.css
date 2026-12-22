@@ -64,6 +64,16 @@
     -fx-padding: 4px 8px 4px 8px;
 }
 
+/* Dialogs as wide as their content (tables of the About and violations dialogs...): the themes cap them all at 600px,
+   kept for alerts only, so that their long messages wrap. -1 is Region.USE_COMPUTED_SIZE. */
+.dialog-pane {
+    -fx-max-width: -1;
+}
+
+.alert.dialog-pane {
+    -fx-max-width: 600px;
+}
+
 /* Warning text and icon next to a value (TableColumnSupport voltage violations, map's unreachable basemap label). */
 .alert-label {
     -fx-text-fill: -color-warning-fg;

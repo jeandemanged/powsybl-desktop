@@ -341,6 +341,7 @@ public class MainController extends AbstractDisposableController {
         Dialog<Void> dialog = new Dialog<>();
         dialog.initOwner(borderPane.getScene().getWindow());
         dialog.setTitle(Messages.get("main.about"));
+        dialog.setResizable(true);
         dialog.getDialogPane().setContent(root);
         dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
 
