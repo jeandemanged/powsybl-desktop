@@ -33,6 +33,8 @@ several tabs.
 
 - Click **+** to open a new tab, on the [Networks](../views/network/networks.md) view.
 - Drag a tab to reorder it, to move it to another window, or outside any window to give it its own.
+- A tab's title gives the equipment shown, if any, then the view. Long names are shortened: hover over the tab for the
+  full title, with the network.
 - Close a tab with its close button or a middle click. A window closes with its last tab. Closing the last window exits
   the application, after a confirmation if networks are loaded.
 
@@ -49,7 +51,7 @@ On macOS, the Command key replaces Ctrl, except to switch tabs with the Tab key.
 ### Networks and tabs
 
 Each tab shows one network, given in the toolbar, where another can be chosen: the *selected network* in this guide. Two
-tabs can so show two networks side by side. The **Run** button acts on the network of the tab shown.
+tabs can so show two networks side by side: the tabs' titles then give their network too. The **Run** button acts on the network of the tab shown.
 
 A new tab starts with the network of the tab it was opened from. When a network is closed, the tabs showing it go back to
 another view of their history, or to the **Networks** view.
@@ -98,7 +100,7 @@ The **☰** button, left of the tabs, opens the application's menu:
 Each tab records what it shows, like in a web browser: a view opened, a voltage level selected in the substations tree, a
 tab selected inside a view... The back and forward arrows of the main toolbar move through this history, restoring the
 view, its inner tab and the row selected in its table, but not how the table was sorted or scrolled. Selecting a row is
-not a step of its own. The history keeps the last 30 steps. Steps referring to something that no longer exists (a closed
+not a step of its own. Right-click an arrow to list the steps and go straight to one. The history keeps the last 30 steps. Steps referring to something that no longer exists (a closed
 network, a removed equipment) are dropped.
 
 ## Notifications

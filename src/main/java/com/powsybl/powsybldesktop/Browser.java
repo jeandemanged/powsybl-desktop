@@ -113,7 +113,7 @@ final class Browser extends AbstractDisposableController implements Navigator {
         if (from != null) {
             sceneModel.copySettings(from);
         }
-        BrowserTab tab = new BrowserTab(sceneModel, networkJobs::ensureSearchIndex);
+        BrowserTab tab = new BrowserTab(sceneModel, networkJobs::ensureSearchIndex, () -> windows.forEach(BrowserWindow::updateTitles));
         sceneModel.navigate(route);
         return tab;
     }

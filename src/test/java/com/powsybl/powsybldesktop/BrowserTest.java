@@ -341,7 +341,28 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
         interact(() -> window().select(window().tabs().get(1)));
 
         assertTrue(lookup("#backwardButton").query().isDisabled());
-        assertTrue(window().stage().getTitle().startsWith(routes.describe(routes.page(Page.LOGS))), window().stage().getTitle());
+        assertTrue(window().stage().getTitle().startsWith(routes.title(routes.page(Page.LOGS), false)), window().stage().getTitle());
+    }
+
+    @Test
+    void tabsTellTheirNetworkOnlyWhenTheyShowSeveral() {
+        Network other = EurostagTutorialExample1Factory.create();
+        other.setName("other");
+        interact(() -> mainModel.addNetwork(other));
+        open(routes.page(Page.MAP, network), OpenTarget.CURRENT_TAB);
+        open(routes.page(Page.NETWORK_TABLE_LOADS, network), OpenTarget.BACKGROUND_TAB);
+        open(routes.page(Page.LOGS), OpenTarget.BACKGROUND_TAB);
+        assertEquals(List.of("Map", "Logs", "Loads"), titles());
+
+        open(routes.page(Page.MAP, other), OpenTarget.BACKGROUND_TAB);
+        assertEquals(List.of("Map – sim1", "Map – other", "Logs", "Loads – sim1"), titles());
+
+        interact(() -> browser.close(window().tabs().get(1)));
+        assertEquals(List.of("Map", "Logs", "Loads"), titles());
+    }
+
+    private List<String> titles() {
+        return window().tabs().stream().map(tab -> tab.header().getText()).toList();
     }
 
     @Test

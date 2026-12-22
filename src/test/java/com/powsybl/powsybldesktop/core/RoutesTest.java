@@ -13,7 +13,6 @@ import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.navigation.Route;
-import com.powsybl.powsybldesktop.utils.Labels;
 import javafx.application.Platform;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -97,11 +96,35 @@ class RoutesTest {
     }
 
     @Test
-    void describesThePageThenWhatItShows() {
-        assertEquals("Logs", routes.describe(routes.page(Page.LOGS)));
-        assertEquals("Generators - " + Labels.networkLabel(network), routes.describe(routes.page(Page.NETWORK_TABLE_GENERATORS, network)));
-        assertEquals("Generators - GEN", routes.describe(routes.table(Page.NETWORK_TABLE_GENERATORS, network.getGenerator("GEN"))));
-        assertEquals("Substations - P1", routes.describe(routes.container(network.getSubstation("P1"))));
+    void theTitleIsTheObjectThenThePageWithoutTheNetwork() {
+        assertEquals("Logs", routes.title(routes.page(Page.LOGS), true));
+        assertEquals("Generators", routes.title(routes.page(Page.NETWORK_TABLE_GENERATORS, network), false));
+        assertEquals("Generators – sim1", routes.title(routes.page(Page.NETWORK_TABLE_GENERATORS, network), true));
+        assertEquals("GEN – Details", routes.title(routes.object(Page.EQUIPMENT, network.getGenerator("GEN")), false));
+        assertEquals("P1 – Single Line Diagram", routes.title(routes.container(network.getSubstation("P1")), false));
+        assertEquals("P1 – Lines", routes.title(routes.container(network.getSubstation("P1"), ContainerTab.LINES), false));
+        assertEquals("Substations", routes.title(routes.page(Page.SUBSTATIONS, network), false));
+        // which changes with each click on a row
+        assertEquals("Generators", routes.title(routes.table(Page.NETWORK_TABLE_GENERATORS, network.getGenerator("GEN")), false));
+    }
+
+    @Test
+    void theHistoryTellsTheRowTheContingencyAndAnotherNetwork() {
+        Route table = routes.table(Page.NETWORK_TABLE_GENERATORS, network.getGenerator("GEN"));
+        assertEquals("Generators (GEN)", routes.historyLabel(table, network));
+        assertEquals("Generators (GEN) – sim1", routes.historyLabel(table, null));
+        assertEquals("Generators (GEN) – sim1", routes.describe(table));
+        assertEquals("NHV1_NHV2_1 – Flow Violations (N-1)",
+                routes.historyLabel(routes.securityAnalysisFlowViolations(network.getLine("NHV1_NHV2_1"), "N-1"), network));
+        assertEquals("N-1 – Disconnected Elements", routes.historyLabel(routes.disconnectedElements(network, "N-1"), network));
+    }
+
+    @Test
+    void longNamesAreCutInTheirMiddle() {
+        network.getGenerator("GEN").setName("A_VERY_LONG_NAME_OF_A_GENERATOR_1");
+        Route route = routes.object(Page.EQUIPMENT, network.getGenerator("GEN"));
+        assertEquals("A_VERY_LON…NERATOR_1 – Details", routes.title(route, false));
+        assertEquals("A_VERY_LONG_NAME_OF_A_GENERATOR_1 – Details – sim1", routes.describe(route));
     }
 
     @Test

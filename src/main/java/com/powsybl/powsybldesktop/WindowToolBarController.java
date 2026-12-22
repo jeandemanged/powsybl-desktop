@@ -399,7 +399,7 @@ public class WindowToolBarController extends AbstractDisposableController {
                     open(route, target);
                 }
             };
-            menu.getItems().add(Links.menuItem(FullRowMenuItems.create(mainModel.getRoutes().describe(route), null), menu::hide, open));
+            menu.getItems().add(Links.menuItem(FullRowMenuItems.create(mainModel.getRoutes().historyLabel(route, sceneModel().getNetwork()), null), menu::hide, open));
         }
         if (!menu.getItems().isEmpty()) {
             menu.show(anchor, event.getScreenX(), event.getScreenY());

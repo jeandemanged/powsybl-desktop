@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Builds the {@link Route routes} of the loaded networks' pages, and resolves them back; views never write one by hand.
@@ -45,6 +46,10 @@ public final class Routes {
     private static final String ONE_STATE = "one";
     private static final String CONTINGENCY = "contingency";
     private static final char SUBNETWORK_SEPARATOR = ':';
+    // enough to recognize an object, several tabs being shown side by side
+    private static final int TAB_NAME_LENGTH = 20;
+    private static final int TAB_NETWORK_LENGTH = 15;
+    private static final int HISTORY_NAME_LENGTH = 40;
     private static final int KEY_INDEX = 1;
     private static final int PAGE_INDEX = 2;
     private static final int OBJECT_INDEX = 3;
@@ -369,22 +374,55 @@ public final class Routes {
     }
 
     /**
-     * The title of the page: its name, then the object or network shown.
+     * The title of a tab: the object shown, if any, shortened, then the page. Its network, only told if
+     * {@code withNetwork}, is in the toolbar.
+     */
+    public String title(Route route, boolean withNetwork) {
+        Network network = withNetwork ? networkOf(route) : null;
+        return join(subject(route, TAB_NAME_LENGTH), pageLabel(route), network == null ? null : Labels.elideMiddle(network.getNameOrId(), TAB_NETWORK_LENGTH));
+    }
+
+    /**
+     * An entry of the history of a tab showing {@code shown}: its title, and what tells it from the other entries of the
+     * same page, the row selected or the contingency. Its network is told if another one.
+     */
+    public String historyLabel(Route route, Network shown) {
+        Network network = networkOf(route);
+        return join(subject(route, HISTORY_NAME_LENGTH), pageLabel(route) + detail(route, HISTORY_NAME_LENGTH),
+                network == null || network == shown ? null : Labels.elideMiddle(network.getNameOrId(), HISTORY_NAME_LENGTH));
+    }
+
+    /**
+     * All of the above, in full.
      */
     public String describe(Route route) {
-        String label = Messages.get(pageOf(route).labelKey());
-        Identifiable<?> object = objectOf(route) != null ? objectOf(route) : selectedOf(route);
-        if (object != null) {
-            return label + " - " + object.getNameOrId();
-        }
-        if (contingencyOf(route) != null) {
-            return label + " - " + contingencyOf(route);
-        }
-        ReportNode report = reportOf(route);
-        if (report != null) {
-            return label + " - " + report.getMessage();
-        }
         Network network = networkOf(route);
-        return network == null ? label : label + " - " + Labels.networkLabel(network);
+        return join(subject(route, Integer.MAX_VALUE), pageLabel(route) + detail(route, Integer.MAX_VALUE), network == null ? null : network.getNameOrId());
+    }
+
+    private static String join(String... parts) {
+        return Arrays.stream(parts).filter(Objects::nonNull).collect(Collectors.joining(" – "));
+    }
+
+    private String pageLabel(Route route) {
+        Page page = pageOf(route);
+        // the substations page's tabs are about the container
+        return Messages.get(page == Page.SUBSTATIONS && objectOf(route) != null ? tabOf(route).labelKey() : page.labelKey());
+    }
+
+    // what the page is about, null if nothing in particular
+    private String subject(Route route, int maxLength) {
+        Identifiable<?> object = objectOf(route);
+        ReportNode report = reportOf(route);
+        String subject = object != null ? object.getNameOrId()
+                : report != null ? report.getMessage()
+                : pageOf(route) == Page.DISCONNECTED_ELEMENTS ? contingencyOf(route) : null;
+        return subject == null ? null : Labels.elideMiddle(subject, maxLength);
+    }
+
+    private String detail(Route route, int maxLength) {
+        Identifiable<?> selected = selectedOf(route);
+        String detail = selected != null ? selected.getNameOrId() : pageOf(route) == Page.FLOW_VIOLATIONS ? contingencyOf(route) : null;
+        return detail == null ? "" : " (" + Labels.elideMiddle(detail, maxLength) + ")";
     }
 }

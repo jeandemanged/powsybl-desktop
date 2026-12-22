@@ -51,6 +51,10 @@ view by itself, it only gives the address of a page to `SceneModel`.
 
 - Each tab shows its own network (`SceneModel.networkProperty()`), chosen in the toolbar or by the page opened. Views read
   it there: there is no application-wide selected network. The toolbar's **Run** entries act on the selected tab's.
+- Titles come from `Routes`: `title` for a tab (the object, then the page), `historyLabel` for the history menu, which adds
+  the selected row or the contingency, `describe` for the tooltip, in full. Long names are cut in their middle
+  (`Labels.elideMiddle`). The network is left to the toolbar, unless the window's tabs show several
+  (`BrowserWindow.updateTitles`), or the history entry has another one.
 - A new tab copies the network and diagram settings of the one it is opened from. A tab without network takes the first
   one loaded.
 - A tab loads its view when first selected, and keeps it while in the background: its memory is only freed when closed.

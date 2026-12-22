@@ -211,6 +211,7 @@ final class BrowserWindow extends AbstractDisposableController {
             browser.close(tab);
         });
         tabLine.getTabs().add(Math.min(index, tabLine.getTabs().size()), tab.header());
+        updateTitles();
         if (select) {
             select(tab);
         }
@@ -239,6 +240,15 @@ final class BrowserWindow extends AbstractDisposableController {
             }
         }
         tabLine.getTabs().remove(tab.header());
+        updateTitles();
+    }
+
+    /**
+     * The toolbar gives the selected tab's network only: the tabs give theirs when they don't all show the same.
+     */
+    void updateTitles() {
+        boolean severalNetworks = tabs().stream().map(BrowserTab::shownNetwork).filter(Objects::nonNull).distinct().count() > 1;
+        tabs().forEach(tab -> tab.updateTitle(severalNetworks));
     }
 
     void reorder(BrowserTab tab, int index) {
@@ -323,6 +333,7 @@ final class BrowserWindow extends AbstractDisposableController {
         setNotificationsPanel(null);
         loadToolBar();
         tabs().forEach(BrowserTab::reload);
+        updateTitles();
         toolBar.setTab(selectedTab, tabListeners);
     }
 

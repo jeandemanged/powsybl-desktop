@@ -51,6 +51,17 @@ public final class Labels {
         return COUNTRY_FORMAT;
     }
 
+    /**
+     * {@code text} cut in its middle to {@code maxLength} characters: ids often differ by their end only.
+     */
+    public static String elideMiddle(String text, int maxLength) {
+        if (text.length() <= maxLength) {
+            return text;
+        }
+        int end = (maxLength - 1) / 2;
+        return text.substring(0, maxLength - 1 - end).strip() + "…" + text.substring(text.length() - end).strip();
+    }
+
     public static String truncateForTree(String text) {
         if (text.length() <= TREE_LABEL_MAX_LENGTH) {
             return text;
@@ -59,7 +70,7 @@ public final class Labels {
         return text.substring(0, prefixLength) + "..." + text.substring(text.length() - TREE_LABEL_SUFFIX_LENGTH);
     }
 
-    // Truncated name/id plus its countries, e.g. for the navigation history menu (Routes.describe)
+    // Truncated name/id plus its countries, e.g. for the toolbar's network list
     public static String networkLabel(Network network) {
         String countries = formatCountries(network.getCountries());
         return truncateForTree(network.getNameOrId()) + (countries.isEmpty() ? "" : " (" + countries + ")");

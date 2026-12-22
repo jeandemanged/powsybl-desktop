@@ -36,9 +36,10 @@ final class BrowserTab extends AbstractDisposableController {
     private Route toShow;
 
     /**
-     * @param onNetwork called with each network the tab shows
+     * @param onNetwork     called with each network the tab shows
+     * @param onRouteChange called when its title may change, see {@link #updateTitle}
      */
-    BrowserTab(SceneModel sceneModel, Consumer<Network> onNetwork) {
+    BrowserTab(SceneModel sceneModel, Consumer<Network> onNetwork, Runnable onRouteChange) {
         this.sceneModel = sceneModel;
         this.content = new DialogLayer(sceneModel);
         listenerManager.listen(sceneModel.networkProperty(), (_, _, network) -> onNetwork.accept(network));
@@ -52,7 +53,7 @@ final class BrowserTab extends AbstractDisposableController {
             }
         });
         // not the current route: a view records and replaces entries without navigating
-        listenerManager.listen(sceneModel.getHistory().getPast(), (ListChangeListener<Route>) _ -> updateTitle());
+        listenerManager.listen(sceneModel.getHistory().getPast(), (ListChangeListener<Route>) _ -> onRouteChange.run());
     }
 
     SceneModel sceneModel() {
@@ -107,7 +108,6 @@ final class BrowserTab extends AbstractDisposableController {
      */
     void reload() {
         sceneModel.dismissDialogs();
-        updateTitle();
         if (page != null) {
             disposePage();
             toShow = sceneModel.getHistory().getCurrent();
@@ -117,11 +117,16 @@ final class BrowserTab extends AbstractDisposableController {
         }
     }
 
-    private void updateTitle() {
+    /** The network of the page shown, null if it shows none. */
+    Network shownNetwork() {
         Route current = sceneModel.getHistory().getCurrent();
-        String title = current == null ? "" : sceneModel.routes().describe(current);
-        header.setText(title);
-        header.getTooltip().setText(title);
+        return current == null ? null : sceneModel.routes().networkOf(current);
+    }
+
+    void updateTitle(boolean withNetwork) {
+        Route current = sceneModel.getHistory().getCurrent();
+        header.setText(current == null ? "" : sceneModel.routes().title(current, withNetwork));
+        header.getTooltip().setText(current == null ? "" : sceneModel.routes().describe(current));
     }
 
     private void disposePage() {
