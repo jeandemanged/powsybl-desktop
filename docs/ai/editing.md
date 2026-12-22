@@ -65,7 +65,9 @@ until computed. `initializeTable()` also installs it, as does the Logs table, so
 the stylesheet applies. JavaFX fits a column to its content only once, when first shown (and not at all while the
 table is empty): a table whose rows come later calls `TableAutoFitLimiter.fitToContent` after loading them (the
 contingencies view's instantiated contingencies, the security analysis results' tables on a new result): it measures
-their first 30 rows only, building a cell for each being slow on the FX thread. A table not
+their first 30 rows only. The skin measures an unconstrained table's column itself (`fitToCells`), with JavaFX's result:
+JavaFX restyles the cells of all the columns for each row and column measured. In cells, which are built and redrawn by the
+hundred, create no window (`Tooltip`, `Popup`, `ContextMenu`) on each `updateItem`. A table not
 laid out yet (no skin: in a tab never shown) is fitted when first laid out. A column marked by `TableAutoFitLimiter.fill` takes the width the
 other columns leave, at least its fit, so that the columns after it end at the table's right edge (the contingencies
 view's Elements column, before its fixed-width Valid one).

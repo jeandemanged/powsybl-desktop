@@ -10,6 +10,7 @@ package com.powsybl.powsybldesktop.ui.controls;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.Scene;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.layout.VBox;
@@ -21,6 +22,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -116,6 +118,31 @@ class TableAutoFitLimiterTest extends AbstractHeadlessApplicationTest {
         interact(() -> TableAutoFitLimiter.fitToContent(unconstrained));
         // each measured by a cell built on the FX thread
         assertTrue(measured.size() < 100, () -> measured.size() + " rows");
+    }
+
+    @Test
+    void fittingAColumnOnlyBuildsItsOwnCells() {
+        AtomicInteger updates = new AtomicInteger();
+        List<TableColumn<String, String>> columns = IntStream.range(0, 12).mapToObj(i -> {
+            TableColumn<String, String> column = new TableColumn<>("Column " + i);
+            column.setCellValueFactory(features -> new ReadOnlyStringWrapper(features.getValue()));
+            column.setCellFactory(_ -> new TableCell<>() {
+                @Override
+                protected void updateItem(String item, boolean empty) {
+                    super.updateItem(item, empty);
+                    setText(item);
+                    updates.incrementAndGet();
+                }
+            });
+            return column;
+        }).toList();
+        interact(() -> unconstrained.getItems().setAll(IntStream.range(0, 100).mapToObj(String::valueOf).toList()));
+        interact(() -> unconstrained.getColumns().setAll(columns));
+        WaitForAsyncUtils.waitForFxEvents();
+        updates.set(0);
+        interact(() -> TableAutoFitLimiter.fitToContent(unconstrained));
+        // 30 rows of 12 columns, and what the change of width redraws: 12 times more with the cells of whole rows
+        assertTrue(updates.get() < 1000, () -> updates.get() + " cells");
     }
 
     @Test

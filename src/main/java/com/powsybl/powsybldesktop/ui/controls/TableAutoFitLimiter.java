@@ -14,7 +14,11 @@ import javafx.scene.Group;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollBar;
+import javafx.scene.control.SkinBase;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableColumnBase;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.skin.NestedTableColumnHeader;
 import javafx.scene.control.skin.TableColumnHeader;
@@ -62,8 +66,8 @@ import java.util.Set;
 public final class TableAutoFitLimiter {
 
     private static final int MAX_SCANNED_ROWS = 1000;
-    // of a fit of every column, JavaFX's own number when first shown: a cell is built, styled and laid out for each row
-    // and column on the FX thread, which 1000 rows of a dozen columns freeze for tens of seconds
+    // of a fit of every column, JavaFX's own number when first shown: a cell is styled for each row and column on the FX
+    // thread, which 1000 rows of a dozen columns would freeze
     private static final int FIT_ROWS = 30;
     private static final double MAX_WINDOW_WIDTH_SHARE = 0.3;
     private static final double FIT_PADDING = 10;
@@ -282,6 +286,14 @@ public final class TableAutoFitLimiter {
         }
     }
 
+    // a row with a single cell
+    private static final class MeasureRowSkin extends SkinBase<TableRow<?>> {
+        MeasureRowSkin(TableRow<?> row, TableCell<?, ?> cell) {
+            super(row);
+            getChildren().add(cell);
+        }
+    }
+
     private static final class LimitedTableColumnHeader extends TableColumnHeader {
         // whether its title was checked to fit, once: the user may narrow it afterwards
         private boolean titleChecked;
@@ -314,12 +326,22 @@ public final class TableAutoFitLimiter {
         // see class doc.
         @Override
         protected void resizeColumnToFitContent(int maxRows) {
-            super.resizeColumnToFitContent(maxRows <= 0 ? MAX_SCANNED_ROWS : maxRows);
+            int rows = maxRows <= 0 ? MAX_SCANNED_ROWS : maxRows;
             if (!(getTableSkin() instanceof LimitedTableViewSkin<?> skin)) {
+                super.resizeColumnToFitContent(rows);
                 return;
             }
-            // JavaFX sets the width alone: a pref width set later (fill) to its value from before would not apply
-            setFittedPrefWidth(getTableColumn(), getTableColumn().getWidth());
+            if (maxRows > 0 && skin.getSkinnable().getProperties().containsKey(FIT_PENDING_KEY)) {
+                // JavaFX's own when first shown: every column is about to be fitted
+                return;
+            }
+            if (skin.getSkinnable().getColumnResizePolicy() == TableView.UNCONSTRAINED_RESIZE_POLICY && getTableColumn() instanceof TableColumn<?, ?> column) {
+                fitToCells(skin, column, rows);
+            } else {
+                super.resizeColumnToFitContent(rows);
+                // JavaFX sets the width alone: a pref width set later (fill) to its value from before would not apply
+                setFittedPrefWidth(getTableColumn(), getTableColumn().getWidth());
+            }
             if (maxRows > 0) {
                 if (getTableColumn().getProperties().get(FIT_SAMPLE_KEY) instanceof String sample) {
                     fitSample(skin, sample);
@@ -330,6 +352,43 @@ public final class TableAutoFitLimiter {
                 // what fill() keeps at least: the double-click gesture's fit too
                 getTableColumn().getProperties().put(FITTED_WIDTH_KEY, getTableColumn().getWidth());
             }
+        }
+
+        // As JavaFX (TableColumnHeader, JavaFX 27), but for the row the measured cell is in: JavaFX's has the cells of all
+        // the columns, updated and styled again for each row and column measured
+        @SuppressWarnings("unchecked")
+        private <S, T> void fitToCells(LimitedTableViewSkin<S> skin, TableColumn<?, T> tableColumn, int maxRows) {
+            TableView<S> table = skin.getSkinnable();
+            TableColumn<S, T> column = (TableColumn<S, T>) tableColumn;
+            if (!column.isResizable() || table.getItems() == null || table.getItems().isEmpty()) {
+                return;
+            }
+            TableCell<S, T> cell = column.getCellFactory().call(column);
+            // its own preferred width, not its column's
+            cell.getProperties().put("deferToParentPrefWidth", Boolean.TRUE);
+            TableRow<S> row = new TableRow<>();
+            row.setSkin(new MeasureRowSkin(row, cell));
+            row.updateTableView(table);
+            skin.getChildren().add(row);
+            cell.updateTableColumn(column);
+            cell.updateTableView(table);
+            double width = 0;
+            for (int i = 0; i < Math.min(maxRows, table.getItems().size()); i++) {
+                row.updateIndex(i);
+                cell.updateTableRow(row);
+                cell.updateIndex(i);
+                if (cell.getGraphic() != null || cell.getText() != null && !cell.getText().isEmpty()) {
+                    row.applyCss();
+                    width = Math.max(width, cell.prefWidth(-1));
+                }
+            }
+            skin.getChildren().remove(row);
+            // their listeners released
+            row.updateIndex(-1);
+            cell.updateIndex(-1);
+            applyCss();
+            double title = lookup(".label") instanceof Label label ? snappedLeftInset() + label.prefWidth(-1) + snappedRightInset() + FIT_PADDING : 0;
+            setFittedPrefWidth(column, Math.max(width, title) + FIT_PADDING);
         }
 
         // measured as JavaFX measures a cell for the fit (TableColumnHeader, JavaFX 27): styled by the table's

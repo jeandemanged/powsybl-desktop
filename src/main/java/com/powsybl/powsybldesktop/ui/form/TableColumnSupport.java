@@ -339,6 +339,8 @@ public final class TableColumnSupport {
     private static final class LoadingTableCell<S> extends TableCell<S, Loading> {
         private final Supplier<GuiParameters> guiParameters;
         private final LoadingBar bar = new LoadingBar();
+        // a window: one per cell, not per item shown
+        private final Tooltip tooltip = new Tooltip();
         private final Label label = new Label();
         private final HBox box = new HBox(6);
 
@@ -370,7 +372,8 @@ public final class TableColumnSupport {
             } else {
                 bar.setLoading(loading.percent(), loading.isViolated());
                 label.setText(loadingText(loading, guiParameters.get()));
-                setTooltip(loading.isViolated() ? new Tooltip(ViolationTexts.flowViolationText(loading.violation())) : null);
+                tooltip.setText(loading.isViolated() ? ViolationTexts.flowViolationText(loading.violation()) : null);
+                setTooltip(loading.isViolated() ? tooltip : null);
                 setGraphic(box);
             }
         }
@@ -469,6 +472,7 @@ public final class TableColumnSupport {
     }
 
     private static final class VoltageRangeTableCell<S> extends TableCell<S, VoltageRange> {
+        private final Tooltip tooltip = new Tooltip();
         private final Supplier<GuiParameters> guiParameters;
         private final VoltageBar bar = new VoltageBar();
         private final Label label = new Label();
@@ -489,7 +493,8 @@ public final class TableColumnSupport {
                 bar.setRange(range);
                 label.setText(guiParameters.get().format(GuiParameters.Quantity.PERCENTAGE, range.percentOfNominal()) + " %");
                 setGraphic(box);
-                setTooltip(new Tooltip(voltageRangeTooltip(range, guiParameters.get())));
+                tooltip.setText(voltageRangeTooltip(range, guiParameters.get()));
+                setTooltip(tooltip);
             }
         }
     }
