@@ -13,9 +13,11 @@ import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.notification.Notification;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.notification.NotificationOverlay;
+import com.powsybl.powsybldesktop.ui.theme.AppTheme;
 import com.powsybl.powsybldesktop.ui.window.TabDrag;
 import com.powsybl.powsybldesktop.utils.ListenerManager;
 import com.powsybl.powsybldesktop.utils.Messages;
+import javafx.application.ColorScheme;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
@@ -89,6 +91,9 @@ final class BrowserWindow extends AbstractDisposableController {
         stage.setTitle(MainModel.APP_TITLE);
         stage.getIcons().add(new Image(Objects.requireNonNull(getClass().getResourceAsStream("logo.png"))));
         stage.setScene(scene);
+        // else the system's: its light buttons don't show on the title bar of a light theme
+        updateTitleBarButtons();
+        listenerManager.listen(AppTheme.currentProperty(), (_, _, _) -> updateTitleBarButtons());
         stage.setOnCloseRequest(event -> {
             // closed by the browser, or not at all
             event.consume();
@@ -130,6 +135,11 @@ final class BrowserWindow extends AbstractDisposableController {
         }
         stage.initStyle(StageStyle.EXTENDED);
         return new HeaderBar(null, tabs, null);
+    }
+
+    private void updateTitleBarButtons() {
+        AppTheme theme = AppTheme.current();
+        HeaderBar.setSystemColorScheme(stage, theme != null && theme.isDark() ? ColorScheme.DARK : ColorScheme.LIGHT);
     }
 
     private void loadToolBar() {

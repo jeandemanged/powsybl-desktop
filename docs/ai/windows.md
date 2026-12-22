@@ -61,7 +61,9 @@ view by itself, it only gives the address of a page to `SceneModel`.
 
 - `Browser` alone creates a `Stage` (with `SplashScreen`; `ArchitectureTest` checks it).
 - The tabs are in the title bar (`StageStyle.EXTENDED` and `HeaderBar`) where the platform supports it, else at the top
-  of the window. The window is moved from beside them: the strip is marked draggable, and its padding always leaves room. The headless test platform doesn't: check the title bar by hand, on Windows and Linux.
+  of the window. The window is moved from beside them: the strip is marked draggable, and its padding always leaves room.
+  Its system buttons take the color scheme of `AppTheme`, not the system's. The headless test platform has no such title
+  bar: check it by hand, on Windows and Linux, with the system in light and dark mode.
 - Never raise a window from a focus listener: it steals the activation from the clicked window.
 
 ## Dialogs

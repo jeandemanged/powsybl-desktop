@@ -16,8 +16,10 @@ import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.theme.AppTheme;
 import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.OpenTarget;
+import javafx.application.ColorScheme;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.control.TabPane;
@@ -134,6 +136,21 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
         assertNull(window().tabs().get(1).page());
         interact(() -> window().select(window().tabs().get(1)));
         assertEquals(Page.SUBSTATIONS, shownPage());
+    }
+
+    @Test
+    void theTitleBarButtonsFollowTheThemeAndNotTheSystem() {
+        try {
+            for (AppTheme theme : List.of(AppTheme.PRIMER_DARK, AppTheme.PRIMER_LIGHT)) {
+                interact(theme::apply);
+                for (ColorScheme scheme : ColorScheme.values()) {
+                    interact(() -> window().stage().getScene().getPreferences().setColorScheme(scheme));
+                    assertEquals(theme.isDark() ? ColorScheme.DARK : ColorScheme.LIGHT, HeaderBar.getSystemColorScheme(window().stage()));
+                }
+            }
+        } finally {
+            interact(AppTheme.DEFAULT::apply);
+        }
     }
 
     @Test
