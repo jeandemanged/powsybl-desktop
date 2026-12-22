@@ -15,9 +15,6 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.BusbarSectionNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
@@ -79,7 +76,7 @@ public class BusbarSectionsController extends AbstractEquipmentTableController<B
         TableColumnSupport.configureContainerColumn(voltageLevelColumn,
                 busbarSection -> Optional.of(busbarSection.getTerminal().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         TableColumnSupport.configureNullableDoubleColumn(vColumn, BusbarSection::getV, format(GuiParameters.Quantity.VOLTAGE));
         TableColumnSupport.configureNullableDoubleColumn(angleColumn, BusbarSection::getAngle, format(GuiParameters.Quantity.ANGLE));
         TableColumnSupport.configureVoltageRangeColumn(voltageRangeColumn, busbarSection -> {
@@ -143,12 +140,7 @@ public class BusbarSectionsController extends AbstractEquipmentTableController<B
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(BusbarSection busbarSection) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_BUSBAR_SECTIONS, BusbarSectionNavigationState.create(busbarSection));
-    }
-
-    @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return List.of(EditMenus.busbarSectionItem(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), context instanceof VoltageLevel voltageLevel ? voltageLevel : null));
+        return List.of(EditMenus.busbarSectionItem(sceneModel, sceneModel.getNetwork(), context instanceof VoltageLevel voltageLevel ? voltageLevel : null));
     }
 }

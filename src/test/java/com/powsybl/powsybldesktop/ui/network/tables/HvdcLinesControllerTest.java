@@ -11,10 +11,8 @@ import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.test.HvdcTestNetwork;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.VscConverterStationNavigationState;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
@@ -52,6 +50,7 @@ class HvdcLinesControllerTest extends AbstractHeadlessApplicationTest {
 
     private HvdcLinesController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -61,9 +60,10 @@ class HvdcLinesControllerTest extends AbstractHeadlessApplicationTest {
         controller = loader.getController();
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
-        controller.setSceneModel(SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root));
         stage.show();
@@ -195,9 +195,9 @@ class HvdcLinesControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(link::fire);
 
-        NavigationEvent event = mainModel.getNavigationHistory().currentEventProperty().getValue();
-        assertEquals(NavigationType.SUBSTATIONS, event.navigationType());
-        assertEquals(network.getVoltageLevel("VL2"), ((ContainerNavigationState) event.state()).getContainer());
+        Route route = sceneModel.getHistory().currentRouteProperty().getValue();
+        assertEquals(Page.SUBSTATIONS, mainModel.getRoutes().pageOf(route));
+        assertEquals(network.getVoltageLevel("VL2"), mainModel.getRoutes().objectOf(route));
     }
 
     @Test
@@ -207,8 +207,8 @@ class HvdcLinesControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(link::fire);
 
-        NavigationEvent event = mainModel.getNavigationHistory().currentEventProperty().getValue();
-        assertEquals(NavigationType.NETWORK_TABLE_VSC_CONVERTER_STATIONS, event.navigationType());
-        assertEquals(network.getVscConverterStation("C1"), ((VscConverterStationNavigationState) event.state()).getVscConverterStation());
+        Route route = sceneModel.getHistory().currentRouteProperty().getValue();
+        assertEquals(Page.NETWORK_TABLE_VSC_CONVERTER_STATIONS, mainModel.getRoutes().pageOf(route));
+        assertEquals(network.getVscConverterStation("C1"), mainModel.getRoutes().selectedOf(route));
     }
 }

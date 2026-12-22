@@ -11,7 +11,7 @@ import com.powsybl.iidm.network.EnergySource;
 import com.powsybl.iidm.network.Generator;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
@@ -40,8 +40,8 @@ public class GeneratorDetailController extends AbstractEquipmentDetailController
     }
 
     @Override
-    protected ContainerNavigationState.ContainerTab containerTab() {
-        return ContainerNavigationState.ContainerTab.GENERATORS;
+    protected ContainerTab containerTab() {
+        return ContainerTab.GENERATORS;
     }
 
     @Override

@@ -22,16 +22,15 @@ import com.powsybl.powsybldesktop.ui.form.CreationForm;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailSections;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Labels;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.scene.control.ComboBox;
-import javafx.stage.Window;
 
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Creation dialogs of networks, substations and voltage levels.
@@ -47,12 +46,13 @@ public final class ContainerCreations {
     /**
      * Creates an empty network and loads it.
      */
-    public static Optional<Network> newNetwork(Window owner, MainModel mainModel) {
+    public static TabDialog<Network> newNetwork(SceneModel sceneModel) {
+        MainModel mainModel = sceneModel.getMainModel();
         CreationForm form = new CreationForm();
         CreationForm.Field<String> id = form.text("desktop.common.column.id", Containers.uniqueNetworkId(mainModel.getNetworks()), true);
         CreationForm.Field<String> name = form.text("desktop.common.column.name", null, false);
         CreationForm.Field<ZonedDateTime> caseDate = form.dateTime("edit.create.caseDate", ZonedDateTime.now().withSecond(0).withNano(0));
-        return CreateDialog.show(owner, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.network")), form, () -> {
+        return CreateDialog.show(sceneModel, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.network")), form, () -> {
             Network network = Containers.newNetwork(id.get(), name.get(), caseDate.get());
             mainModel.addNetwork(network);
             return network;
@@ -64,7 +64,7 @@ public final class ContainerCreations {
      *
      * @param country the country proposed, or if null the network's only one
      */
-    public static Optional<Substation> newSubstation(SceneModel sceneModel, Window owner, Network network, Coordinate coordinate,
+    public static TabDialog<Substation> newSubstation(SceneModel sceneModel, Network network, Coordinate coordinate,
                                                      Country country) {
         CreationForm form = new CreationForm();
         CreationForm.Field<String> id = form.id(network, NetworkEdits.uniqueId(network, "S"));
@@ -80,7 +80,7 @@ public final class ContainerCreations {
                 coordinate == null ? Double.NaN : coordinate.getLatitude(), false);
         CreationForm.Field<Double> longitude = form.number("detail.extension.substationPosition.longitude", DetailForm.DEGREE,
                 coordinate == null ? Double.NaN : coordinate.getLongitude(), false);
-        return CreateDialog.showThenDetails(sceneModel, owner, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.substation")), form, () -> {
+        return CreateDialog.showThenDetails(sceneModel, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.substation")), form, () -> {
             String substationId = id.get();
             double lat = latitude.get();
             double lon = longitude.get();
@@ -99,9 +99,9 @@ public final class ContainerCreations {
      * Creates a voltage level in {@code substation}, or without substation if null, with its busbar sections (node
      * breaker) or buses (bus breaker): a grid of parallel busbars cut in sections, its section switches and couplings.
      */
-    public static Optional<VoltageLevel> newVoltageLevel(SceneModel sceneModel, Window owner, Network network, Substation substation) {
+    public static TabDialog<VoltageLevel> newVoltageLevel(SceneModel sceneModel, Network network, Substation substation) {
         VoltageLevelForm form = new VoltageLevelForm(network, substation);
-        return CreateDialog.showThenDetails(sceneModel, owner, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.voltageLevel")),
+        return CreateDialog.showThenDetails(sceneModel, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.voltageLevel")),
                 form.form, () -> form.create(sceneModel));
     }
 

@@ -9,29 +9,28 @@ package com.powsybl.powsybldesktop.ui.rao;
 
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.powsybldesktop.rao.CracEdits;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.event.ActionEvent;
 import javafx.scene.control.ButtonType;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
-import javafx.stage.Window;
 
 import java.util.Arrays;
 import java.util.List;
 
 /**
  * Asks the id and instants of a new, empty CRAC: preventive and outage, an optional auto instant, curative ones
- * (separated by commas). OK creates it, staying open with the reason when OpenRAO refuses. A {@code Dialog} subclass
+ * (separated by commas). OK creates it, staying open with the reason when OpenRAO refuses. A {@code TabDialog} subclass
  * so that its test can reach its controls.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-final class NewCracDialog extends Dialog<Crac> {
+final class NewCracDialog extends TabDialog<Crac> {
 
     final TextField idField = new TextField();
     final TextField autoField = new TextField();
@@ -39,10 +38,8 @@ final class NewCracDialog extends Dialog<Crac> {
     final Label errorLabel = new Label();
     private Crac created;
 
-    NewCracDialog(Window owner, String defaultId, boolean replacing) {
-        initOwner(owner);
-        initModality(Modality.WINDOW_MODAL);
-        setTitle(Messages.get("crac.new.title"));
+    NewCracDialog(SceneModel sceneModel, String defaultId, boolean replacing) {
+        super(sceneModel, Messages.get("crac.new.title"));
         idField.setText(defaultId);
         autoField.setPromptText(Messages.get("crac.new.auto.prompt"));
         errorLabel.getStyleClass().add("alert-label");

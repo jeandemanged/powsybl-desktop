@@ -21,14 +21,16 @@ behavior questions are really questions about PowSyBl itself.
 
 ## Non-negotiable rules (details in `docs/ai/invariants.md`)
 
-- `MainModel` is the single shared state; views talk to each other only through it and through
-  `NavigationHistory` (via `SceneModel.navigate`/`record`). Per-network state goes in `NetworkStudy`, per-window state
-  in `SceneModel`.
+- `MainModel` is the single shared state; views talk to each other only through it and by opening
+  pages (`SceneModel.open`, with a route from `Routes`). Per-network state goes in `NetworkStudy`, per-tab state in
+  `SceneModel`.
+- The application works as a web browser (`docs/ai/windows.md`): whatever leads to a page is a link, and dialogs are shown
+  in their tab. Views never create a window.
 - Swappable controllers extend `AbstractDisposableController` and register model listeners through
   `listenerManager.listen(...)`, never `addListener` directly.
 - Never call slow PowSyBl APIs on the JavaFX Application Thread. Any background job reading or writing a loaded
   network is an `AbstractNetworkTask` run by a JavaFX `Service`; results are applied in `setOnSucceeded`.
-- Editors must respect the network busy lock (`MainModel.networkBusyProperty()`); add editor columns through
+- Editors must respect the network busy lock (`SceneModel.networkBusyProperty()`); add editor columns through
   `TableColumnSupport`. Creations and removals go through `NetworkChanges`.
 - Every UI string goes in both `i18n/messages.properties` and `i18n/messages_fr.properties`; every `FXMLLoader`
   gets `Messages.bundle()`.

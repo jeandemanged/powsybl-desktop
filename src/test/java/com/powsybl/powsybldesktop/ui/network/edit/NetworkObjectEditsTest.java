@@ -33,7 +33,7 @@ class NetworkObjectEditsTest extends AbstractCreationDialogTest {
     void areaWithTheCheckedVoltageLevels() {
         Network network = EurostagTutorialExample1Factory.create();
 
-        Area area = openAndConfirm(sceneModel -> NetworkObjectEdits.newArea(sceneModel, stage, network), network,
+        Area area = openAndConfirm(sceneModel -> NetworkObjectEdits.newArea(sceneModel, network), network,
                 dialogPane -> from(dialogPane).lookup((Node node) -> node instanceof CheckListView<?>).queryAs(CheckListView.class).getCheckModel().check(0));
 
         assertNotNull(area);
@@ -45,12 +45,12 @@ class NetworkObjectEditsTest extends AbstractCreationDialogTest {
     void overloadManagementSystemNeedsATripping() {
         Network network = EurostagTutorialExample1Factory.create();
 
-        assertNull(openAndConfirm(sceneModel -> NetworkObjectEdits.newOverloadManagementSystem(sceneModel, stage, network.getSubstation("P2")), network));
+        assertNull(openAndConfirm(sceneModel -> NetworkObjectEdits.newOverloadManagementSystem(sceneModel, network.getSubstation("P2")), network));
         assertEquals(0, network.getOverloadManagementSystemCount());
         // still open
         interact(() -> ((Button) lookup(".dialog-pane").queryAs(DialogPane.class).lookupButton(ButtonType.CANCEL)).fire());
 
-        OverloadManagementSystem system = openAndConfirm(sceneModel -> NetworkObjectEdits.newOverloadManagementSystem(sceneModel, stage,
+        OverloadManagementSystem system = openAndConfirm(sceneModel -> NetworkObjectEdits.newOverloadManagementSystem(sceneModel,
                         network.getSubstation("P2")), network,
                 dialogPane -> {
                     // P2's bus breaker voltage levels have no switch to trip

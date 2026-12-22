@@ -10,9 +10,6 @@ package com.powsybl.powsybldesktop.ui.network.tables;
 import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
-import com.powsybl.powsybldesktop.navigation.BusNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
 import javafx.fxml.FXML;
 
 import java.util.Optional;
@@ -54,10 +51,5 @@ public class BusesBusViewController extends AbstractBusesController {
     // no longer the same object as the table's
     public void goToBus(Bus bus) {
         goToItem(bus == null ? null : busById(bus.getId()));
-    }
-
-    @Override
-    NavigationEvent ownNavigationEvent(Bus bus) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_BUSES_BUS_VIEW, BusNavigationState.create(bus));
     }
 }

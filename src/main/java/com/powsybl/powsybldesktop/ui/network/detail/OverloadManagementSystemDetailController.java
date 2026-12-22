@@ -11,7 +11,7 @@ import com.powsybl.iidm.network.Container;
 import com.powsybl.iidm.network.OverloadManagementSystem;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailPart;
 import com.powsybl.powsybldesktop.ui.form.DetailTables;
@@ -64,8 +64,8 @@ public class OverloadManagementSystemDetailController extends AbstractEquipmentD
     }
 
     @Override
-    protected ContainerNavigationState.ContainerTab containerTab() {
-        return ContainerNavigationState.ContainerTab.SINGLE_LINE;
+    protected ContainerTab containerTab() {
+        return ContainerTab.SINGLE_LINE;
     }
 
     @Override

@@ -6,26 +6,23 @@ Each invariant is stated briefly; the linked document holds the detail. Change a
 
 State and communication
 1. `MainModel` (one instance per app, survives language reloads) is the only shared state. Views communicate only
-   through it and `NavigationHistory`; no static mutable state, event bus, or controller-to-controller references
+   through it and their tab's `SceneModel`; no static mutable state, event bus, or controller-to-controller references
    (except a parent controller driving its `fx:include`d children). [architecture](architecture.md#shared-state-mainmodel-networkstudy-scenemodel)
-2. Per-root-network state lives in `NetworkStudy` (`MainModel.getStudy(network)`); per-window state in `SceneModel`.
+2. Per-root-network state lives in `NetworkStudy` (`MainModel.getStudy(network)`); per-tab state, the network shown included, in
+   `SceneModel`.
 3. Creating or removing network objects goes through `NetworkChanges.apply`/`remove`, which fires the structure change
    and the update. Every other mutation from the UI is followed by `mainModel.setUpdate()` / `setUpdate(voltageLevel)`
    (table editors through `TableColumnSupport.onEditApplied`, detail views through `onEdit`).
    [editing](editing.md#editing-cells)
-4. Only `MainController` swaps the center view, in response to `NavigationHistory.currentEventProperty()`. There is a
-   single history, the main window's: views navigate through `SceneModel.navigate` / `record`, never through
-   `getNavigationHistory()` directly. A user-initiated change of the selected network goes through
-   `MainModel.confirmNetworkChange` (the history guard does it for navigation). [architecture](architecture.md#navigation)
+4. Whatever leads to a page is a link (`Links`, `WebClicks`) opening a route built by `Routes`, through `SceneModel`. Views
+   never load a page, use `NavigationHistory` directly, nor open a window. [windows](windows.md)
 
 Lifecycle
 5. Swappable controllers extend `AbstractDisposableController`; model listeners go through
    `listenerManager.listen(...)`; `dispose()` releases listeners, services and sub-controllers and calls
    `super.dispose()`. [architecture](architecture.md#controller-lifecycle)
-6. Every window other than the main window, the splash screen, modal dialogs and the memory window goes through
-   `ui/window/SeparateWindows`; never create a `Stage` for a view elsewhere, never raise a separate window from a focus
-   listener. Network-bound views close when the selection changes to another root network; windows stay open across
-   a language reload. [windows](windows.md)
+6. Only the shell creates a `Stage`. Forms, pickers, confirmations and errors are `TabDialog`s, blocking their tab only;
+   what only informs is a page. Nothing waits for a dialog. [windows](windows.md#dialogs)
 
 Threading
 7. No slow PowSyBl call on the FX thread. Background network reads/writes are `AbstractNetworkTask`s created in
@@ -78,26 +75,19 @@ Build
   `NetworkChanges`?
 - New strings in both bundles, keys sorted? FXML ids/handlers matching? Styling through `styles.css` classes, no inline style?
 - New SLD/NAD/GUI parameter field added to `ApplicationParametersJson`'s `Binder`? Form calls its `onChange` hook?
-- New navigation type handled in `NavigationEvent.describe()` and `MainController.onNavigationEvent` (or
-  `onNetworkObjectTableEvent`)?
+- New page registered in `Pages`, and titled in `Routes.describe`? Everything leading to it a link?
 - User-visible feature change reflected in `README.md`? Documented behavior change reflected in `docs/ai`?
 - New package added to a layer of `ArchitectureTest`? New logic outside `ui`, with plain JUnit tests?
 - Tests added/updated and `mvn clean install` (or affected tests + `mvn checkstyle:check@default`) run?
 
 ## Known inconsistencies (documented, not to be "fixed" silently)
 
-- **Navigation dispatch is a long `if/else` chain** in `MainController.onNavigationEvent` (plus
-  `onNetworkObjectTableEvent`), while `NavigationEvent.describe()` is an exhaustive `switch`. Both must be extended for
-  a new view; only the switch is compiler-checked.
 - **Table controllers have several shapes**: `AbstractEquipmentTableController` (and `AbstractBusesController`),
   `AbstractNetworkObjectTableController`, and the controllers extending `AbstractDisposableController` directly that
   re-implement parts (e.g. the busy-lock binding) - see [editing](editing.md#equipment-tables). Prefer the abstract base
   for a new flat equipment table.
 - **Model injection** differs per controller (`setSceneModel`, `setMainModel`, `setModels`, constructor) - see
   [architecture](architecture.md#controller-lifecycle).
-- **Dialogs**: modal dialogs are built in code (mostly static `show` helpers; `RemovalDialog.confirmThenRemove` and the
-  `ElementPickerDialog` subclass differ), secondary windows are FXML; there is no single dialog abstraction. Follow the form
-  matching your need (see ui-conventions).
 - **File I/O on the FX thread**: contingency list, limit scalings, sensitivity factors, CRAC export and parameters JSON
   import/export run synchronously in event handlers (small files), unlike network import/export and CRAC import
   (format detection parses the file, creation reads the network) which run in services. The CRAC export serializes

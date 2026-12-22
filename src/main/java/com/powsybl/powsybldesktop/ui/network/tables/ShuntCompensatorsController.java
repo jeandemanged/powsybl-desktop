@@ -14,9 +14,6 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.ShuntCompensator;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.ShuntCompensatorNavigationState;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
@@ -100,7 +97,7 @@ public class ShuntCompensatorsController extends AbstractEquipmentTableControlle
         TableColumnSupport.configureContainerColumn(voltageLevelColumn,
                 shuntCompensator -> Optional.of(shuntCompensator.getTerminal().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         TableColumnSupport.configureConnectedColumn(connectedColumn, ShuntCompensator::getTerminal, terminal -> mainModel.setUpdate(terminal.getVoltageLevel()));
         TableColumnSupport.configureComponentColumn(connectedComponentColumn,
                 shuntCompensator -> shuntCompensator.getTerminal().getBusView().getBus(), Bus::getConnectedComponent);
@@ -197,13 +194,8 @@ public class ShuntCompensatorsController extends AbstractEquipmentTableControlle
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(ShuntCompensator shuntCompensator) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_SHUNT_COMPENSATORS, ShuntCompensatorNavigationState.create(shuntCompensator));
-    }
-
-    @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return EditMenus.injectionItems(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), context,
+        return EditMenus.injectionItems(sceneModel, sceneModel.getNetwork(), context,
                 Injections.Kind.SHUNT_COMPENSATOR);
     }
 }

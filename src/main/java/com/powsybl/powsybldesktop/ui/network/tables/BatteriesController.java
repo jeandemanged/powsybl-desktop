@@ -14,9 +14,6 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.BatteryNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
@@ -97,7 +94,7 @@ public class BatteriesController extends AbstractEquipmentTableController<Batter
         TableColumnSupport.configureContainerColumn(voltageLevelColumn,
                 battery -> Optional.of(battery.getTerminal().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         TableColumnSupport.configureConnectedColumn(connectedColumn, Battery::getTerminal, terminal -> mainModel.setUpdate(terminal.getVoltageLevel()));
         TableColumnSupport.configureComponentColumn(connectedComponentColumn,
                 battery -> battery.getTerminal().getBusView().getBus(), Bus::getConnectedComponent);
@@ -199,13 +196,8 @@ public class BatteriesController extends AbstractEquipmentTableController<Batter
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(Battery battery) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_BATTERIES, BatteryNavigationState.create(battery));
-    }
-
-    @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return EditMenus.injectionItems(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), context,
+        return EditMenus.injectionItems(sceneModel, sceneModel.getNetwork(), context,
                 Injections.Kind.BATTERY);
     }
 }

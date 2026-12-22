@@ -11,7 +11,7 @@ import com.powsybl.iidm.network.Area;
 import com.powsybl.iidm.network.AreaBoundary;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.form.CreationForm;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
@@ -60,8 +60,8 @@ public class AreaDetailController extends AbstractEquipmentDetailController<Area
     }
 
     @Override
-    protected ContainerNavigationState.ContainerTab containerTab() {
-        return ContainerNavigationState.ContainerTab.SINGLE_LINE;
+    protected ContainerTab containerTab() {
+        return ContainerTab.SINGLE_LINE;
     }
 
     @Override
@@ -158,8 +158,8 @@ public class AreaDetailController extends AbstractEquipmentDetailController<Area
             ac.disableProperty().bind(editable.not());
             Button add = new Button(Messages.get("desktop.common.action.add"), new FontIcon("mdi2p-plus"));
             add.disableProperty().bind(editable.not());
-            add.setOnAction(_ -> TerminalPickerDialog.show(add.getScene().getWindow(), sceneModel)
-                    .ifPresent(terminal -> DetailForm.apply(add, () -> equipment.newAreaBoundary().setTerminal(terminal).setAc(ac.isSelected()).add(), onEdit())));
+            add.setOnAction(_ -> TerminalPickerDialog.show(sceneModel)
+                    .onResult(terminal -> DetailForm.apply(add, () -> equipment.newAreaBoundary().setTerminal(terminal).setAc(ac.isSelected()).add(), onEdit())));
             Button remove = button("desktop.common.action.remove", "mdi2d-delete", () -> {
                 AreaBoundary selected = table.getSelectionModel().getSelectedItem();
                 if (selected != null) {

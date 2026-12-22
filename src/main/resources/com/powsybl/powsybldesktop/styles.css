@@ -6,9 +6,9 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-/* The single application stylesheet: added to the main scene, to secondary windows' roots (MainController), to the
-   notification overlay (NotificationOverlay) and to the splash screen. Dialogs owned by the main window and popups
-   (tooltips, context menus) inherit it from their owner's scene. Prefer a style class here over inline setStyle(...)
+/* The single application stylesheet: added to every window's scene (BrowserWindow), to the
+   notification overlay (NotificationOverlay) and to the splash screen. Popups (tooltips, context menus) inherit it
+   from their owner's scene. Prefer a style class here over inline setStyle(...)
    or FXML style="...".
 
    The look itself comes from the AtlantaFX theme the user picks (AppTheme, set as the user agent stylesheet): colors
@@ -64,7 +64,7 @@
     -fx-padding: 4px 8px 4px 8px;
 }
 
-/* Dialogs as wide as their content (tables of the About and violations dialogs...): the themes cap them all at 600px,
+/* Dialogs as wide as their content (e.g. a table): the themes cap them all at 600px,
    kept for alerts only, so that their long messages wrap. -1 is Region.USE_COMPUTED_SIZE. */
 .dialog-pane {
     -fx-max-width: -1;
@@ -397,7 +397,7 @@
     -fx-text-fill: -color-fg-default;
 }
 
-/* Popup card shown over the main window's bottom-right corner. */
+/* Popup card shown over a window's bottom-right corner. */
 .notification-overlay {
     -fx-background-color: -color-bg-overlay;
     -fx-border-color: -color-border-default;
@@ -465,9 +465,31 @@
     -fx-font-weight: bold;
 }
 
-/* ===== Separate windows (SeparateWindows) ===== */
+/* ===== Browser windows (BrowserWindow) ===== */
 
-/* Follows the mouse while a main toolbar button is dragged, telling where its view will open. */
+.browser-tabs {
+    -fx-alignment: center-left;
+    /* always some room to move the window from, however many tabs */
+    -fx-padding: 0 48px 0 0;
+    -fx-background-color: -color-bg-subtle;
+}
+
+/* The themes' own hover color is this strip's background */
+.browser-tabs .button-icon:hover,
+.browser-tabs .button-icon:showing,
+.browser-tabs .tab-line > .root-container > .tabs > .tab:hover {
+    -fx-background-color: -color-border-default;
+}
+
+.browser-tabs .tab-line > .root-container > .tabs > .tab:selected:hover {
+    -fx-background-color: -color-tab-border-selected, -color-border-default;
+}
+
+.browser-tabs .tab-line > .root-container > .tabs > .tab > .tab-box > .close-button:hover {
+    -fx-background-color: -color-bg-default;
+}
+
+/* Follows the mouse while a link or a tab is dragged, telling where it will open. */
 .drag-to-open-hint {
     -fx-background-color: -color-bg-overlay;
     -fx-border-color: -color-accent-emphasis;
@@ -478,6 +500,11 @@
 }
 
 /* ===== Substations view (SubstationsController) ===== */
+
+/* the tree's toggle button lies there */
+.substations-tabs > .tab-header-area {
+    -fx-padding: 0 0 0 48px;
+}
 
 /* Catch-all tree group ("no area", "no substation", "no subnetwork"), as opposed to an actual area/subnetwork. */
 .substations-tree-group-placeholder {
@@ -493,7 +520,7 @@
     -fx-background-radius: 4px;
 }
 
-/* ===== Violations (violations-view.fxml, FlowViolationsDialog, OperationalLimitsPane) ===== */
+/* ===== Violations (violations-view.fxml, FlowViolationsController, OperationalLimitsPane) ===== */
 
 /* Loading bar (TableColumnSupport.LoadingBar), from 0 to 200 %: the part beyond the 100 % marker (mid-width) in the
    alert color, all green when not violated. */
@@ -550,7 +577,7 @@
     -fx-background-color: -color-fg-muted;
 }
 
-/* The violation an equipment's loading shows, in FlowViolationsDialog */
+/* The violation an equipment's loading shows, in FlowViolationsController */
 .table-row-cell.worst-violation .table-cell {
     -fx-font-weight: bold;
 }
@@ -679,4 +706,34 @@
 .splash-screen {
     -fx-background-color: white;
     -fx-padding: 20px;
+}
+
+/* A tab's dialogs, over its page (TabDialog, DialogLayer) */
+.tab-dialog-layer {
+    -fx-background-color: rgba(0, 0, 0, 0.35);
+    -fx-padding: 24px;
+}
+
+.tab-dialog {
+    -fx-background-color: -color-border-default, -color-bg-default;
+    -fx-background-insets: 0, 1px;
+    -fx-background-radius: 8px, 7px;
+    -fx-padding: 1px;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.4), 24px, 0, 0, 8px);
+}
+
+.tab-dialog-title {
+    -fx-font-size: 1.25em;
+    -fx-font-weight: bold;
+    -fx-padding: 14px 16px 0 16px;
+}
+
+.tab-dialog > .dialog-pane {
+    -fx-background-color: transparent;
+}
+
+/* A confirmation's or an error's text, centered on the theme's icon */
+.tab-dialog > .alert.dialog-pane > .content {
+    -fx-alignment: center-left;
+    -fx-padding: 14px;
 }

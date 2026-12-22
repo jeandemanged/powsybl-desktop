@@ -20,6 +20,8 @@ import com.powsybl.powsybldesktop.rao.RaoResultRows;
 import com.powsybl.powsybldesktop.rao.UsageRuleEdits;
 import com.powsybl.powsybldesktop.rao.UsageRuleEdits.Kind;
 import com.powsybl.powsybldesktop.rao.UsageRuleEdits.UsageRuleSpec;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Labels;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.collections.FXCollections;
@@ -28,12 +30,9 @@ import javafx.scene.Node;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
-import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import java.util.ArrayList;
@@ -46,12 +45,12 @@ import java.util.function.Function;
 /**
  * Asks a usage rule of a remedial action: its kind, its instant (see {@link UsageRuleEdits#instants}), and as the kind
  * needs the contingency, the CNEC (those at the instant or after it) or the country (the network's). OK checks it
- * ({@link UsageRuleEdits#check}), the dialog staying open with the reason when it is refused. A {@code Dialog} subclass so
+ * ({@link UsageRuleEdits#check}), the dialog staying open with the reason when it is refused. A {@code TabDialog} subclass so
  * that its test can reach its controls.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-final class UsageRuleDialog extends Dialog<UsageRuleSpec> {
+final class UsageRuleDialog extends TabDialog<UsageRuleSpec> {
 
     // a rule on a flow constraint in a country after any contingency: the contingency box's first item
     static final String ANY_CONTINGENCY = "";
@@ -70,12 +69,9 @@ final class UsageRuleDialog extends Dialog<UsageRuleSpec> {
     /**
      * @param stateName the name of a CNEC's state
      */
-    UsageRuleDialog(Window owner, Crac crac, Network network, Function<State, String> stateName) {
+    UsageRuleDialog(SceneModel sceneModel, Crac crac, Network network, Function<State, String> stateName) {
+        super(sceneModel, Messages.get("crac.usageRules.add.title"));
         this.crac = crac;
-        initOwner(owner);
-        initModality(Modality.WINDOW_MODAL);
-        setTitle(Messages.get("crac.usageRules.add.title"));
-        setResizable(true);
 
         kindChoiceBox.setConverter(converter(Kind::label));
         instantChoiceBox.setConverter(converter(instant -> Messages.get("crac.instant.item", instant.getId(),
@@ -169,9 +165,6 @@ final class UsageRuleDialog extends Dialog<UsageRuleSpec> {
         cnecRow.forEach(node -> node.setVisible(kind == Kind.ON_CONSTRAINT));
         countryRow.forEach(node -> node.setVisible(kind == Kind.ON_FLOW_CONSTRAINT_IN_COUNTRY));
         errorLabel.setVisible(false);
-        if (getDialogPane().getScene() != null && getDialogPane().getScene().getWindow() != null) {
-            getDialogPane().getScene().getWindow().sizeToScene();
-        }
     }
 
     // those at the instant or after it, the only ones OpenRAO accepts

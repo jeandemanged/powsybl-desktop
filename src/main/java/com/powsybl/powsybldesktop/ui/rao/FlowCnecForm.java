@@ -32,10 +32,8 @@ import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
  * The form of a flow CNEC of the CRAC view. A change replaces the CNEC by a new one ({@link CnecEdits#change}), refused
@@ -50,7 +48,7 @@ final class FlowCnecForm {
     private final Crac crac;
     private final Network network;
     private final Consumer<FlowCnec> onEdited;
-    private final Supplier<Optional<String>> branchPicker;
+    private final Consumer<Consumer<String>> branchPicker;
     private FlowCnec cnec;
     // the branch picked, not yet applied when the change is refused
     private String branchId;
@@ -78,10 +76,10 @@ final class FlowCnecForm {
 
     /**
      * @param stateName  the text of a state
-     * @param branchPicker the id of a branch picked to replace the CNEC's, if any
+     * @param branchPicker asks for a branch to replace the CNEC's, and gives its id
      */
     FlowCnecForm(Crac crac, Network network, FlowCnec cnec, Consumer<FlowCnec> onEdited, Function<StateRef, String> stateName,
-                 Supplier<Optional<String>> branchPicker) {
+                 Consumer<Consumer<String>> branchPicker) {
         this.crac = crac;
         this.network = network;
         this.cnec = cnec;
@@ -111,7 +109,7 @@ final class FlowCnecForm {
         stateChoiceBox.valueProperty().addListener((_, _, _) -> apply());
         optimizedCheckBox.selectedProperty().addListener((_, _, _) -> apply());
         monitoredCheckBox.selectedProperty().addListener((_, _, _) -> apply());
-        changeBranchButton.setOnAction(_ -> branchPicker.get().ifPresent(picked -> {
+        changeBranchButton.setOnAction(_ -> branchPicker.accept(picked -> {
             branchId = picked;
             apply();
         }));

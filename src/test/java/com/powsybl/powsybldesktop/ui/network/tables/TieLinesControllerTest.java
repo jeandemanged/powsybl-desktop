@@ -17,10 +17,8 @@ import com.powsybl.iidm.network.TopologyKind;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.BoundaryLineNavigationState;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
@@ -59,6 +57,7 @@ class TieLinesControllerTest extends AbstractHeadlessApplicationTest {
 
     private TieLinesController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -68,9 +67,10 @@ class TieLinesControllerTest extends AbstractHeadlessApplicationTest {
         controller = loader.getController();
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
-        controller.setSceneModel(SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root));
         stage.show();
@@ -140,9 +140,9 @@ class TieLinesControllerTest extends AbstractHeadlessApplicationTest {
         assertEquals(tieLine.getBoundaryLine2().getNameOrId(), link2.getText());
 
         interact(link1::fire);
-        NavigationEvent event = mainModel.getNavigationHistory().currentEventProperty().getValue();
-        assertEquals(NavigationType.NETWORK_TABLE_BOUNDARY_LINES, event.navigationType());
-        assertEquals(tieLine.getBoundaryLine1(), ((BoundaryLineNavigationState) event.state()).getBoundaryLine());
+        Route route = sceneModel.getHistory().currentRouteProperty().getValue();
+        assertEquals(Page.NETWORK_TABLE_BOUNDARY_LINES, mainModel.getRoutes().pageOf(route));
+        assertEquals(tieLine.getBoundaryLine1(), mainModel.getRoutes().selectedOf(route));
     }
 
     @Test
@@ -320,9 +320,9 @@ class TieLinesControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(link::fire);
 
-        NavigationEvent event = mainModel.getNavigationHistory().currentEventProperty().getValue();
-        assertEquals(NavigationType.SUBSTATIONS, event.navigationType());
-        assertEquals(voltageLevel1, ((ContainerNavigationState) event.state()).getContainer());
+        Route route = sceneModel.getHistory().currentRouteProperty().getValue();
+        assertEquals(Page.SUBSTATIONS, mainModel.getRoutes().pageOf(route));
+        assertEquals(voltageLevel1, mainModel.getRoutes().objectOf(route));
     }
 
     @Test
@@ -333,9 +333,9 @@ class TieLinesControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(link::fire);
 
-        NavigationEvent event = mainModel.getNavigationHistory().currentEventProperty().getValue();
-        assertEquals(NavigationType.SUBSTATIONS, event.navigationType());
-        assertEquals(substation1, ((ContainerNavigationState) event.state()).getContainer());
+        Route route = sceneModel.getHistory().currentRouteProperty().getValue();
+        assertEquals(Page.SUBSTATIONS, mainModel.getRoutes().pageOf(route));
+        assertEquals(substation1, mainModel.getRoutes().objectOf(route));
     }
 
     private static Network networkWithOneBoundaryLine(String networkId, String pairingKey) {
@@ -362,7 +362,7 @@ class TieLinesControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(() -> {
             mainModel.addNetwork(merged);
-            mainModel.setNetwork(subnetwork1);
+            sceneModel.setNetwork(subnetwork1);
         });
 
         assertTrue(controller.currentItems.contains(straddlingTieLine));

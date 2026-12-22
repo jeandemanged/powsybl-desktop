@@ -16,11 +16,8 @@ import com.powsybl.iidm.network.ThreeSides;
 import com.powsybl.iidm.network.TieLine;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.BoundaryLineNavigationState;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.TieLineNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
+import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
@@ -29,6 +26,7 @@ import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.network.detail.EquipmentDetails;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
 import com.powsybl.powsybldesktop.ui.network.search.SearchBoxController;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.violations.Loading;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -131,7 +129,7 @@ public class BoundaryLinesController extends AbstractEquipmentTableController<Bo
         TableColumnSupport.configureContainerColumn(voltageLevelColumn,
                 boundaryLine -> Optional.of(boundaryLine.getTerminal().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         pairingKeyColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getPairingKey()));
 
         tieLineColumn.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue()));
@@ -204,7 +202,7 @@ public class BoundaryLinesController extends AbstractEquipmentTableController<Bo
         TableColumnSupport.configureNullableDoubleColumn(vBoundaryColumn, boundaryLine -> boundaryLine.getBoundary().getV(), format(GuiParameters.Quantity.VOLTAGE));
         TableColumnSupport.configureNullableDoubleColumn(angleBoundaryColumn, boundaryLine -> boundaryLine.getBoundary().getAngle(), format(GuiParameters.Quantity.ANGLE));
         TableColumnSupport.configureLoadingColumn(loadingColumn, this::loading, this::guiParameters,
-                (window, boundaryLine) -> showFlowViolations(window, boundaryLine.getTieLine().<Identifiable<?>>map(t -> t).orElse(boundaryLine)));
+                (boundaryLine, target) -> openFlowViolations(boundaryLine.getTieLine().<Identifiable<?>>map(t -> t).orElse(boundaryLine), target));
 
         columnVisibilityToolbarController.configure(List.of(
                 ColumnVisibilityToolbarController.ColumnGroup.of("desktop.common.parameters", false,
@@ -237,18 +235,9 @@ public class BoundaryLinesController extends AbstractEquipmentTableController<Bo
     }
 
     private Hyperlink tieLineLink(TieLine tieLine, BoundaryLine item) {
-        Hyperlink link = new Hyperlink(tieLine.getNameOrId());
-        link.getStyleClass().add("container-link");
-        link.setOnAction(_ -> {
-            if (isEmbedded()) {
-                sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                        ContainerNavigationState.create(item.getTerminal().getVoltageLevel(), ContainerNavigationState.ContainerTab.TIE_LINES)));
-            } else {
-                sceneModel.record(ownNavigationEvent(item));
-                sceneModel.navigate(NavigationEvent.create(NavigationType.NETWORK_TABLE_TIE_LINES, TieLineNavigationState.create(tieLine)));
-            }
-        });
-        return link;
+        return Links.create(tieLine.getNameOrId(), target -> sceneModel.openFromRow(item, isEmbedded()
+                ? sceneModel.routes().container(item.getTerminal().getVoltageLevel(), ContainerTab.TIE_LINES)
+                : sceneModel.routes().table(Page.NETWORK_TABLE_TIE_LINES, tieLine), target));
     }
 
     @Override
@@ -301,13 +290,8 @@ public class BoundaryLinesController extends AbstractEquipmentTableController<Bo
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(BoundaryLine boundaryLine) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_BOUNDARY_LINES, BoundaryLineNavigationState.create(boundaryLine));
-    }
-
-    @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return EditMenus.injectionItems(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), context,
+        return EditMenus.injectionItems(sceneModel, sceneModel.getNetwork(), context,
                 Injections.Kind.BOUNDARY_LINE);
     }
 }

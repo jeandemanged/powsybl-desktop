@@ -13,8 +13,10 @@ import com.powsybl.powsybldesktop.network.edit.Removals;
 import com.powsybl.powsybldesktop.ui.form.RemovalDialog;
 import com.powsybl.powsybldesktop.ui.network.detail.EquipmentDetails;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import javafx.beans.binding.Bindings;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
@@ -28,11 +30,11 @@ import javafx.scene.control.TableView;
 import javafx.scene.control.ToolBar;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.VBox;
-import javafx.stage.Window;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -50,8 +52,12 @@ public final class TableEditActions {
      * @param creations the creation items of the table's kinds, built when shown; empty for a table that creates none
      */
     public static <T extends Identifiable<?>> void install(TableView<T> table, SceneModel sceneModel, Supplier<List<MenuItem>> creations) {
-        Supplier<Window> owner = () -> table.getScene().getWindow();
-        EditMenus.installContextMenu(table, () -> rowItems(table, sceneModel, owner, creations));
+        table.getSelectionModel().selectedItemProperty().addListener((_, _, selected) -> {
+            if (selected != null) {
+                sceneModel.selectRow(selected);
+            }
+        });
+        EditMenus.installContextMenu(table, () -> rowItems(table, sceneModel, creations));
 
         ToolBar toolBar = toolBar(table);
         if (toolBar == null) {
@@ -68,11 +74,11 @@ public final class TableEditActions {
         removeButton.setTooltip(new Tooltip(Messages.get("desktop.common.action.remove")));
         removeButton.disableProperty().bind(Bindings.createBooleanBinding(
                 () -> table.getSelectionModel().getSelectedItem() == null || !Removals.supports(table.getSelectionModel().getSelectedItem()),
-                table.getSelectionModel().selectedItemProperty()).or(sceneModel.getMainModel().networkBusyProperty()));
+                table.getSelectionModel().selectedItemProperty()).or(sceneModel.networkBusyProperty()));
         removeButton.setOnAction(_ -> {
             T selected = table.getSelectionModel().getSelectedItem();
             if (selected != null) {
-                RemovalDialog.confirmThenRemove(sceneModel.getMainModel(), owner.get(), selected);
+                RemovalDialog.confirmThenRemove(sceneModel, selected);
             }
         });
         buttons.add(removeButton);
@@ -94,14 +100,14 @@ public final class TableEditActions {
         return null;
     }
 
-    private static <T extends Identifiable<?>> List<MenuItem> rowItems(TableView<T> table, SceneModel sceneModel, Supplier<Window> owner,
+    private static <T extends Identifiable<?>> List<MenuItem> rowItems(TableView<T> table, SceneModel sceneModel,
                                                                       Supplier<List<MenuItem>> creations) {
         List<MenuItem> items = new ArrayList<>();
         T selected = table.getSelectionModel().getSelectedItem();
         if (selected != null && EquipmentDetails.supports(selected)) {
-            MenuItem details = new MenuItem(Messages.get("detail.open.tooltip"));
-            details.setOnAction(_ -> EquipmentDetails.open(sceneModel, selected));
-            items.add(details);
+            Consumer<OpenTarget> open = target -> EquipmentDetails.openFromRow(sceneModel, selected, target);
+            items.add(Links.menuItem(Messages.get("detail.open.tooltip"), open));
+            items.addAll(Links.menuItems(open));
         }
         List<MenuItem> created = disabledIfBusy(sceneModel, creations.get());
         // named by kind, as in a "New" submenu: loose here, they say what they do
@@ -114,7 +120,7 @@ public final class TableEditActions {
         }
         if (selected != null) {
             Network network = selected.getParentNetwork();
-            List<MenuItem> edits = EditMenus.items(sceneModel, owner, network, selected);
+            List<MenuItem> edits = EditMenus.items(sceneModel, network, selected);
             if (!items.isEmpty() && !edits.isEmpty()) {
                 items.add(new SeparatorMenuItem());
             }
@@ -124,7 +130,7 @@ public final class TableEditActions {
     }
 
     private static List<MenuItem> disabledIfBusy(SceneModel sceneModel, List<MenuItem> items) {
-        boolean busy = sceneModel.getMainModel().networkBusyProperty().get();
+        boolean busy = sceneModel.networkBusyProperty().get();
         if (busy) {
             items.forEach(item -> item.setDisable(true));
         }

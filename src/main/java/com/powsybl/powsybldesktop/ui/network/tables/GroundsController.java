@@ -13,9 +13,6 @@ import com.powsybl.iidm.network.Ground;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.GroundNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
@@ -66,7 +63,7 @@ public class GroundsController extends AbstractEquipmentTableController<Ground> 
         TableColumnSupport.configureContainerColumn(voltageLevelColumn,
                 ground -> Optional.of(ground.getTerminal().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         TableColumnSupport.configureConnectedColumn(connectedColumn, Ground::getTerminal, terminal -> mainModel.setUpdate(terminal.getVoltageLevel()));
         TableColumnSupport.configureComponentColumn(connectedComponentColumn,
                 ground -> ground.getTerminal().getBusView().getBus(), Bus::getConnectedComponent);
@@ -122,13 +119,8 @@ public class GroundsController extends AbstractEquipmentTableController<Ground> 
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(Ground ground) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_GROUNDS, GroundNavigationState.create(ground));
-    }
-
-    @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return EditMenus.injectionItems(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), context,
+        return EditMenus.injectionItems(sceneModel, sceneModel.getNetwork(), context,
                 Injections.Kind.GROUND);
     }
 }

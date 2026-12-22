@@ -39,8 +39,7 @@ when one looks wrong, snapshot it rather than reason from the source (see
   `DiagramPaneController.rasterize` has the page draw the whole SVG on a canvas at 2x its pixel size (longest side
   capped at 8192 px by scaling down, never cropping) and hand back `toDataURL` through a bridge object. It is
   asynchronous, and failures are notified through `UnexpectedErrors`.
-- `…/ui/network/ContainerDiagram.java` is a container's diagram, used by the substations view's tabs and by separate
-  windows: its `renderService` is a latest-wins `Service` (see [threading.md](threading.md#canonical-patterns)), it
+- `…/ui/network/ContainerDiagram.java` is a container's diagram, used by the substations view's tabs: its `renderService` is a latest-wins `Service` (see [threading.md](threading.md#canonical-patterns)), it
   copies the GUI decimals into each render's parameters copy (see
   [domain-and-persistence.md](domain-and-persistence.md#parameters)), and it answers the SLD's clicks and context
   menus (switch clicks are refused while the network is busy).
@@ -60,8 +59,7 @@ when one looks wrong, snapshot it rather than reason from the source (see
   right-clicked element to the first id `ContainerDiagram` resolves; a label is HTML in a `foreignObject` carrying the
   label's id. Edges get a wider transparent copy of each `nad-edge-path` to catch the pointer, like busbars in
   `sld.js` (in its `diagramInjected`), and the unfilled winding and injection circles `pointer-events: visible` so
-  that their inside is hit. Centering on a voltage level navigates the main window (recording the current area diagram first, so Back
-  returns to it) or, in a separate window, retargets that diagram, as following a feeder does in the SLD.
+  that their inside is hit. Centering on a voltage level, like following a feeder in the SLD, opens its page: an entry of the history.
 - NAD clicks (`ContainerDiagram.areaClickAction`, also deciding the pointer cursor like `sld.js`'s `clickAction`): a
   voltage level other than the shown one centers on it; a branch drawn as a half line (`DiagramRender.hiddenEndIds`,
   from the edge metadata's invisible side) centers on the voltage level beyond the depth it leads to, which wins over
@@ -78,7 +76,7 @@ when one looks wrong, snapshot it rather than reason from the source (see
 - `ContainerDiagram.highlight(container, equipment)` outlines equipment in green for 4 s, fading out over the last
   one: right away if that container's diagram is shown and rendered, else at its next render (any render drops a
   pending highlight). Used for the substations view's search matches, and when following a feeder to its other end's
-  voltage level (click or **Go to**, main or separate window), where the same equipment's feeder is outlined so the
+  voltage level (click or **Go to**), where the same equipment's feeder is outlined so the
   user sees where they come from. Nodes are found in the `GraphMetadata`, then `sld.js`'s `highlightNodes` outlines
   them by SVG id. Ids drawn differently from the equipment: a converter station's node has its HVDC line's equipment
   id (matched by `getUnescapedId`, only set for those), a paired boundary line is drawn as its tie line, a bus view bus
@@ -94,8 +92,8 @@ when one looks wrong, snapshot it rather than reason from the source (see
   rebuild takes over 300 ms (`loadingPaneDelay`), so quick refreshes don't flash it.
 - Hover and clicks are hit-tested in Java (`MapNetworkData.hitTest`): a few pixels of tolerance around substation
   markers and line strokes, substations winning over lines.
-- The map shows the selected network's root network with all its subnetworks, in any window (see
-  [windows.md](windows.md#network-binding)).
+- The map shows the root network of its tab's network, with all its subnetworks (see
+  [windows.md](windows.md#tabs-and-networks)).
 - Limit violations are warning bubbles drawn in the same tiles, on top, from `MapNetworkData.violationMarkers`, built
   with the snapshot from the study's cached `NetworkViolations` (base case) and its last `SecurityAnalysisResult`
   (post-contingency, converted like the Security Analysis Results view does, skipping failed states; see

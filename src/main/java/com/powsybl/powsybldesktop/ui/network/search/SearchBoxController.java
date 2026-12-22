@@ -10,7 +10,6 @@ package com.powsybl.powsybldesktop.ui.network.search;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.core.NetworkStudy;
 import com.powsybl.powsybldesktop.core.UnexpectedErrors;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.search.NetworkSearchIndex;
@@ -42,7 +41,7 @@ import java.util.stream.IntStream;
  * buttons. Disabled with an "indexing" status while the bound network's index is still being built (see
  * {@link MainModel#searchIndexStateProperty()}), and re-runs whatever query is currently active whenever
  * {@link MainModel#updateProperty()} fires - the index's bus entries are refreshed in place by
- * {@code MainController} on every such change, which a query in progress would otherwise not notice since it
+ * {@code NetworkJobs} on every such change, which a query in progress would otherwise not notice since it
  * doesn't affect {@link MainModel#searchIndexStateProperty()}. Such a refresh keeps the current match and doesn't
  * reveal it again. When a query has no precise match, {@link NetworkSearchIndex}
  * falls back to fuzzy/typo-tolerant matching and flags the result {@link NetworkSearchIndex.Result#approximate()};
@@ -72,7 +71,7 @@ public class SearchBoxController {
     private final PauseTransition searchDebounce = new PauseTransition(SEARCH_DEBOUNCE);
     private final SearchService searchService = new SearchService();
     private final ChangeListener<NetworkSearchIndex.State> indexStateListener = (_, _, _) -> updateIndexState();
-    // the cached index is mutated in place by NetworkSearchIndex.refreshBuses() (see MainController) after a
+    // the cached index is mutated in place by NetworkSearchIndex.refreshBuses() (see NetworkIndexing) after a
     // topology change, which doesn't touch searchIndexStateProperty (it stays READY throughout) - so a query
     // currently in progress needs its own nudge to pick up buses added/removed/invalidated by that change
     private final ChangeListener<Instant> updateListener = (_, _, _) -> refreshIfSearching();
@@ -111,24 +110,22 @@ public class SearchBoxController {
     }
 
     /**
-     * @param sceneModel      its network, read fresh on each search, is searched via its shared index: a separate
-     *                        window's, not the main window's selected one
+     * @param sceneModel      its network, read fresh on each search, is searched via its shared index
      * @param kinds           the equipment kinds this view can match (substations/voltage levels should normally
      *                        stay included so a container match can still be revealed)
      * @param onMatchSelected called with the current match whenever it changes (initial search, previous, next)
      */
     public void bind(SceneModel sceneModel, Set<NetworkSearch.Kind> kinds, Consumer<Identifiable<?>> onMatchSelected) {
-        MainModel mainModel = sceneModel.getMainModel();
-        this.sceneModel = sceneModel;
-        if (this.mainModel != null) {
-            this.mainModel.searchIndexStateProperty().removeListener(indexStateListener);
-            this.mainModel.updateProperty().removeListener(updateListener);
+        if (this.sceneModel != null) {
+            this.sceneModel.searchIndexStateProperty().removeListener(indexStateListener);
+            mainModel.updateProperty().removeListener(updateListener);
         }
-        this.mainModel = mainModel;
+        this.sceneModel = sceneModel;
+        this.mainModel = sceneModel.getMainModel();
         this.kinds = kinds;
         this.onMatchSelected = onMatchSelected;
         searchField.setPromptText(Messages.get("network.search.prompt", promptKindsLabel(kinds)));
-        mainModel.searchIndexStateProperty().addListener(indexStateListener);
+        sceneModel.searchIndexStateProperty().addListener(indexStateListener);
         mainModel.updateProperty().addListener(updateListener);
         updateIndexState();
     }
@@ -197,20 +194,13 @@ public class SearchBoxController {
         searchDebounce.stop();
         searchService.cancel();
         if (mainModel != null) {
-            mainModel.searchIndexStateProperty().removeListener(indexStateListener);
+            sceneModel.searchIndexStateProperty().removeListener(indexStateListener);
             mainModel.updateProperty().removeListener(updateListener);
         }
     }
 
-    // the index state is the selected network's: a separate window showing another network (of the same root
-    // network, see SceneModel) has its index from when it was selected, built or still building
     private boolean isIndexBuilding() {
-        Network network = sceneModel.getNetwork();
-        if (network == null || network == mainModel.getNetwork()) {
-            return mainModel.searchIndexStateProperty().getValue() == NetworkSearchIndex.State.BUILDING;
-        }
-        NetworkStudy study = mainModel.getStudy(network);
-        return study.getSearchIndex(network) == null && study.isSearchIndexBuilding(network);
+        return sceneModel.searchIndexStateProperty().getValue() == NetworkSearchIndex.State.BUILDING;
     }
 
     private void updateIndexState() {

@@ -20,9 +20,6 @@ import com.powsybl.iidm.network.ThreeWindingsTransformer;
 import com.powsybl.iidm.network.TwoWindingsTransformer;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.TransformerNavigationState;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
@@ -158,7 +155,7 @@ public class TransformersController extends AbstractEquipmentTableController<Ide
 
         TableColumnSupport.configureContainerColumn(substationColumn, TransformersController::substationOf, this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
 
         TableColumnSupport.configureMultiSidedContainerColumn(voltageLevelColumn,
                 transformer -> terminalsOf(transformer).stream().<Container<?>>map(Terminal::getVoltageLevel).toList(), this::containerCell);
@@ -212,7 +209,7 @@ public class TransformersController extends AbstractEquipmentTableController<Ide
                 transformer -> terminalsOf(transformer).stream().map(Terminal::getQ).toList(), format(GuiParameters.Quantity.POWER));
         TableColumnSupport.configureMultiSidedDoubleColumn(iColumn,
                 transformer -> terminalsOf(transformer).stream().map(Terminal::getI).toList(), format(GuiParameters.Quantity.CURRENT));
-        TableColumnSupport.configureLoadingColumn(loadingColumn, this::loading, this::guiParameters, this::showFlowViolations);
+        TableColumnSupport.configureLoadingColumn(loadingColumn, this::loading, this::guiParameters, this::openFlowViolations);
 
         columnVisibilityToolbarController.configure(List.of(
                 ColumnVisibilityToolbarController.ColumnGroup.of("desktop.common.parameters", false,
@@ -495,18 +492,13 @@ public class TransformersController extends AbstractEquipmentTableController<Ide
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(Identifiable<?> transformer) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_TRANSFORMERS, TransformerNavigationState.create(transformer));
-    }
-
-    @Override
     protected List<MenuItem> creationItems(Container<?> context) {
         Substation substation = switch (context) {
             case Substation s -> s;
             case VoltageLevel voltageLevel -> voltageLevel.getNullableSubstation();
             case null, default -> null;
         };
-        return EditMenus.transformerItems(sceneModel, () -> tableView().getScene().getWindow(), substation,
+        return EditMenus.transformerItems(sceneModel, substation,
                 context instanceof VoltageLevel voltageLevel ? voltageLevel : null, null);
     }
 }

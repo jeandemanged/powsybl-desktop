@@ -9,7 +9,7 @@ package com.powsybl.powsybldesktop.ui.network.detail;
 
 import com.powsybl.iidm.network.Battery;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
@@ -33,8 +33,8 @@ public class BatteryDetailController extends AbstractEquipmentDetailController<B
     }
 
     @Override
-    protected ContainerNavigationState.ContainerTab containerTab() {
-        return ContainerNavigationState.ContainerTab.BATTERIES;
+    protected ContainerTab containerTab() {
+        return ContainerTab.BATTERIES;
     }
 
     @Override

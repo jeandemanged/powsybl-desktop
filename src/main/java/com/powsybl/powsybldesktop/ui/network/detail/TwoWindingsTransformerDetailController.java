@@ -9,7 +9,7 @@ package com.powsybl.powsybldesktop.ui.network.detail;
 
 import com.powsybl.iidm.network.TwoWindingsTransformer;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailSections;
@@ -32,8 +32,8 @@ public class TwoWindingsTransformerDetailController extends AbstractEquipmentDet
     }
 
     @Override
-    protected ContainerNavigationState.ContainerTab containerTab() {
-        return ContainerNavigationState.ContainerTab.TRANSFORMERS;
+    protected ContainerTab containerTab() {
+        return ContainerTab.TRANSFORMERS;
     }
 
     @Override

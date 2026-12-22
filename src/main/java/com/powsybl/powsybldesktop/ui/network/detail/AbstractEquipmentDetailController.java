@@ -17,10 +17,9 @@ import com.powsybl.iidm.network.ReactiveLimitsHolder;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.core.MainModel;
+import com.powsybl.powsybldesktop.core.ObjectRenaming;
 import com.powsybl.powsybldesktop.limitscaling.LimitScalings;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.network.edit.Removals;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
@@ -28,6 +27,7 @@ import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailPart;
 import com.powsybl.powsybldesktop.ui.form.RemovalDialog;
 import com.powsybl.powsybldesktop.ui.network.limits.OperationalLimitsPane;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
 import com.powsybl.powsybldesktop.utils.Labels;
@@ -37,7 +37,6 @@ import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
@@ -61,7 +60,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Detail view of one equipment, non-modal (see {@link EquipmentDetails}), one subclass per equipment type, all on
+ * Detail page of one equipment (see {@link EquipmentDetails}), one subclass per equipment type, all on
  * {@code equipment-detail-view.fxml}. This base builds what every type shares: the title and substation and voltage
  * level links, the main tab's form starting with the general section (id, editable, name, fictitious, equivalent,
  * country, subnetwork), the extensions, properties
@@ -146,7 +145,7 @@ public abstract class AbstractEquipmentDetailController<T extends Identifiable<T
     /**
      * The substations view tab listing this type, where the header's links select the equipment, or a diagram tab.
      */
-    protected abstract ContainerNavigationState.ContainerTab containerTab();
+    protected abstract ContainerTab containerTab();
 
     /**
      * Adds the type's rows to the main form, after the general section's id, name and fictitious rows.
@@ -192,7 +191,7 @@ public abstract class AbstractEquipmentDetailController<T extends Identifiable<T
         this.sceneModel = Objects.requireNonNull(sceneModel);
         mainModel = sceneModel.getMainModel();
         // not while a background job uses the network (see MainModel.markBusy)
-        editable = mainModel.networkBusyProperty().not();
+        editable = sceneModel.networkBusyProperty().not();
 
         form = register(newForm());
         form.section("detail.section.general")
@@ -235,26 +234,23 @@ public abstract class AbstractEquipmentDetailController<T extends Identifiable<T
         VBox.setVgrow(aliasesPane, Priority.ALWAYS);
         propertiesBox.getChildren().setAll(propertiesPane, aliasesPane);
 
-        ContainerNavigationState.ContainerTab tab = containerTab();
+        ContainerTab tab = containerTab();
         Container<?> previous = null;
         for (Container<?> container : linkedContainers()) {
             if (previous instanceof Substation && container instanceof VoltageLevel voltageLevel && voltageLevel.getNullableSubstation() == previous) {
                 linksBox.getChildren().add(new Label("›"));
             }
             previous = container;
-            Hyperlink link = new Hyperlink(container.getNameOrId());
-            link.getStyleClass().add("container-link");
             // a diagram tab selects no row
-            link.setOnAction(_ -> sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                    ContainerNavigationState.create(container, tab, tab == ContainerNavigationState.ContainerTab.SINGLE_LINE ? null : equipment))));
-            linksBox.getChildren().add(link);
+            linksBox.getChildren().add(Links.create(container.getNameOrId(), target -> sceneModel.open(
+                    sceneModel.routes().container(container, tab, tab == ContainerTab.SINGLE_LINE ? null : equipment), target)));
         }
         if (Removals.supports(equipment)) {
             Region spacer = new Region();
             HBox.setHgrow(spacer, Priority.ALWAYS);
             Button removeButton = new Button(Messages.get("desktop.common.action.remove"), new FontIcon("mdi2d-delete"));
             removeButton.disableProperty().bind(editable.not());
-            removeButton.setOnAction(_ -> RemovalDialog.confirmThenRemove(mainModel, removeButton.getScene().getWindow(), equipment));
+            removeButton.setOnAction(_ -> RemovalDialog.confirmThenRemove(sceneModel, equipment));
             linksBox.getChildren().addAll(spacer, removeButton);
         }
 
@@ -363,13 +359,13 @@ public abstract class AbstractEquipmentDetailController<T extends Identifiable<T
     }
 
     /**
-     * IIDM checks the id is new; the separate window's tab is re-keyed to it.
+     * IIDM checks the id is new; the tabs' routes to the equipment follow.
      */
     private void setId(String id) {
         String oldId = equipment.getId();
         equipment.setId(id);
         updateSearchIndexes(oldId);
-        sceneModel.getDetailWindows().ifPresent(windows -> windows.retarget(this, EquipmentDetails.key(equipment)));
+        mainModel.setObjectRenamed(new ObjectRenaming(equipment.getNetwork(), oldId, id));
     }
 
     private void setName(String name) {

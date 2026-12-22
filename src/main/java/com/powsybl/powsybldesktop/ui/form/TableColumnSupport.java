@@ -16,7 +16,9 @@ import com.powsybl.iidm.network.TapChanger;
 import com.powsybl.iidm.network.Terminal;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.controls.CopyButtons;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.utils.Messages;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import com.powsybl.powsybldesktop.violations.Loading;
 import com.powsybl.powsybldesktop.violations.ViolationTexts;
 import com.powsybl.powsybldesktop.violations.VoltageRange;
@@ -40,7 +42,6 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Polygon;
-import javafx.stage.Window;
 import javafx.util.Callback;
 import javafx.util.Duration;
 import javafx.util.StringConverter;
@@ -325,35 +326,36 @@ public final class TableColumnSupport {
     }
 
     // Shared by the Lines/TieLines/Transformers/BoundaryLines "Loading" columns, the Violations view and
-    // FlowViolationsDialog: the loading (percentage of the permanent limit) as a LoadingBar, orange/red when violated,
-    // green otherwise, with the violation's acceptable duration in minutes, plus an info button opening onInfoClick if
+    // flow violations page: the loading (percentage of the permanent limit) as a LoadingBar, orange/red when violated,
+    // green otherwise, with the violation's acceptable duration in minutes, plus an info button, a link to openDetails, if
     // not null. Sorts most severe first.
     public static <S> void configureLoadingColumn(TableColumn<S, Loading> column, Function<S, Loading> loadingGetter,
-                                           Supplier<GuiParameters> guiParameters, BiConsumer<Window, S> onInfoClick) {
+                                           Supplier<GuiParameters> guiParameters, BiConsumer<S, OpenTarget> openDetails) {
         column.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(loadingGetter.apply(cellData.getValue())));
-        column.setCellFactory(_ -> new LoadingTableCell<>(guiParameters, onInfoClick));
+        column.setCellFactory(_ -> new LoadingTableCell<>(guiParameters, openDetails));
         column.setComparator(missingLast(column, Objects::isNull));
     }
 
     private static final class LoadingTableCell<S> extends TableCell<S, Loading> {
         private final Supplier<GuiParameters> guiParameters;
         private final LoadingBar bar = new LoadingBar();
+        // a window: one per cell, not per item shown
+        private final Tooltip tooltip = new Tooltip();
         private final Label label = new Label();
         private final HBox box = new HBox(6);
 
-        LoadingTableCell(Supplier<GuiParameters> guiParameters, BiConsumer<Window, S> onInfoClick) {
+        LoadingTableCell(Supplier<GuiParameters> guiParameters, BiConsumer<S, OpenTarget> openDetails) {
             this.guiParameters = guiParameters;
             box.setAlignment(Pos.CENTER_LEFT);
-            if (onInfoClick != null) {
+            if (openDetails != null) {
                 Button infoButton = new Button();
                 infoButton.setGraphic(new FontIcon("mdi2i-information-outline"));
                 infoButton.getStyleClass().add("icon-button");
                 infoButton.setTooltip(new Tooltip(Messages.get("violations.details")));
-                // a read-only popup: unlike configureInfoButtonColumn's, not disabled while the network is busy
-                infoButton.setOnAction(_ -> {
+                Links.install(infoButton, target -> {
                     S row = getTableRow() == null ? null : getTableRow().getItem();
                     if (row != null) {
-                        onInfoClick.accept(infoButton.getScene().getWindow(), row);
+                        openDetails.accept(row, target);
                     }
                 });
                 box.getChildren().add(infoButton);
@@ -370,7 +372,8 @@ public final class TableColumnSupport {
             } else {
                 bar.setLoading(loading.percent(), loading.isViolated());
                 label.setText(loadingText(loading, guiParameters.get()));
-                setTooltip(loading.isViolated() ? new Tooltip(ViolationTexts.flowViolationText(loading.violation())) : null);
+                tooltip.setText(loading.isViolated() ? ViolationTexts.flowViolationText(loading.violation()) : null);
+                setTooltip(loading.isViolated() ? tooltip : null);
                 setGraphic(box);
             }
         }
@@ -469,6 +472,7 @@ public final class TableColumnSupport {
     }
 
     private static final class VoltageRangeTableCell<S> extends TableCell<S, VoltageRange> {
+        private final Tooltip tooltip = new Tooltip();
         private final Supplier<GuiParameters> guiParameters;
         private final VoltageBar bar = new VoltageBar();
         private final Label label = new Label();
@@ -489,7 +493,8 @@ public final class TableColumnSupport {
                 bar.setRange(range);
                 label.setText(guiParameters.get().format(GuiParameters.Quantity.PERCENTAGE, range.percentOfNominal()) + " %");
                 setGraphic(box);
-                setTooltip(new Tooltip(voltageRangeTooltip(range, guiParameters.get())));
+                tooltip.setText(voltageRangeTooltip(range, guiParameters.get()));
+                setTooltip(tooltip);
             }
         }
     }
@@ -907,8 +912,8 @@ public final class TableColumnSupport {
 
     // The name of an equipment with a detail view, after an info button opening it and a button copying its id (its
     // name from the button's menu). Unlike editing controls, the buttons stay enabled while the network is busy: the
-    // (non-modal) detail view has its own busy lock.
-    public static <S extends Identifiable<?>> void configureDetailNameColumn(TableColumn<S, String> column, Consumer<S> onDetail) {
+    // detail view has its own busy lock.
+    public static <S extends Identifiable<?>> void configureDetailNameColumn(TableColumn<S, String> column, BiConsumer<S, OpenTarget> onDetail) {
         column.setCellFactory(_ -> new NameTableCell<>(onDetail));
     }
 
@@ -925,12 +930,12 @@ public final class TableColumnSupport {
 
     // The info button opening a detail view and the button copying the id (the name from its menu), before content
     // (e.g. a container link), for name columns whose cells aren't plain text (see configureDetailNameColumn).
-    public static HBox withDetailAndCopyButtons(Node content, Identifiable<?> item, Runnable onDetail) {
+    public static HBox withDetailAndCopyButtons(Node content, Identifiable<?> item, Consumer<OpenTarget> onDetail) {
         return buttonsBox(content, () -> item, onDetail);
     }
 
     // onDetail null: no info button
-    private static HBox buttonsBox(Node content, Supplier<? extends Identifiable<?>> item, Runnable onDetail) {
+    private static HBox buttonsBox(Node content, Supplier<? extends Identifiable<?>> item, Consumer<OpenTarget> onDetail) {
         HBox box = new HBox(4);
         if (onDetail != null) {
             box.getChildren().add(detailButton(onDetail));
@@ -940,13 +945,13 @@ public final class TableColumnSupport {
         return box;
     }
 
-    private static Button detailButton(Runnable onDetail) {
+    private static Button detailButton(Consumer<OpenTarget> onDetail) {
         Button infoButton = new Button();
         infoButton.setGraphic(new FontIcon("mdi2i-information-outline"));
         // tells EditLockTest this button opens a view, not an editing dialog
         infoButton.getStyleClass().addAll("icon-button", CopyButtons.NON_EDITING_BUTTON);
         infoButton.setTooltip(new Tooltip(Messages.get("detail.open.tooltip")));
-        infoButton.setOnAction(_ -> onDetail.run());
+        Links.install(infoButton, onDetail);
         return infoButton;
     }
 
@@ -954,11 +959,11 @@ public final class TableColumnSupport {
         private final Label label = new Label();
         private final HBox box;
 
-        NameTableCell(Consumer<S> onDetail) {
+        NameTableCell(BiConsumer<S, OpenTarget> onDetail) {
             Supplier<S> item = () -> getTableRow() == null ? null : getTableRow().getItem();
-            box = buttonsBox(label, item, onDetail == null ? null : () -> {
+            box = buttonsBox(label, item, onDetail == null ? null : target -> {
                 if (item.get() != null) {
-                    onDetail.accept(item.get());
+                    onDetail.accept(item.get(), target);
                 }
             });
         }

@@ -14,11 +14,9 @@ import com.powsybl.iidm.network.TopologyKind;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.network.regulation.VoltageRegulation;
 import com.powsybl.iidm.network.regulation.VoltageRegulationHolder;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.geometry.Pos;
@@ -192,18 +190,16 @@ public final class DetailSections {
     public static void terminalRow(DetailForm form, String labelKey, SceneModel sceneModel, Supplier<Terminal> getter,
                                    Consumer<Terminal> setter) {
         Label localLabel = new Label(Messages.get("detail.voltageRegulation.local"));
-        Hyperlink link = new Hyperlink();
-        link.getStyleClass().add("container-link");
-        link.setOnAction(_ -> {
+        Hyperlink link = Links.create(null, target -> {
             Terminal terminal = getter.get();
             if (terminal != null) {
-                sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(terminal.getVoltageLevel())));
+                sceneModel.open(sceneModel.routes().container(terminal.getVoltageLevel()), target);
             }
         });
         Button pickButton = iconButton("mdi2p-pencil", "detail.voltageRegulation.pickTerminal");
         pickButton.disableProperty().bind(form.editableProperty().not());
-        pickButton.setOnAction(_ -> TerminalPickerDialog.show(pickButton.getScene().getWindow(), sceneModel)
-                .ifPresent(terminal -> form.apply(pickButton, () -> setter.accept(terminal))));
+        pickButton.setOnAction(_ -> TerminalPickerDialog.show(sceneModel)
+                .onResult(terminal -> form.apply(pickButton, () -> setter.accept(terminal))));
         Button localButton = iconButton("mdi2m-map-marker-off-outline", "detail.voltageRegulation.setLocal");
         localButton.disableProperty().bind(form.editableProperty().not());
         localButton.setOnAction(_ -> form.apply(localButton, () -> setter.accept(null)));

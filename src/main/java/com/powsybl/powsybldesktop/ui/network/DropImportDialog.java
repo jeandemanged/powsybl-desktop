@@ -10,6 +10,8 @@ package com.powsybl.powsybldesktop.ui.network;
 import com.powsybl.iidm.network.Importer;
 import com.powsybl.powsybldesktop.ui.network.NetworksController.DroppedPath;
 import com.powsybl.powsybldesktop.ui.network.NetworksController.ImportChoice;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
@@ -18,15 +20,13 @@ import javafx.scene.Node;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
-import javafx.stage.Modality;
-import javafx.stage.Window;
+import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.nio.file.Files;
@@ -36,7 +36,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Modal popup shown when dropped files or folders can't all be imported without asking: lists each of them with the
+ * Dialog shown when dropped files or folders can't all be imported without asking: lists each of them with the
  * format it will be imported as, a format choice when several formats recognize it, or that it will be skipped.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
@@ -46,8 +46,8 @@ final class DropImportDialog {
     private DropImportDialog() {
     }
 
-    /** @return the files or folders to import, in drop order, or empty if the user cancelled */
-    static Optional<List<ImportChoice>> show(Window owner, List<DroppedPath> dropped) {
+    /** The result is the files or folders to import, in drop order. */
+    static TabDialog<List<ImportChoice>> show(SceneModel sceneModel, List<DroppedPath> dropped) {
         GridPane grid = new GridPane();
         grid.setHgap(12);
         grid.setVgap(8);
@@ -90,13 +90,8 @@ final class DropImportDialog {
         scrollPane.setPrefViewportWidth(520);
 
         ButtonType importButton = new ButtonType(Messages.get("desktop.common.action.import"), ButtonBar.ButtonData.OK_DONE);
-        Dialog<List<ImportChoice>> dialog = new Dialog<>();
-        dialog.initOwner(owner);
-        dialog.initModality(Modality.WINDOW_MODAL);
-        dialog.setResizable(true);
-        dialog.setTitle(Messages.get("networks.drop.dialog.title"));
-        dialog.setHeaderText(Messages.get("networks.drop.dialog.header"));
-        dialog.getDialogPane().setContent(scrollPane);
+        TabDialog<List<ImportChoice>> dialog = new TabDialog<>(sceneModel, Messages.get("networks.drop.dialog.title"));
+        dialog.getDialogPane().setContent(new VBox(8, new Label(Messages.get("networks.drop.dialog.header")), scrollPane));
         dialog.getDialogPane().getButtonTypes().addAll(importButton, ButtonType.CANCEL);
 
         dialog.getDialogPane().lookupButton(importButton).disableProperty().bind(Bindings.createBooleanBinding(
@@ -106,7 +101,7 @@ final class DropImportDialog {
         dialog.setResultConverter(buttonType -> buttonType == importButton
                 ? rows.stream().map(Row::toChoice).flatMap(Optional::stream).toList()
                 : null);
-        return dialog.showAndWait();
+        return dialog.show();
     }
 
     private static Label header(String key) {

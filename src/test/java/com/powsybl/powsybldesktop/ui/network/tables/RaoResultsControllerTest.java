@@ -42,14 +42,16 @@ class RaoResultsControllerTest extends AbstractHeadlessApplicationTest {
 
     private final Network network = RaoTestCases.network();
     private MainModel mainModel;
+    private SceneModel sceneModel;
     private RaoResultsController controller;
     private NetworkStudy study;
 
     @Override
     public void start(Stage stage) throws Exception {
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
+        sceneModel.setNetwork(network);
         study = mainModel.getStudy(network);
         Crac crac = RaoTestCases.crac(network);
         study.cracProperty().set(crac);
@@ -60,7 +62,7 @@ class RaoResultsControllerTest extends AbstractHeadlessApplicationTest {
                 "/com/powsybl/powsybldesktop/ui/network/tables/rao-results-view.fxml"), Messages.bundle());
         Parent root = loader.load();
         controller = loader.getController();
-        controller.setSceneModel(SceneModel.main(mainModel));
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root, 1000, 600));
         stage.show();
@@ -170,7 +172,7 @@ class RaoResultsControllerTest extends AbstractHeadlessApplicationTest {
         Network other = RaoTestCases.network();
         interact(() -> {
             mainModel.addNetwork(other);
-            mainModel.setNetwork(other);
+            sceneModel.setNetwork(other);
         });
 
         assertEquals(Messages.get("raoResults.none"), controller.summaryLabel.getText());

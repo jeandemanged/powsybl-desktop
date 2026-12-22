@@ -15,11 +15,8 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.VscConverterStation;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.HvdcLineNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.VscConverterStationNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
+import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
@@ -28,6 +25,7 @@ import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.network.detail.EquipmentDetails;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
 import com.powsybl.powsybldesktop.ui.network.search.SearchBoxController;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
@@ -100,7 +98,7 @@ public class VscConverterStationsController extends AbstractEquipmentTableContro
         TableColumnSupport.configureContainerColumn(voltageLevelColumn,
                 station -> Optional.of(station.getTerminal().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
 
         hvdcLineColumn.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue()));
         hvdcLineColumn.setCellFactory(_ -> new TableCell<VscConverterStation, VscConverterStation>() {
@@ -155,18 +153,9 @@ public class VscConverterStationsController extends AbstractEquipmentTableContro
     }
 
     private Hyperlink hvdcLineLink(HvdcLine hvdcLine, VscConverterStation item) {
-        Hyperlink link = new Hyperlink(hvdcLine.getNameOrId());
-        link.getStyleClass().add("container-link");
-        link.setOnAction(_ -> {
-            if (isEmbedded()) {
-                sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                        ContainerNavigationState.create(item.getTerminal().getVoltageLevel(), ContainerNavigationState.ContainerTab.HVDC_LINES)));
-            } else {
-                sceneModel.record(ownNavigationEvent(item));
-                sceneModel.navigate(NavigationEvent.create(NavigationType.NETWORK_TABLE_HVDC_LINES, HvdcLineNavigationState.create(hvdcLine)));
-            }
-        });
-        return link;
+        return Links.create(hvdcLine.getNameOrId(), target -> sceneModel.openFromRow(item, isEmbedded()
+                ? sceneModel.routes().container(item.getTerminal().getVoltageLevel(), ContainerTab.HVDC_LINES)
+                : sceneModel.routes().table(Page.NETWORK_TABLE_HVDC_LINES, hvdcLine), target));
     }
 
     @Override
@@ -219,13 +208,8 @@ public class VscConverterStationsController extends AbstractEquipmentTableContro
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(VscConverterStation station) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_VSC_CONVERTER_STATIONS, VscConverterStationNavigationState.create(station));
-    }
-
-    @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return EditMenus.injectionItems(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), context,
+        return EditMenus.injectionItems(sceneModel, sceneModel.getNetwork(), context,
                 Injections.Kind.VSC_CONVERTER_STATION);
     }
 }

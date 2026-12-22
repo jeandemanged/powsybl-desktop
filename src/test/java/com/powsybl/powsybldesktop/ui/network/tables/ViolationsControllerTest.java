@@ -46,6 +46,7 @@ class ViolationsControllerTest extends AbstractHeadlessApplicationTest {
     private Network network;
     private ViolationsController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -81,6 +82,7 @@ class ViolationsControllerTest extends AbstractHeadlessApplicationTest {
         threeWindingsId = threeWindings.getId();
         network = Network.merge(eurostag, threeWindings);
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
         ViolationsTestSupport.recompute(mainModel, network);
 
@@ -88,7 +90,7 @@ class ViolationsControllerTest extends AbstractHeadlessApplicationTest {
                 "/com/powsybl/powsybldesktop/ui/network/tables/violations-view.fxml"), Messages.bundle());
         Parent root = loader.load();
         controller = loader.getController();
-        controller.setSceneModel(SceneModel.main(mainModel));
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root));
         stage.show();
@@ -132,12 +134,12 @@ class ViolationsControllerTest extends AbstractHeadlessApplicationTest {
 
     @Test
     void onlyTheSelectedSubnetworkViolationsAreShown() {
-        interact(() -> mainModel.setNetwork(network.getSubnetwork(threeWindingsId)));
+        interact(() -> sceneModel.setNetwork(network.getSubnetwork(threeWindingsId)));
 
         assertEquals(List.of("3WT"), flowSubjects());
         assertEquals(1, controller.voltageTableView.getItems().size());
 
-        interact(() -> mainModel.setNetwork(network.getSubnetwork(eurostagId)));
+        interact(() -> sceneModel.setNetwork(network.getSubnetwork(eurostagId)));
 
         assertEquals(List.of("NHV1_NHV2_2", "NHV1_NHV2_1"), flowSubjects());
         assertEquals(2, controller.voltageTableView.getItems().size());

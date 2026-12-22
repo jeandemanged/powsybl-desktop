@@ -67,7 +67,7 @@ import java.util.stream.Stream;
  * unlike {@link NetworkSearch.Kind#BUS}'s bus-view merged buses ({@link VoltageLevel#getBusView()}), which are
  * recalculated on every topology change (switch open/close, terminal connect/disconnect);
  * {@link #refreshBuses(VoltageLevel)}/{@link #refreshBuses(Network)} re-index just that one kind in place, see
- * their caller in {@code MainController} for the trigger. {@link #search}, {@code refreshBuses} and
+ * their caller, {@code NetworkJobs}, for the trigger. {@link #search}, {@code refreshBuses} and
  * {@code applyStructureChange} may be called concurrently from different threads.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}

@@ -51,7 +51,7 @@ import java.util.Set;
 public class NetworkStudy {
     private final Network network;
     // results are kept per root network only: load flow and security analysis always run on the root, never a
-    // subnetwork (see MainController.onLoadFlow), and so are violations
+    // subnetwork (see Computations.runLoadFlow), and so are violations
     private LoadFlowResult loadFlowResult;
     private SecurityAnalysisResult securityAnalysisResult;
     private SensitivityAnalysisResult sensitivityAnalysisResult;
@@ -88,12 +88,13 @@ public class NetworkStudy {
     private final ReadOnlyIntegerWrapper limitScalingsRevision = new ReadOnlyIntegerWrapper();
     // the enabled scalings the security analysis result was computed with, to tell whether it is outdated
     private List<LimitScaling> securityAnalysisLimitScalings = List.of();
-    // Running background operations, kept here rather than in MainController so that a language reload, which
-    // replaces MainController, doesn't forget them and allow a second concurrent run on the same network
+    // Running background operations, kept here rather than in the shell so that every window knows them and none
+    // allows a second concurrent run on the same network
     private final Set<Service<?>> computationServices = new HashSet<>();
     // keyed by the root network or one of its subnetworks, like the Map views
     private final Map<Network, NetworkSearchIndex> searchIndexes = new HashMap<>();
     private final Map<Network, Service<?>> searchIndexServices = new HashMap<>();
+    private final Map<Network, ObjectProperty<NetworkSearchIndex.State>> searchIndexStates = new HashMap<>();
     private final Map<Network, MapView> mapViews = new HashMap<>();
     // Background jobs (computations, search index/map builds, diagram renders) currently reading or writing the
     // network: IIDM isn't thread-safe, so the UI doesn't edit it while any of them runs
@@ -308,8 +309,17 @@ public class NetworkStudy {
         return Collections.unmodifiableMap(searchIndexes);
     }
 
-    void setSearchIndex(Network network, NetworkSearchIndex index) {
+    public void setSearchIndex(Network network, NetworkSearchIndex index) {
         searchIndexes.put(Objects.requireNonNull(network), Objects.requireNonNull(index));
+        searchIndexStateProperty(network).set(NetworkSearchIndex.State.READY);
+    }
+
+    /**
+     * The state of the search index of {@code network}, the root network or one of its subnetworks.
+     */
+    public ObjectProperty<NetworkSearchIndex.State> searchIndexStateProperty(Network network) {
+        return searchIndexStates.computeIfAbsent(Objects.requireNonNull(network),
+                _ -> new SimpleObjectProperty<>(NetworkSearchIndex.State.NOT_BUILT));
     }
 
     public boolean isSearchIndexBuilding(Network network) {
@@ -318,6 +328,7 @@ public class NetworkStudy {
 
     public void trackSearchIndexBuild(Network network, Service<?> service) {
         searchIndexServices.put(network, service);
+        searchIndexStateProperty(network).set(NetworkSearchIndex.State.BUILDING);
         onDone(service, () -> searchIndexServices.remove(network));
     }
 
@@ -391,5 +402,6 @@ public class NetworkStudy {
     private void closeSearchIndexes() {
         searchIndexes.values().forEach(NetworkSearchIndex::close);
         searchIndexes.clear();
+        searchIndexStates.values().forEach(state -> state.set(NetworkSearchIndex.State.NOT_BUILT));
     }
 }

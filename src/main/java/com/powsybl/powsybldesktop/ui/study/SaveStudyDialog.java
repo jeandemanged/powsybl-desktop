@@ -9,6 +9,8 @@ package com.powsybl.powsybldesktop.ui.study;
 
 import com.powsybl.iidm.network.Network;
 import com.powsybl.powsybldesktop.study.Study;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
@@ -17,27 +19,23 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
-import javafx.stage.Window;
 
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * Modal popup choosing what a study saves: the kinds of data, and which root networks.
+ * Dialog choosing what a study saves: the kinds of data, and which root networks.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
@@ -49,7 +47,7 @@ final class SaveStudyDialog {
     private SaveStudyDialog() {
     }
 
-    static Optional<Choice> show(Window owner, List<Network> networks) {
+    static TabDialog<Choice> show(SceneModel sceneModel, List<Network> networks) {
         Map<Study.Part, CheckBox> partBoxes = new LinkedHashMap<>();
         for (Study.Part part : Study.Part.values()) {
             partBoxes.put(part, checkBox(Messages.get(partKey(part))));
@@ -65,6 +63,7 @@ final class SaveStudyDialog {
 
         VBox content = new VBox(8);
         content.setPadding(new Insets(4));
+        content.getChildren().add(new Label(Messages.get("study.save.dialog.header")));
         content.getChildren().add(header("study.save.dialog.data", partBoxes.values()));
         content.getChildren().addAll(partBoxes.values());
         content.getChildren().add(header("study.save.dialog.networks", networkBoxes.values()));
@@ -72,12 +71,7 @@ final class SaveStudyDialog {
         content.setPrefWidth(420);
 
         ButtonType saveButton = new ButtonType(Messages.get("study.save.dialog.save"), ButtonBar.ButtonData.OK_DONE);
-        Dialog<Choice> dialog = new Dialog<>();
-        dialog.initOwner(owner);
-        dialog.initModality(Modality.WINDOW_MODAL);
-        dialog.setResizable(true);
-        dialog.setTitle(Messages.get("study.save.title"));
-        dialog.setHeaderText(Messages.get("study.save.dialog.header"));
+        TabDialog<Choice> dialog = new TabDialog<>(sceneModel, Messages.get("study.save.title"));
         dialog.getDialogPane().setContent(content);
         dialog.getDialogPane().getButtonTypes().addAll(saveButton, ButtonType.CANCEL);
 
@@ -92,7 +86,7 @@ final class SaveStudyDialog {
                         partBoxes.entrySet().stream().filter(e -> e.getValue().isSelected()).map(Map.Entry::getKey)
                                 .collect(() -> EnumSet.noneOf(Study.Part.class), Set::add, Set::addAll))
                 : null);
-        return dialog.showAndWait();
+        return dialog.show();
     }
 
     private static CheckBox checkBox(String text) {

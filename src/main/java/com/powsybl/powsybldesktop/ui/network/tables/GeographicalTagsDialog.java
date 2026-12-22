@@ -8,25 +8,22 @@
 package com.powsybl.powsybldesktop.ui.network.tables;
 
 import com.powsybl.iidm.network.Substation;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
-import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.event.ActionEvent;
+import javafx.event.EventHandler;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
-import javafx.scene.control.Dialog;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
+import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
-import javafx.stage.Window;
-
-import java.util.ArrayList;
 
 /**
- * Modal popup listing a substation's geographical tags in a table, with a field to add new ones. PowSyBl's
+ * A substation's geographical tags, with a field to add new ones, each applied at once. PowSyBl's
  * {@link Substation#addGeographicalTag(String)} has no matching remove method and {@link Substation#getGeographicalTags()}
  * returns an unmodifiable set, so tags can only be added here, not removed.
  *
@@ -37,46 +34,39 @@ final class GeographicalTagsDialog {
     private GeographicalTagsDialog() {
     }
 
-    static void show(Window owner, Substation substation) {
-        Dialog<Void> dialog = new Dialog<>();
-        dialog.initOwner(owner);
-        dialog.initModality(Modality.WINDOW_MODAL);
-        dialog.setResizable(true);
-        dialog.setTitle(Messages.get("substations.geographicalTags.dialogTitle", substation.getNameOrId()));
+    static void show(SceneModel sceneModel, Substation substation) {
+        ListView<String> tags = new ListView<>();
+        tags.setId("geographicalTags");
+        tags.setPrefSize(360, 220);
+        // the field gets the focus, to type at once
+        tags.setFocusTraversable(false);
+        tags.getItems().setAll(substation.getGeographicalTags());
 
-        TableView<String> tagsTableView = new TableView<>();
-        tagsTableView.setEditable(false);
-        TableColumn<String, String> tagColumn = new TableColumn<>(Messages.get("substations.geographicalTags.tagColumn"));
-        tagColumn.setSortable(false);
-        tagColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue()));
-        tagsTableView.getColumns().add(tagColumn);
-        tagsTableView.setPrefHeight(250);
-        refreshTags(tagsTableView, substation);
-
-        TextField newTagField = new TextField();
-        newTagField.setPromptText(Messages.get("substations.geographicalTags.newTagPrompt"));
-        HBox.setHgrow(newTagField, Priority.ALWAYS);
-        Button addButton = new Button(Messages.get("desktop.common.action.add"));
-        Runnable addTag = () -> {
-            String tag = newTagField.getText().trim();
+        TextField newTag = new TextField();
+        newTag.setId("newGeographicalTag");
+        newTag.setPromptText(Messages.get("substations.geographicalTags.newTagPrompt"));
+        newTag.disableProperty().bind(sceneModel.networkBusyProperty());
+        HBox.setHgrow(newTag, Priority.ALWAYS);
+        Button add = new Button(Messages.get("desktop.common.action.add"));
+        add.disableProperty().bind(sceneModel.networkBusyProperty());
+        EventHandler<ActionEvent> onAdd = _ -> {
+            String tag = newTag.getText().trim();
             if (!tag.isEmpty()) {
                 substation.addGeographicalTag(tag);
-                refreshTags(tagsTableView, substation);
-                newTagField.clear();
+                tags.getItems().setAll(substation.getGeographicalTags());
+                newTag.clear();
+                sceneModel.getMainModel().setUpdate();
             }
         };
-        addButton.setOnAction(_ -> addTag.run());
-        newTagField.setOnAction(_ -> addTag.run());
+        newTag.setOnAction(onAdd);
+        add.setOnAction(onAdd);
 
-        VBox content = new VBox(8, tagsTableView, new HBox(5, newTagField, addButton));
+        VBox content = new VBox(8, tags, new HBox(5, newTag, add));
         content.setPadding(new Insets(10));
+        VBox.setVgrow(tags, Priority.ALWAYS);
+        TabDialog<Void> dialog = new TabDialog<>(sceneModel, Messages.get("substations.geographicalTags.title", substation.getNameOrId()));
         dialog.getDialogPane().setContent(content);
-        dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
-
-        dialog.showAndWait();
-    }
-
-    private static void refreshTags(TableView<String> tagsTableView, Substation substation) {
-        tagsTableView.getItems().setAll(new ArrayList<>(substation.getGeographicalTags()));
+        dialog.getDialogPane().getButtonTypes().setAll(ButtonType.CLOSE);
+        dialog.show();
     }
 }

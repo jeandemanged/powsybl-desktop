@@ -36,7 +36,7 @@ class BusesBusViewControllerEmptyStateTest extends AbstractHeadlessApplicationTe
         Parent root = loader.load();
         controller = loader.getController();
 
-        controller.setSceneModel(SceneModel.main(new MainModel()));
+        controller.setSceneModel(new SceneModel(new MainModel()));
 
         stage.setScene(new Scene(root));
         stage.show();

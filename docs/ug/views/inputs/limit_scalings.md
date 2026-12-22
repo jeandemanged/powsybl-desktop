@@ -10,7 +10,7 @@ present state (the [Load Flow Violations](../results/violations.md) view, the **
 
 ## Content
 
-The limit scalings belong to the network selected in the [Networks](../network/networks.md) view (to its root network, for a
+The limit scalings belong to the selected network (to its root network, for a
 subnetwork of a merged network). They are kept for the session only: export them to a file, or save them in a
 [study](../../general/index.md#studies), to reuse them.
 
@@ -106,7 +106,7 @@ Select it, then click the **Remove** button.
 
 - The limit violations of the network's present state are computed again as soon as the scalings change: the loading
   is then relative to the scaled permanent limit, so that a loading above 100 % is a violation. The **Violations of**
-  dialog (the information button of a **Loading** cell) and the **Limits** tab of the
+  view (the information button of a **Loading** cell) and the **Limits** tab of the
   [Equipment details](../equipment/details/index.md) show a **Scaled Value** column next to the limits that are scaled.
 - A security analysis applies the scalings enabled when it is run: run it again after changing them. Its results tell
   when they are outdated, see [Security Analysis Results](../results/security_analysis_results.md).

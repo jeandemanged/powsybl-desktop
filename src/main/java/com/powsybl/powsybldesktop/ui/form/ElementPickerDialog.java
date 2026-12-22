@@ -11,6 +11,8 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.powsybldesktop.core.AbstractNetworkTask;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.network.ElementCandidate;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.animation.PauseTransition;
 import javafx.beans.property.BooleanProperty;
@@ -25,7 +27,6 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
@@ -34,8 +35,6 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
-import javafx.stage.Window;
 import javafx.util.Duration;
 import javafx.util.StringConverter;
 import org.slf4j.Logger;
@@ -64,7 +63,7 @@ import java.util.function.Supplier;
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-public final class ElementPickerDialog extends Dialog<List<String>> {
+public final class ElementPickerDialog extends TabDialog<List<String>> {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ElementPickerDialog.class);
 
@@ -96,8 +95,8 @@ public final class ElementPickerDialog extends Dialog<List<String>> {
     /**
      * Picks among {@code candidates}, already computed.
      */
-    public ElementPickerDialog(Window owner, String title, List<ElementCandidate> candidates, Set<String> excludedIds) {
-        this(owner, title, Set.of());
+    public ElementPickerDialog(SceneModel sceneModel, String title, List<ElementCandidate> candidates, Set<String> excludedIds) {
+        this(sceneModel, title, Set.of());
         display(prepare(candidates, excludedIds));
     }
 
@@ -106,9 +105,9 @@ public final class ElementPickerDialog extends Dialog<List<String>> {
      * candidates of the kinds {@code kindsHiddenByDefault} are only shown once the user picks their kind, unless there
      * are no others.
      */
-    public ElementPickerDialog(Window owner, String title, Supplier<? extends Task<List<ElementCandidate>>> loader, Set<String> excludedIds,
+    public ElementPickerDialog(SceneModel sceneModel, String title, Supplier<? extends Task<List<ElementCandidate>>> loader, Set<String> excludedIds,
                                Set<String> kindsHiddenByDefault) {
-        this(owner, title, kindsHiddenByDefault);
+        this(sceneModel, title, kindsHiddenByDefault);
         setLoading(true);
         listView.setPlaceholder(new Label(Messages.get("desktop.common.picker.loading")));
         loadService = new Service<>() {
@@ -135,19 +134,16 @@ public final class ElementPickerDialog extends Dialog<List<String>> {
         prepareService.setOnSucceeded(_ -> display(prepareService.getValue()));
         prepareService.setOnFailed(_ -> loadFailed(prepareService.getException()));
         // the user may close it before the candidates are loaded
-        setOnHidden(_ -> {
+        setOnHidden(() -> {
             loadService.cancel();
             prepareService.cancel();
         });
         loadService.start();
     }
 
-    private ElementPickerDialog(Window owner, String title, Set<String> kindsHiddenByDefault) {
+    private ElementPickerDialog(SceneModel sceneModel, String title, Set<String> kindsHiddenByDefault) {
+        super(sceneModel, title);
         this.kindsHiddenByDefault = kindsHiddenByDefault;
-        initOwner(owner);
-        initModality(Modality.WINDOW_MODAL);
-        setTitle(title);
-        setResizable(true);
         searchField.setPromptText(Messages.get("desktop.common.search.prompt"));
         searchField.textProperty().addListener((_, _, _) -> {
             if (entries.size() > INSTANT_FILTER_MAX) {
@@ -186,10 +182,11 @@ public final class ElementPickerDialog extends Dialog<List<String>> {
         // not those of a kind unchecked, hidden: checked before, they would be added unseen
         setResultConverter(button -> {
             if (button != ButtonType.OK) {
-                return List.of();
+                return null;
             }
             Predicate<Entry> kindShown = kindShown();
-            return entries.stream().filter(entry -> entry.checked().get() && kindShown.test(entry)).map(entry -> entry.candidate().id()).toList();
+            List<String> picked = entries.stream().filter(entry -> entry.checked().get() && kindShown.test(entry)).map(entry -> entry.candidate().id()).toList();
+            return picked.isEmpty() ? null : picked;
         });
     }
 

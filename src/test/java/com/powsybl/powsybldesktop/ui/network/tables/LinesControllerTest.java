@@ -16,9 +16,8 @@ import com.powsybl.iidm.network.TopologyKind;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.NetworkStructureChange;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
@@ -62,6 +61,7 @@ class LinesControllerTest extends AbstractHeadlessApplicationTest {
 
     private LinesController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -71,9 +71,10 @@ class LinesControllerTest extends AbstractHeadlessApplicationTest {
         controller = loader.getController();
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
-        controller.setSceneModel(SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root));
         stage.show();
@@ -389,9 +390,9 @@ class LinesControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(link::fire);
 
-        NavigationEvent event = mainModel.getNavigationHistory().currentEventProperty().getValue();
-        assertEquals(NavigationType.SUBSTATIONS, event.navigationType());
-        assertEquals(voltageLevel1, ((ContainerNavigationState) event.state()).getContainer());
+        Route route = sceneModel.getHistory().currentRouteProperty().getValue();
+        assertEquals(Page.SUBSTATIONS, mainModel.getRoutes().pageOf(route));
+        assertEquals(voltageLevel1, mainModel.getRoutes().objectOf(route));
     }
 
     @Test
@@ -402,8 +403,8 @@ class LinesControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(link::fire);
 
-        NavigationEvent event = mainModel.getNavigationHistory().currentEventProperty().getValue();
-        assertEquals(NavigationType.SUBSTATIONS, event.navigationType());
-        assertEquals(substation1, ((ContainerNavigationState) event.state()).getContainer());
+        Route route = sceneModel.getHistory().currentRouteProperty().getValue();
+        assertEquals(Page.SUBSTATIONS, mainModel.getRoutes().pageOf(route));
+        assertEquals(substation1, mainModel.getRoutes().objectOf(route));
     }
 }

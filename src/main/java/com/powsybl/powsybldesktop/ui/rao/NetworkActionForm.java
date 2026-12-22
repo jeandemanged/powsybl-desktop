@@ -30,8 +30,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -67,10 +67,10 @@ final class NetworkActionForm {
 
     /**
      * @param usageRules what the usage rules pane takes from the view
-     * @param picker    the ids of the network elements picked to be acted on, given those already acted on
+     * @param picker    asks for the network elements to act on, but those given, already acted on, and gives their ids
      */
     NetworkActionForm(Crac crac, Network network, NetworkAction action, Consumer<NetworkAction> onEdited, UsageRulesPane.Context usageRules,
-                      Function<Set<String>, List<String>> picker) {
+                      BiConsumer<Set<String>, Consumer<List<String>>> picker) {
         this.crac = crac;
         this.network = network;
         this.action = action;
@@ -184,10 +184,14 @@ final class NetworkActionForm {
     }
 
     // the default actions on the elements picked, added to the action's
-    private void addActions(Function<Set<String>, List<String>> picker) {
+    private void addActions(BiConsumer<Set<String>, Consumer<List<String>>> picker) {
+        picker.accept(currentActions().stream().flatMap(elementary -> elementary.elementIds().stream()).collect(Collectors.toSet()), this::addActions);
+    }
+
+    private void addActions(List<String> picked) {
         List<ElementaryActionSpec> actions = new ArrayList<>(currentActions());
         Set<String> present = actions.stream().flatMap(elementary -> elementary.elementIds().stream()).collect(Collectors.toCollection(HashSet::new));
-        for (String id : picker.apply(Set.copyOf(present))) {
+        for (String id : picked) {
             Identifiable<?> identifiable = network.getIdentifiable(id);
             if (identifiable != null && present.add(id)) {
                 NetworkActionEdits.defaultAction(identifiable).ifPresent(actions::add);

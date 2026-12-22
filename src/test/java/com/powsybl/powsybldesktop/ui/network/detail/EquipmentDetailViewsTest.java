@@ -38,8 +38,8 @@ import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.search.NetworkSearchIndex;
 import com.powsybl.powsybldesktop.ui.network.limits.OperationalLimitsPane;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.LoadedView;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
-import com.powsybl.powsybldesktop.ui.window.SeparateWindows;
 import com.powsybl.powsybldesktop.utils.Labels;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.event.ActionEvent;
@@ -87,8 +87,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class EquipmentDetailViewsTest extends AbstractHeadlessApplicationTest {
 
     private final StackPane host = new StackPane();
-    private final List<SeparateWindows.View> views = new ArrayList<>();
+    private final List<LoadedView> views = new ArrayList<>();
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) {
@@ -102,12 +103,13 @@ class EquipmentDetailViewsTest extends AbstractHeadlessApplicationTest {
     }
 
     private AbstractEquipmentDetailController<?> open(Network network, Identifiable<?> equipment) {
-        SeparateWindows.View[] view = new SeparateWindows.View[1];
+        LoadedView[] view = new LoadedView[1];
         interact(() -> {
             mainModel = new MainModel();
+            sceneModel = new SceneModel(mainModel);
             mainModel.addNetwork(network);
-            mainModel.setNetwork(network);
-            view[0] = EquipmentDetails.load(equipment, SceneModel.main(mainModel));
+            sceneModel.setNetwork(network);
+            view[0] = EquipmentDetails.load(equipment, sceneModel);
             host.getChildren().setAll(view[0].root());
         });
         views.add(view[0]);
@@ -267,7 +269,7 @@ class EquipmentDetailViewsTest extends AbstractHeadlessApplicationTest {
         Generator generator = network.getGenerator("GEN");
         open(network, generator);
         NetworkSearchIndex index = NetworkSearchIndex.build(network);
-        interact(() -> mainModel.setSearchIndex(network, index));
+        interact(() -> mainModel.getStudy(network).setSearchIndex(network, index));
         // the general section's id field, followed by the name field
         List<TextField> fields = host.lookupAll(".text-field").stream().map(TextField.class::cast).toList();
         int idField = fields.indexOf(fields.stream().filter(field -> "GEN".equals(field.getText())).findFirst().orElseThrow());

@@ -116,8 +116,8 @@ latex_documents = [
 # Live ("TeX capacity exceeded ... \the \everycr")
 latex_table_style = ['booktabs']
 
-# pdflatex fails on Unicode characters it has no definition for, such as the arrows of the UI's search buttons, the
-# ohm unit or the phi of tan φ.
+# pdflatex fails on Unicode characters it has no definition for, such as the arrows of the UI's search buttons, its
+# menu button, the ohm unit or the phi of tan φ.
 # LaTeX only numbers down to subsections by default, which leaves the equipment table and detail pages (subsubsections)
 # unnumbered.
 # Table cells are justified by default (tabulary's J), which stretches the words of narrow columns and hyphenates their
@@ -129,6 +129,7 @@ latex_elements = {
 \setlength{\tymin}{50pt}
 \sphinxDUC{25B6}{\ensuremath{\blacktriangleright}}
 \sphinxDUC{25C0}{\ensuremath{\blacktriangleleft}}
+\sphinxDUC{2630}{\ensuremath{\equiv}}
 \sphinxDUC{03A9}{\ensuremath{\Omega}}
 \sphinxDUC{03C6}{\ensuremath{\varphi}}
 ''',

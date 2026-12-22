@@ -10,19 +10,18 @@ package com.powsybl.powsybldesktop.ui.rao;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.powsybldesktop.rao.CracEdits;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.collections.FXCollections;
 import javafx.event.ActionEvent;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ChoiceBox;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
-import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import java.util.Locale;
@@ -30,22 +29,20 @@ import java.util.Locale;
 /**
  * Asks the kind and id of an instant to add to a CRAC, among the kinds it can still have (see
  * {@link CracEdits#addableInstantKinds}), and adds it on OK, staying open with the reason when OpenRAO refuses. A
- * {@code Dialog} subclass so that its test can reach its controls.
+ * {@code TabDialog} subclass so that its test can reach its controls.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-final class NewInstantDialog extends Dialog<Boolean> {
+final class NewInstantDialog extends TabDialog<Boolean> {
 
     private final Crac crac;
     final ChoiceBox<InstantKind> kindChoiceBox;
     final TextField idField = new TextField();
     final Label errorLabel = new Label();
 
-    NewInstantDialog(Window owner, Crac crac) {
+    NewInstantDialog(SceneModel sceneModel, Crac crac) {
+        super(sceneModel, Messages.get("crac.instant.add.title"));
         this.crac = crac;
-        initOwner(owner);
-        initModality(Modality.WINDOW_MODAL);
-        setTitle(Messages.get("crac.instant.add.title"));
         kindChoiceBox = new ChoiceBox<>(FXCollections.observableArrayList(CracEdits.addableInstantKinds(crac)));
         kindChoiceBox.setConverter(new StringConverter<>() {
             @Override
@@ -82,7 +79,7 @@ final class NewInstantDialog extends Dialog<Boolean> {
                 event.consume();
             }
         });
-        setResultConverter(button -> button == ButtonType.OK);
+        setResultConverter(button -> button == ButtonType.OK ? Boolean.TRUE : null);
     }
 
     // OK's action: false keeps the dialog open

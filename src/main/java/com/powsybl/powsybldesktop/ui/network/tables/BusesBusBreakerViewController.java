@@ -13,16 +13,14 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TopologyKind;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.BusNavigationState;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
+import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
-import javafx.scene.control.Hyperlink;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
@@ -62,20 +60,9 @@ public class BusesBusBreakerViewController extends AbstractBusesController {
     }
 
     private Node busInBusViewNode(Bus bus) {
-        return busViewBusOf(bus).<Node>map(busViewBus -> {
-            Hyperlink link = new Hyperlink(busViewBus.getNameOrId());
-            link.getStyleClass().add("container-link");
-            link.setOnAction(_ -> {
-                if (isEmbedded()) {
-                    sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                            ContainerNavigationState.create(busViewBus.getVoltageLevel(), ContainerNavigationState.ContainerTab.BUSES_BUS_VIEW)));
-                } else {
-                    sceneModel.record(ownNavigationEvent(bus));
-                    sceneModel.navigate(NavigationEvent.create(NavigationType.NETWORK_TABLE_BUSES_BUS_VIEW, BusNavigationState.create(busViewBus)));
-                }
-            });
-            return link;
-        }).orElse(null);
+        return busViewBusOf(bus).<Node>map(busViewBus -> Links.create(busViewBus.getNameOrId(), target -> sceneModel.openFromRow(bus, isEmbedded()
+                ? sceneModel.routes().container(busViewBus.getVoltageLevel(), ContainerTab.BUSES_BUS_VIEW)
+                : sceneModel.routes().table(Page.NETWORK_TABLE_BUSES_BUS_VIEW, busViewBus), target))).orElse(null);
     }
 
     /**
@@ -151,12 +138,7 @@ public class BusesBusBreakerViewController extends AbstractBusesController {
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(Bus bus) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_BUSES_BUS_BREAKER_VIEW, BusNavigationState.create(bus));
-    }
-
-    @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return List.of(EditMenus.busItem(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), context instanceof VoltageLevel voltageLevel ? voltageLevel : null));
+        return List.of(EditMenus.busItem(sceneModel, sceneModel.getNetwork(), context instanceof VoltageLevel voltageLevel ? voltageLevel : null));
     }
 }

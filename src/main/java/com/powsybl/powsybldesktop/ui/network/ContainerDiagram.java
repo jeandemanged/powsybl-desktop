@@ -23,7 +23,6 @@ import com.powsybl.iidm.network.Injection;
 import com.powsybl.iidm.network.LccConverterStation;
 import com.powsybl.iidm.network.Line;
 import com.powsybl.iidm.network.Load;
-import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.ShuntCompensator;
 import com.powsybl.iidm.network.StaticVarCompensator;
 import com.powsybl.iidm.network.Switch;
@@ -41,9 +40,7 @@ import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.UnexpectedErrors;
 import com.powsybl.powsybldesktop.diagram.NetworkAreaDiagramRenderer;
 import com.powsybl.powsybldesktop.diagram.SubstationDiagramRenderer;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.notification.Notification;
 import com.powsybl.powsybldesktop.parameters.ApplicationParametersJson;
 import com.powsybl.powsybldesktop.parameters.DesktopNadParameters;
@@ -54,17 +51,17 @@ import com.powsybl.powsybldesktop.ui.diagram.DiagramPaneController;
 import com.powsybl.powsybldesktop.ui.network.detail.EquipmentDetails;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
 import com.powsybl.powsybldesktop.ui.theme.AppTheme;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
-import com.powsybl.powsybldesktop.ui.window.SeparateWindows;
+import com.powsybl.powsybldesktop.ui.window.WebClicks;
 import com.powsybl.powsybldesktop.utils.Messages;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import com.powsybl.sld.svg.GraphMetadata;
 import javafx.animation.PauseTransition;
 import javafx.concurrent.Service;
 import javafx.concurrent.Task;
 import javafx.concurrent.Worker;
-import javafx.fxml.FXMLLoader;
 import javafx.geometry.Orientation;
-import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
@@ -91,10 +88,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Function;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -148,6 +143,7 @@ public final class ContainerDiagram extends AbstractDisposableController {
     // screen location of the last context menu request, where the equipment context menu shows
     private double contextMenuX;
     private double contextMenuY;
+    private final WebClicks clicks;
     private final SceneModel sceneModel;
     private final MainModel mainModel;
     private Container<?> container;
@@ -185,11 +181,12 @@ public final class ContainerDiagram extends AbstractDisposableController {
         this.pane = Objects.requireNonNull(pane);
         this.sceneModel = Objects.requireNonNull(sceneModel);
         this.mainModel = sceneModel.getMainModel();
+        clicks = new WebClicks(pane.getWebView());
         pane.setDiagramFileNameSupplier(() -> container == null ? null : container.getNameOrId());
         detailsButton.setGraphic(new FontIcon("mdi2i-information-outline"));
         detailsButton.setTooltip(new Tooltip(Messages.get("substations.diagram.details")));
         detailsButton.setDisable(true);
-        detailsButton.setOnAction(_ -> EquipmentDetails.open(sceneModel, container));
+        Links.install(detailsButton, target -> openDetails(container, target));
         pane.getToolBar().getItems().addAll(new Separator(Orientation.VERTICAL), detailsButton);
         renderService.setOnSucceeded(_ -> {
             sldMetadata = renderService.getValue().metadata();
@@ -240,44 +237,12 @@ public final class ContainerDiagram extends AbstractDisposableController {
         });
     }
 
-    /**
-     * Opens {@code container}'s diagram in a separate window: as a tab of the latest window created if
-     * {@code inLatestWindow}, else in a new window.
-     */
-    public static void open(SeparateWindows separateWindows, boolean inLatestWindow, Kind kind, Container<?> container) {
-        String titleKey = kind == Kind.SINGLE_LINE ? "desktop.common.singleLineDiagram" : "desktop.common.networkAreaDiagram";
-        // the diagram navigates within its window (see showEquipment): its title, and its rebuild on a language
-        // change, follow what it shows
-        AtomicReference<ContainerDiagram> shown = new AtomicReference<>();
-        Supplier<Container<?>> current = () -> shown.get() == null ? container : shown.get().getContainer();
-        Supplier<String> title = () -> Messages.get(titleKey) + " - " + current.get().getNameOrId();
-        Function<SceneModel, SeparateWindows.View> viewFactory = scene -> {
-            FXMLLoader loader = new FXMLLoader(DiagramPaneController.class.getResource("diagram-pane.fxml"), Messages.bundle());
-            try {
-                Parent root = loader.load();
-                ContainerDiagram diagram = new ContainerDiagram(kind, loader.getController(), scene);
-                diagram.setContainer(current.get());
-                shown.set(diagram);
-                diagram.setShowing(true);
-                return new SeparateWindows.View(root, diagram);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        };
-        String key = kind + "/" + container.getId();
-        if (inLatestWindow) {
-            separateWindows.openInLatestWindow(key, title, viewFactory);
-        } else {
-            separateWindows.open(key, title, viewFactory);
-        }
-    }
-
     // what can be created in the shown container, as from a right-click outside any equipment
     private MenuButton editMenuButton() {
         MenuButton button = new MenuButton(null, new FontIcon("mdi2p-plus"));
         button.setTooltip(new Tooltip(Messages.get("edit.menu.tooltip")));
         button.setOnShowing(_ -> button.getItems().setAll(container == null ? List.of()
-                : EditMenus.items(sceneModel, () -> pane.getWebView().getScene().getWindow(), container.getParentNetwork(), container)));
+                : EditMenus.items(sceneModel, container.getParentNetwork(), container)));
         return button;
     }
 
@@ -491,9 +456,9 @@ public final class ContainerDiagram extends AbstractDisposableController {
             }
             Identifiable<?> equipment = container.getNetwork().getIdentifiable(node.getEquipmentId());
             if (node.getNextVId() == null && EquipmentDetails.supports(equipment)) {
-                EquipmentDetails.open(sceneModel, equipment);
+                openDetails(equipment, clicks.target());
             } else {
-                showEquipment(node, equipment);
+                showEquipment(node, equipment, clicks.target());
             }
         });
     }
@@ -522,27 +487,27 @@ public final class ContainerDiagram extends AbstractDisposableController {
     public void onEquipmentClick(String id) {
         UnexpectedErrors.guard(() -> {
             if (kind == Kind.AREA) {
-                Runnable action = areaClickAction(id);
+                Consumer<OpenTarget> action = areaClickAction(id);
                 if (action != null) {
-                    action.run();
+                    action.accept(clicks.target());
                 }
                 return;
             }
-            EquipmentDetails.open(sceneModel, equipment(id));
+            openDetails(equipment(id), clicks.target());
         });
     }
 
     // what a click on an area diagram's element does, null if nothing: centering on a voltage level other than the
     // shown one, or on the voltage level outside the diagram a half line leads to, else opening the equipment's details
-    private Runnable areaClickAction(String id) {
+    private Consumer<OpenTarget> areaClickAction(String id) {
         String hiddenEnd = nadRender == null || id == null ? null : nadRender.hiddenEndIds().get(id);
         if (hiddenEnd != null && container.getNetwork().getVoltageLevel(hiddenEnd) instanceof VoltageLevel voltageLevel) {
-            return () -> center(voltageLevel);
+            return target -> center(voltageLevel, target);
         }
         return switch (areaEquipment(id)) {
-            case VoltageLevel voltageLevel when voltageLevel != container -> () -> center(voltageLevel);
+            case VoltageLevel voltageLevel when voltageLevel != container -> target -> center(voltageLevel, target);
             case VoltageLevel _ -> null;
-            case Identifiable<?> equipment when EquipmentDetails.supports(equipment) -> () -> EquipmentDetails.open(sceneModel, equipment);
+            case Identifiable<?> equipment when EquipmentDetails.supports(equipment) -> target -> openDetails(equipment, target);
             case null, default -> null;
         };
     }
@@ -576,21 +541,17 @@ public final class ContainerDiagram extends AbstractDisposableController {
         }
         List<MenuItem> items = new ArrayList<>();
         if (EquipmentDetails.supports(equipment)) {
-            MenuItem detailsItem = new MenuItem(Messages.get("detail.open.tooltip"));
-            detailsItem.setOnAction(_ -> EquipmentDetails.open(sceneModel, equipment));
-            items.add(detailsItem);
+            items.add(Links.menuItem(Messages.get("detail.open.tooltip"), target -> openDetails(equipment, target)));
             if (equipment instanceof HvdcConverterStation<?> station && station.getHvdcLine() != null) {
-                MenuItem hvdcItem = new MenuItem(Messages.get("substations.diagram.equipment.hvdcLineDetails"));
-                hvdcItem.setOnAction(_ -> EquipmentDetails.open(sceneModel, station.getHvdcLine()));
-                items.add(hvdcItem);
+                items.add(Links.menuItem(Messages.get("substations.diagram.equipment.hvdcLineDetails"), target -> openDetails(station.getHvdcLine(), target)));
             }
-            MenuItem showItem = new MenuItem(node.getNextVId() != null
+            items.add(Links.menuItem(node.getNextVId() != null
                     ? Messages.get("substations.diagram.equipment.goTo", container.getNetwork().getVoltageLevel(node.getNextVId()).getNameOrId())
-                    : Messages.get("substations.diagram.equipment.showInTable"));
-            showItem.setOnAction(_ -> showEquipment(node, equipment));
-            items.add(showItem);
+                    : Messages.get("substations.diagram.equipment.showInTable"), target -> showEquipment(node, equipment, target)));
+            // where a click leads
+            items.addAll(Links.menuItems(node.getNextVId() == null ? target -> openDetails(equipment, target) : target -> showEquipment(node, equipment, target)));
         }
-        List<MenuItem> edits = EditMenus.items(sceneModel, () -> pane.getWebView().getScene().getWindow(), equipment.getParentNetwork(), equipment);
+        List<MenuItem> edits = EditMenus.items(sceneModel, equipment.getParentNetwork(), equipment);
         if (!items.isEmpty() && !edits.isEmpty()) {
             items.add(new SeparatorMenuItem());
         }
@@ -607,7 +568,7 @@ public final class ContainerDiagram extends AbstractDisposableController {
         return true;
     }
 
-    // a voltage level: its single line diagram, centering this diagram on it, an area diagram of it in a new window;
+    // a voltage level: its single line diagram, centering this diagram on it, an area diagram of it in a new tab or window;
     // other equipment: its row in the equipment tables, then for each voltage level it connects, its single line
     // diagram and centering this diagram on it
     private List<MenuItem> areaContextMenuItems(String id) {
@@ -617,39 +578,35 @@ public final class ContainerDiagram extends AbstractDisposableController {
         }
         List<MenuItem> items = new ArrayList<>();
         if (EquipmentDetails.supports(equipment)) {
-            items.add(menuItem(Messages.get("detail.open.tooltip"), () -> EquipmentDetails.open(sceneModel, equipment)));
+            items.add(Links.menuItem(Messages.get("detail.open.tooltip"), target -> openDetails(equipment, target)));
         }
         if (equipment instanceof VoltageLevel voltageLevel) {
-            items.add(menuItem(Messages.get("substations.diagram.area.singleLine"),
-                    () -> navigateFromArea(voltageLevel, ContainerNavigationState.ContainerTab.SINGLE_LINE, null)));
+            items.add(Links.menuItem(Messages.get("substations.diagram.area.singleLine"),
+                target -> openContainer(voltageLevel, ContainerTab.SINGLE_LINE, null, target)));
             if (voltageLevel != container) {
-                items.add(menuItem(Messages.get("substations.diagram.area.center", voltageLevel.getNameOrId()), () -> center(voltageLevel)));
+                items.add(Links.menuItem(Messages.get("substations.diagram.area.center", voltageLevel.getNameOrId()), target -> center(voltageLevel, target)));
             }
-            sceneModel.getSeparateWindows().ifPresent(windows -> items.add(menuItem(Messages.get("separateWindows.open"),
-                    () -> open(windows, false, Kind.AREA, voltageLevel))));
+            items.addAll(Links.menuItems(target -> center(voltageLevel, target)));
         } else {
             List<VoltageLevel> voltageLevels = voltageLevelsOf(equipment);
             if (!voltageLevels.isEmpty()) {
-                items.add(menuItem(Messages.get("substations.diagram.equipment.showInTable"),
-                        () -> navigateFromArea(voltageLevels.getFirst(), equipmentTab(equipment), equipment)));
+                items.add(Links.menuItem(Messages.get("substations.diagram.equipment.showInTable"),
+                    target -> openContainer(voltageLevels.getFirst(), equipmentTab(equipment), equipment, target)));
             }
-            voltageLevels.forEach(voltageLevel -> items.add(menuItem(Messages.get("substations.diagram.equipment.goTo", voltageLevel.getNameOrId()),
-                    () -> navigateFromArea(voltageLevel, ContainerNavigationState.ContainerTab.SINGLE_LINE, null))));
+            voltageLevels.forEach(voltageLevel -> items.add(Links.menuItem(Messages.get("substations.diagram.equipment.goTo", voltageLevel.getNameOrId()),
+                target -> openContainer(voltageLevel, ContainerTab.SINGLE_LINE, null, target))));
             voltageLevels.stream().filter(voltageLevel -> voltageLevel != container).forEach(voltageLevel -> items.add(
-                    menuItem(Messages.get("substations.diagram.area.center", voltageLevel.getNameOrId()), () -> center(voltageLevel))));
+                Links.menuItem(Messages.get("substations.diagram.area.center", voltageLevel.getNameOrId()), target -> center(voltageLevel, target))));
+            if (EquipmentDetails.supports(equipment)) {
+                items.addAll(Links.menuItems(target -> openDetails(equipment, target)));
+            }
         }
-        List<MenuItem> edits = EditMenus.items(sceneModel, () -> pane.getWebView().getScene().getWindow(), equipment.getParentNetwork(), equipment);
+        List<MenuItem> edits = EditMenus.items(sceneModel, equipment.getParentNetwork(), equipment);
         if (!items.isEmpty() && !edits.isEmpty()) {
             items.add(new SeparatorMenuItem());
         }
         items.addAll(edits);
         return items;
-    }
-
-    private static MenuItem menuItem(String text, Runnable action) {
-        MenuItem item = new MenuItem(text);
-        item.setOnAction(_ -> action.run());
-        return item;
     }
 
     // a branch's sides, a three windings transformer's legs, an HVDC line's converter stations, an injection's own
@@ -664,21 +621,25 @@ public final class ContainerDiagram extends AbstractDisposableController {
         return terminals.map(Terminal::getVoltageLevel).distinct().toList();
     }
 
-    // in a separate window, this diagram shows target; in the main window, through navigation so that Back returns here
-    private void center(VoltageLevel target) {
-        if (sceneModel.isSeparate()) {
-            setContainer(target);
-            sceneModel.getDetailWindows().ifPresent(windows -> windows.retarget(this, kind + "/" + target.getId()));
-            return;
-        }
-        navigateFromArea(target, ContainerNavigationState.ContainerTab.AREA, null);
+    private void center(VoltageLevel voltageLevel, OpenTarget target) {
+        openContainer(voltageLevel, ContainerTab.AREA, null, target);
     }
 
-    private void navigateFromArea(Container<?> target, ContainerNavigationState.ContainerTab tab, Identifiable<?> equipment) {
-        // not necessarily in history yet, see showEquipment
-        sceneModel.record(NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(container,
-                ContainerNavigationState.ContainerTab.AREA)));
-        sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(target, tab, equipment)));
+    private void openDetails(Identifiable<?> equipment, OpenTarget target) {
+        recordIfLeft(target);
+        EquipmentDetails.open(sceneModel, equipment, target);
+    }
+
+    private void openContainer(Container<?> opened, ContainerTab tab, Identifiable<?> equipment, OpenTarget target) {
+        recordIfLeft(target);
+        sceneModel.open(sceneModel.routes().container(opened, tab, equipment), target);
+    }
+
+    // for Back to return to this diagram, which may not be the current history entry (e.g. centered by its own means)
+    private void recordIfLeft(OpenTarget target) {
+        if (target.equals(OpenTarget.CURRENT_TAB)) {
+            sceneModel.record(sceneModel.routes().container(container, kind == Kind.AREA ? ContainerTab.AREA : ContainerTab.SINGLE_LINE));
+        }
     }
 
     /**
@@ -690,7 +651,7 @@ public final class ContainerDiagram extends AbstractDisposableController {
             if (container == null) {
                 return;
             }
-            List<MenuItem> items = EditMenus.items(sceneModel, () -> pane.getWebView().getScene().getWindow(), container.getParentNetwork(), container);
+            List<MenuItem> items = EditMenus.items(sceneModel, container.getParentNetwork(), container);
             if (!items.isEmpty()) {
                 contextMenu.getItems().setAll(items);
                 contextMenu.show(pane.getWebView(), contextMenuX, contextMenuY);
@@ -713,48 +674,39 @@ public final class ContainerDiagram extends AbstractDisposableController {
         return node == null || node.getEquipmentId() == null ? null : container.getNetwork().getIdentifiable(node.getEquipmentId());
     }
 
-    private void showEquipment(GraphMetadata.NodeMetadata node, Identifiable<?> equipment) {
-        Network network = container.getNetwork();
-        if (node.getNextVId() != null) {
-            // the same feeder at the other end, so that the user sees where they come from
-            String equipmentId = node.getEquipmentId();
-            highlight(new Highlight(network.getVoltageLevel(node.getNextVId()),
-                    other -> equipmentId.equals(other.getEquipmentId()) && other.getNextVId() != null));
-        }
-        // a diagram leading to another stays in its own scene: in a separate window, this one shows it instead
-        if (node.getNextVId() != null && sceneModel.isSeparate()) {
-            VoltageLevel target = network.getVoltageLevel(node.getNextVId());
-            setContainer(target);
-            sceneModel.getDetailWindows().ifPresent(windows -> windows.retarget(this, kind + "/" + target.getId()));
+    private void showEquipment(GraphMetadata.NodeMetadata node, Identifiable<?> equipment, OpenTarget target) {
+        if (node.getNextVId() == null) {
+            ContainerTab tab = equipmentTab(equipment);
+            openContainer(container, tab, tab == ContainerTab.SINGLE_LINE ? null : equipment, target);
             return;
         }
-        Container<?> target = node.getNextVId() != null ? network.getVoltageLevel(node.getNextVId()) : container;
-        ContainerNavigationState.ContainerTab tab = node.getNextVId() != null ? ContainerNavigationState.ContainerTab.SINGLE_LINE : equipmentTab(equipment);
-        // this state isn't guaranteed to already be in history (e.g. reached via search, which doesn't record one):
-        // record it so navigating back from the equipment lands back on this diagram
-        sceneModel.record(NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(container)));
-        sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(target, tab,
-                tab == ContainerNavigationState.ContainerTab.SINGLE_LINE ? null : equipment)));
+        VoltageLevel otherEnd = container.getNetwork().getVoltageLevel(node.getNextVId());
+        if (target.equals(OpenTarget.CURRENT_TAB)) {
+            // the same feeder at the other end, so that the user sees where they come from
+            String equipmentId = node.getEquipmentId();
+            highlight(new Highlight(otherEnd, other -> equipmentId.equals(other.getEquipmentId()) && other.getNextVId() != null));
+        }
+        openContainer(otherEnd, ContainerTab.SINGLE_LINE, null, target);
     }
 
-    private static ContainerNavigationState.ContainerTab equipmentTab(Identifiable<?> equipment) {
+    private static ContainerTab equipmentTab(Identifiable<?> equipment) {
         return switch (equipment) {
-            case Generator _ -> ContainerNavigationState.ContainerTab.GENERATORS;
-            case Battery _ -> ContainerNavigationState.ContainerTab.BATTERIES;
-            case Load _ -> ContainerNavigationState.ContainerTab.LOADS;
-            case ShuntCompensator _ -> ContainerNavigationState.ContainerTab.SHUNT_COMPENSATORS;
-            case StaticVarCompensator _ -> ContainerNavigationState.ContainerTab.STATIC_VAR_COMPENSATORS;
-            case VscConverterStation _ -> ContainerNavigationState.ContainerTab.VSC_CONVERTER_STATIONS;
-            case LccConverterStation _ -> ContainerNavigationState.ContainerTab.LCC_CONVERTER_STATIONS;
-            case TwoWindingsTransformer _, ThreeWindingsTransformer _ -> ContainerNavigationState.ContainerTab.TRANSFORMERS;
-            case BusbarSection _ -> ContainerNavigationState.ContainerTab.BUSBAR_SECTIONS;
-            case Switch _ -> ContainerNavigationState.ContainerTab.SWITCHES;
-            case Line _ -> ContainerNavigationState.ContainerTab.LINES;
-            case TieLine _ -> ContainerNavigationState.ContainerTab.TIE_LINES;
-            case HvdcLine _ -> ContainerNavigationState.ContainerTab.HVDC_LINES;
-            case BoundaryLine _ -> ContainerNavigationState.ContainerTab.BOUNDARY_LINES;
-            case Ground _ -> ContainerNavigationState.ContainerTab.GROUNDS;
-            case null, default -> ContainerNavigationState.ContainerTab.SINGLE_LINE;
+            case Generator _ -> ContainerTab.GENERATORS;
+            case Battery _ -> ContainerTab.BATTERIES;
+            case Load _ -> ContainerTab.LOADS;
+            case ShuntCompensator _ -> ContainerTab.SHUNT_COMPENSATORS;
+            case StaticVarCompensator _ -> ContainerTab.STATIC_VAR_COMPENSATORS;
+            case VscConverterStation _ -> ContainerTab.VSC_CONVERTER_STATIONS;
+            case LccConverterStation _ -> ContainerTab.LCC_CONVERTER_STATIONS;
+            case TwoWindingsTransformer _, ThreeWindingsTransformer _ -> ContainerTab.TRANSFORMERS;
+            case BusbarSection _ -> ContainerTab.BUSBAR_SECTIONS;
+            case Switch _ -> ContainerTab.SWITCHES;
+            case Line _ -> ContainerTab.LINES;
+            case TieLine _ -> ContainerTab.TIE_LINES;
+            case HvdcLine _ -> ContainerTab.HVDC_LINES;
+            case BoundaryLine _ -> ContainerTab.BOUNDARY_LINES;
+            case Ground _ -> ContainerTab.GROUNDS;
+            case null, default -> ContainerTab.SINGLE_LINE;
         };
     }
 
@@ -762,6 +714,10 @@ public final class ContainerDiagram extends AbstractDisposableController {
     public void onSwitchClick(String id) {
         UnexpectedErrors.guard(() -> {
             Objects.requireNonNull(id);
+            if (!clicks.target().equals(OpenTarget.CURRENT_TAB)) {
+                // meant to open something, which a switch doesn't
+                return;
+            }
             // not while a background job uses the network (see MainModel.markBusy), e.g. this diagram's re-render
             // after a previous click
             if (mainModel.isBusy(container.getNetwork())) {

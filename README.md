@@ -56,10 +56,12 @@ Networks view), open a network file (from the file chooser or by drag and drop),
 load flow from the toolbar, and browse the results in the equipment tables, diagrams and violations view.
 
 The user's guide, with step-by-step load flow, security analysis, sensitivity analysis and remedial action
-optimization tutorials, is in the application under _Help > User's Guide (PDF)_ or _(HTML)_. Its sources are in [`docs/ug`](docs/ug).
+optimization tutorials, is in the application under _☰ > Help > User's Guide (PDF)_ or _(HTML)_. Its sources are in [`docs/ug`](docs/ug).
 
 ## What it can do
 
+- **Browser-like windows and tabs**: each tab with its own network and history, links opening in the current tab, a new
+  tab or a new window, tabs dragged between windows.
 - **Networks**: import CGMES, UCTE-DEF, IIDM (XML, JSON, binary), MATPOWER, PSS®E, IEEE CDF and PowerFactory
   networks from a file, a folder or by drag and drop, with per-format import parameters; built-in sample networks;
   export with per-format parameters; create a new network; merge networks and detach subnetworks.

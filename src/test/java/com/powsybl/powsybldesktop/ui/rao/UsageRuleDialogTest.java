@@ -12,11 +12,13 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.cnec.Cnec;
+import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.rao.CracEdits;
 import com.powsybl.powsybldesktop.rao.RaoTestCases;
 import com.powsybl.powsybldesktop.rao.UsageRuleEdits.Kind;
 import com.powsybl.powsybldesktop.rao.UsageRuleEdits.UsageRuleSpec;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
@@ -38,11 +40,9 @@ class UsageRuleDialogTest extends AbstractHeadlessApplicationTest {
 
     private final Network network = RaoTestCases.network();
     private final Crac crac = RaoTestCases.crac(network);
-    private Stage stage;
 
     @Override
     public void start(Stage stage) {
-        this.stage = stage;
         stage.setScene(new Scene(new StackPane(), 200, 200));
         stage.show();
     }
@@ -53,7 +53,7 @@ class UsageRuleDialogTest extends AbstractHeadlessApplicationTest {
 
     private UsageRuleDialog dialog(Crac crac) {
         AtomicReference<UsageRuleDialog> dialog = new AtomicReference<>();
-        interact(() -> dialog.set(new UsageRuleDialog(stage, crac, network, state -> state.getId())));
+        interact(() -> dialog.set(new UsageRuleDialog(new SceneModel(new MainModel()), crac, network, state -> state.getId())));
         return dialog.get();
     }
 

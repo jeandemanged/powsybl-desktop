@@ -13,30 +13,35 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.DialogLayer;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TablePosition;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.testfx.util.WaitForAsyncUtils;
 
 import java.io.IOException;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -51,6 +56,7 @@ class SubstationsTableControllerTest extends AbstractHeadlessApplicationTest {
 
     private SubstationsTableController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -60,11 +66,14 @@ class SubstationsTableControllerTest extends AbstractHeadlessApplicationTest {
         controller = loader.getController();
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
-        controller.setSceneModel(SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        controller.setSceneModel(sceneModel);
 
-        stage.setScene(new Scene(root));
+        DialogLayer layer = new DialogLayer(sceneModel);
+        layer.setPage(root);
+        stage.setScene(new Scene(layer));
         stage.show();
     }
 
@@ -153,6 +162,27 @@ class SubstationsTableControllerTest extends AbstractHeadlessApplicationTest {
     }
 
     @Test
+    void theTagsButtonOpensADialogAddingTagsOverTheTable() {
+        Substation substation = substation("S1");
+        HBox graphic = (HBox) cellGraphic(controller.geographicalTagsColumn, rowOf(substation));
+        interact(((Button) graphic.getChildren().getFirst())::fire);
+
+        WaitForAsyncUtils.waitForFxEvents();
+        TextField newTag = lookup("#newGeographicalTag").query();
+        assertTrue(newTag.isFocused());
+        for (String tag : List.of("A", " ", "B")) {
+            interact(() -> newTag.setText(tag));
+            type(KeyCode.ENTER);
+        }
+
+        assertEquals(Set.of("A", "B"), substation.getGeographicalTags());
+        assertEquals(Set.of("A", "B"), Set.copyOf(lookup("#geographicalTags").<String>queryListView().getItems()));
+        // still open, to add others, until closed
+        type(KeyCode.ESCAPE);
+        assertTrue(lookup("#newGeographicalTag").tryQuery().isEmpty());
+    }
+
+    @Test
     void goToSubstationSelectsAndClearsSelection() {
         Substation substation = substation("S2");
         int row = rowOf(substation);
@@ -173,9 +203,9 @@ class SubstationsTableControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(link::fire);
 
-        NavigationEvent event = mainModel.getNavigationHistory().currentEventProperty().getValue();
-        assertEquals(NavigationType.SUBSTATIONS, event.navigationType());
-        assertEquals(substation, ((ContainerNavigationState) event.state()).getContainer());
+        Route route = sceneModel.getHistory().currentRouteProperty().getValue();
+        assertEquals(Page.SUBSTATIONS, mainModel.getRoutes().pageOf(route));
+        assertEquals(substation, mainModel.getRoutes().objectOf(route));
     }
 
     // after its detail view's info button and the copy button

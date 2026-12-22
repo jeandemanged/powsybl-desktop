@@ -51,7 +51,7 @@ public class OverloadManagementSystemsController extends AbstractNetworkObjectTa
     private void initialize() {
         initializeTable();
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         substationColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getSubstation().getNameOrId()));
         TableColumnSupport.configureEditableBooleanColumn(enabledColumn, OverloadManagementSystem::isEnabled, OverloadManagementSystem::setEnabled);
         monitoredElementColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getMonitoredElementId()));
@@ -64,8 +64,7 @@ public class OverloadManagementSystemsController extends AbstractNetworkObjectTa
         super.setSceneModel(sceneModel);
         TableEditActions.install(overloadManagementSystemsTableView, sceneModel, () -> {
             OverloadManagementSystem selected = overloadManagementSystemsTableView.getSelectionModel().getSelectedItem();
-            return List.of(EditMenus.overloadManagementSystemItem(sceneModel, () -> overloadManagementSystemsTableView.getScene().getWindow(),
-                    sceneModel.getNetwork(), selected == null ? null : selected.getSubstation()));
+            return List.of(EditMenus.overloadManagementSystemItem(sceneModel, sceneModel.getNetwork(), selected == null ? null : selected.getSubstation()));
         });
     }
 

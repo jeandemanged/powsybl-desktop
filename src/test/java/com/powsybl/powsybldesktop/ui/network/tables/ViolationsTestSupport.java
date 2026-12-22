@@ -19,7 +19,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 
 /**
- * Stands in for MainController, which computes the violations of a loaded network and after each load flow run.
+ * Stands in for NetworkJobs, which computes the violations of a loaded network and after each load flow run.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */

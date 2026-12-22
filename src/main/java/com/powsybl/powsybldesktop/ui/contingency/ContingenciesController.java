@@ -141,7 +141,7 @@ public class ContingenciesController extends AbstractDisposableController implem
     private final ObservableList<Contingency> instantiated = FXCollections.observableArrayList();
     private final FilteredList<Contingency> shown = new FilteredList<>(instantiated);
     // The enabled/disabled flag itself lives in NetworkStudy (contingencyListEnabledProperty), since the security
-    // analysis run in MainController needs it too - this just tracks, by identity, which lists this controller
+    // analysis run by Computations needs it too - this just tracks, by identity, which lists this controller
     // has already attached its refreshInstantiatedTable listener to, so re-fetching the same property (e.g. from
     // the cell factory) doesn't pile up duplicate listeners.
     private final Set<ContingencyList> listenedEnabledLists = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -422,7 +422,7 @@ public class ContingenciesController extends AbstractDisposableController implem
             FXMLLoader loader = new FXMLLoader(getClass().getResource("default-contingency-list-form.fxml"), Messages.bundle());
             Node node = loader.load();
             DefaultContingencyListFormController controller = loader.getController();
-            controller.setContingencyList(list, mainModel, network, onReplace);
+            controller.setContingencyList(list, sceneModel, network, onReplace);
             return node;
         } catch (IOException e) {
             throw new UncheckedIOException(e);

@@ -73,7 +73,7 @@ public class SwitchesController extends AbstractDisposableController implements 
         TableColumnSupport.onEditApplied(switchesTableView, aSwitch -> mainModel.setUpdate(aSwitch.getVoltageLevel()));
 
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         kindColumn.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue().getKind()));
         TableColumnSupport.configureEditableBooleanColumn(openColumn, Switch::isOpen, Switch::setOpen);
         // retain status only means anything in a node/breaker voltage level (see Switch::setRetained) -
@@ -87,7 +87,7 @@ public class SwitchesController extends AbstractDisposableController implements 
         this.sceneModel = Objects.requireNonNull(sceneModel);
         this.mainModel = sceneModel.getMainModel();
         // see AbstractEquipmentTableController.setSceneModel
-        switchesTableView.editableProperty().bind(mainModel.networkBusyProperty().not());
+        switchesTableView.editableProperty().bind(sceneModel.networkBusyProperty().not());
         listenerManager.listen(mainModel.structureChangeProperty(), (_, _, change) -> {
             if (change != null) {
                 refresh();
@@ -96,7 +96,7 @@ public class SwitchesController extends AbstractDisposableController implements 
         // see AbstractEquipmentTableController.setSceneModel
         listenerManager.listen(mainModel.updateProperty(), (_, _, _) -> switchesTableView.refresh());
         TableEditActions.install(switchesTableView, sceneModel, () -> List.of(EditMenus.switchItem(sceneModel,
-                () -> switchesTableView.getScene().getWindow(), sceneModel.getNetwork(), container instanceof VoltageLevel voltageLevel ? voltageLevel : null)));
+                sceneModel.getNetwork(), container instanceof VoltageLevel voltageLevel ? voltageLevel : null)));
     }
 
     @Override

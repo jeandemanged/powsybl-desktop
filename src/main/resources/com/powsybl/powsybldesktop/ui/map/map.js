@@ -436,6 +436,14 @@ map.on('click', function (e) {
     }
 });
 
+// called on a middle click, for which the page gets no click event (see WebClicks), as mapContextMenuAt
+function clickAt(x, y) {
+    if (!edit && !placing) {
+        var latlng = map.containerPointToLatLng(L.point(x, y));
+        window.controller.onMapClick(latlng.lat, latlng.lng, map.getZoom());
+    }
+}
+
 // called by MapController on a right-click, the WebView not dispatching contextmenu events to the page (its own
 // context menu disabled), with the pointer in CSS pixels of the viewport
 function mapContextMenuAt(x, y) {

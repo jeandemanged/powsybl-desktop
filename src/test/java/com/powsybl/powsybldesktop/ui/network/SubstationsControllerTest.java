@@ -16,9 +16,9 @@ import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.NetworkChanges;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.edit.NetworkEdits;
 import com.powsybl.powsybldesktop.search.NetworkSearchIndex;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
@@ -59,6 +59,7 @@ class SubstationsControllerTest extends AbstractHeadlessApplicationTest {
 
     private SubstationsController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -68,9 +69,10 @@ class SubstationsControllerTest extends AbstractHeadlessApplicationTest {
         controller = loader.getController();
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
-        controller.setSceneModel(SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root));
         stage.show();
@@ -144,7 +146,7 @@ class SubstationsControllerTest extends AbstractHeadlessApplicationTest {
     void aNetworkUpdateDoesNotRevealTheSearchMatchAgain() throws TimeoutException {
         VoltageLevel vl1 = network.getVoltageLevel("VL1");
         VoltageLevel vl9 = network.getVoltageLevel("VL9");
-        interact(() -> mainModel.setSearchIndex(network, NetworkSearchIndex.build(network)));
+        interact(() -> mainModel.getStudy(network).setSearchIndex(network, NetworkSearchIndex.build(network)));
         TextField searchField = lookup(".text-field").match(node -> node.isVisible() && ((TextField) node).getPromptText() != null).queryAs(TextField.class);
         interact(() -> searchField.setText("VL9"));
         Await.until(() -> treeView().getSelectionModel().getSelectedItem() != null
@@ -188,19 +190,18 @@ class SubstationsControllerTest extends AbstractHeadlessApplicationTest {
         interact(() -> tabPane().getSelectionModel().select(tabWithText(Messages.get("desktop.common.equipment.generator.plural"))));
 
         // tab selection is recorded in history (like the tree selection above) without becoming the
-        // "current" navigation event, since it doesn't need to re-trigger MainController's view swap
-        NavigationEvent event = mainModel.getNavigationHistory().getPast().getLast();
-        assertEquals(NavigationType.SUBSTATIONS, event.navigationType());
-        ContainerNavigationState state = (ContainerNavigationState) event.state();
-        assertEquals(vl1, state.getContainer());
-        assertEquals(ContainerNavigationState.ContainerTab.GENERATORS, state.getTab());
+        // "current" route, since it doesn't need to re-trigger the tab's view swap
+        Route route = sceneModel.getHistory().getPast().getLast();
+        assertEquals(Page.SUBSTATIONS, mainModel.getRoutes().pageOf(route));
+        assertEquals(vl1, mainModel.getRoutes().objectOf(route));
+        assertEquals(ContainerTab.GENERATORS, mainModel.getRoutes().tabOf(route));
     }
 
     @Test
     void navigateToFallsBackToSingleLineDiagramWhenTargetTabIsNotShown() {
         VoltageLevel vl1 = network.getVoltageLevel("VL1");
 
-        interact(() -> controller.navigateTo(vl1, ContainerNavigationState.ContainerTab.SHUNT_COMPENSATORS));
+        interact(() -> controller.navigateTo(vl1, ContainerTab.SHUNT_COMPENSATORS));
 
         assertEquals(Messages.get("desktop.common.singleLineDiagram"), tabPane().getSelectionModel().getSelectedItem().getText());
     }
@@ -209,7 +210,7 @@ class SubstationsControllerTest extends AbstractHeadlessApplicationTest {
     void navigateToRestoresASelectedEquipmentTab() {
         VoltageLevel vl9 = network.getVoltageLevel("VL9");
 
-        interact(() -> controller.navigateTo(vl9, ContainerNavigationState.ContainerTab.SHUNT_COMPENSATORS));
+        interact(() -> controller.navigateTo(vl9, ContainerTab.SHUNT_COMPENSATORS));
 
         assertEquals(Messages.get("desktop.common.equipment.shuntCompensator.plural"), tabPane().getSelectionModel().getSelectedItem().getText());
     }
@@ -219,7 +220,7 @@ class SubstationsControllerTest extends AbstractHeadlessApplicationTest {
         VoltageLevel vl1 = network.getVoltageLevel("VL1");
         Generator generator = vl1.getGenerators().iterator().next();
 
-        interact(() -> controller.navigateTo(vl1, ContainerNavigationState.ContainerTab.GENERATORS, generator));
+        interact(() -> controller.navigateTo(vl1, ContainerTab.GENERATORS, generator));
 
         Tab selected = tabPane().getSelectionModel().getSelectedItem();
         assertEquals(Messages.get("desktop.common.equipment.generator.plural"), selected.getText());

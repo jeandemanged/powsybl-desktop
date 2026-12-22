@@ -8,12 +8,14 @@
 package com.powsybl.powsybldesktop.ui.window;
 
 import com.powsybl.ieeecdf.converter.IeeeCdfNetworkFactory;
+import com.powsybl.iidm.network.BusbarSection;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.NetworkNavigationState;
+import com.powsybl.powsybldesktop.core.ObjectRenaming;
+import com.powsybl.powsybldesktop.core.Routes;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
+import com.powsybl.powsybldesktop.ui.testutil.SubnetworksTestFactory;
 import javafx.application.Platform;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -21,9 +23,9 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
@@ -45,97 +47,147 @@ class SceneModelTest {
 
     private final Network network = IeeeCdfNetworkFactory.create14();
     private final Network otherNetwork = IeeeCdfNetworkFactory.create9();
+    private final Network root = SubnetworksTestFactory.create();
+    private final Network nodeBreaker = root.getSubnetwork(SubnetworksTestFactory.NODE_BREAKER);
+    private final Network busBreaker = root.getSubnetwork(SubnetworksTestFactory.BUS_BREAKER);
+    private final BusbarSection busbarSection = nodeBreaker.getBusbarSectionStream().findFirst().orElseThrow();
 
-    private MainModel mainModel() {
-        MainModel mainModel = new MainModel();
+    private final MainModel mainModel = new MainModel();
+    private final Routes routes = mainModel.getRoutes();
+
+    // selects networks as a tab does
+    private SceneModel tab() {
+        SceneModel tab = new SceneModel(mainModel);
+        tab.getHistory().currentRouteProperty().addListener((_, _, route) -> {
+            if (route != null) {
+                tab.selectNetworkOf(route);
+            }
+        });
+        return tab;
+    }
+
+    @Test
+    void takesTheFirstNetworkLoadedOnly() {
+        SceneModel tab = tab();
+
         mainModel.addNetwork(network);
         mainModel.addNetwork(otherNetwork);
-        mainModel.setNetwork(network);
-        return mainModel;
+
+        assertSame(network, tab.getNetwork());
     }
 
     @Test
-    void mainSceneFollowsTheSelectionAndSeparateSceneKeepsItsNetwork() {
-        MainModel mainModel = mainModel();
-        SceneModel main = SceneModel.main(mainModel);
-        SceneModel separate = SceneModel.separate(mainModel, () -> { });
+    void tabsHaveTheirOwnNetworkHistoryAndDiagramSettings() {
+        mainModel.addNetwork(network);
+        mainModel.addNetwork(otherNetwork);
+        SceneModel tab = tab();
+        SceneModel otherTab = tab();
 
-        mainModel.setNetwork(otherNetwork);
+        otherTab.navigate(routes.page(Page.MAP, otherNetwork));
+        otherTab.diagramZoomProperty().set(1.5);
 
-        assertSame(otherNetwork, main.getNetwork());
-        assertSame(network, separate.getNetwork());
-        assertFalse(main.isSeparate());
-        assertTrue(separate.isSeparate());
+        assertSame(otherNetwork, otherTab.getNetwork());
+        assertSame(network, tab.getNetwork());
+        assertNull(tab.getHistory().getCurrent());
+        assertEquals(1, tab.diagramZoomProperty().get());
     }
 
     @Test
-    void onlyTheMainSceneRecordsItsState() {
-        MainModel mainModel = mainModel();
-        NavigationEvent event = NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(network.getVoltageLevel("VL1")));
+    void closingTheNetworkClearsItAndItsHistory() {
+        mainModel.addNetwork(network);
+        mainModel.addNetwork(otherNetwork);
+        SceneModel tab = tab();
+        tab.navigate(routes.page(Page.MAP, otherNetwork));
+        tab.navigate(routes.page(Page.MAP, network));
 
-        SceneModel.separate(mainModel, () -> { }).record(event);
-        assertTrue(mainModel.getNavigationHistory().getPast().isEmpty());
+        mainModel.removeNetwork(network);
 
-        SceneModel.main(mainModel).record(event);
-        assertEquals(List.of(event), mainModel.getNavigationHistory().getPast());
-        // recorded, not dispatched to the main window
-        assertEquals(null, mainModel.getNavigationHistory().currentEventProperty().get());
+        assertEquals(List.of(routes.page(Page.MAP, otherNetwork)), tab.getHistory().getPast());
+        assertSame(otherNetwork, tab.getNetwork());
     }
 
     @Test
-    void separateSceneNavigatesTheMainWindowAndBringsItToFront() {
-        MainModel mainModel = mainModel();
-        boolean[] broughtToFront = {false};
-        NavigationEvent event = NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(network.getVoltageLevel("VL1")));
+    void aTabLeftWithoutHistoryGoesToTheNetworksPage() {
+        mainModel.addNetwork(root);
+        SceneModel tab = tab();
+        tab.navigate(routes.page(Page.MAP, nodeBreaker));
 
-        SceneModel.separate(mainModel, () -> broughtToFront[0] = true).navigate(event);
+        mainModel.removeNetwork(root);
 
-        assertEquals(event, mainModel.getNavigationHistory().currentEventProperty().get());
-        assertEquals(List.of(event), mainModel.getNavigationHistory().getPast());
-        assertTrue(broughtToFront[0]);
+        assertNull(tab.getNetwork());
+        assertEquals(List.of(routes.page(Page.NETWORKS)), tab.getHistory().getPast());
     }
 
     @Test
-    void separateSceneDiagramStateStartsFromTheMainOneAndIsItsOwn() {
-        MainModel mainModel = mainModel();
-        mainModel.setDiagramZoom(1.5);
-        SceneModel separate = SceneModel.separate(mainModel, () -> { });
+    void detachingASubnetworkMovesTheTabToTheNewNetwork() {
+        mainModel.addNetwork(root);
+        SceneModel tab = tab();
+        tab.navigate(routes.page(Page.NETWORKS, nodeBreaker));
 
-        separate.diagramZoomProperty().set(0.5);
+        Network detached = mainModel.detachSubnetworks(List.of(nodeBreaker)).getFirst();
 
-        assertEquals(1.5, mainModel.getDiagramZoom());
-        assertEquals(0.5, separate.diagramZoomProperty().get());
+        assertNotSame(nodeBreaker, detached);
+        assertSame(detached, tab.getNetwork());
+        assertEquals(List.of(routes.page(Page.NETWORKS, detached)), tab.getHistory().getPast());
     }
 
     @Test
-    void networkChangeGuardIsOnlyAskedForAnotherNetwork() {
-        MainModel mainModel = mainModel();
-        int[] asked = {0};
-        mainModel.setNetworkChangeGuard(_ -> {
-            asked[0]++;
-            return false;
-        });
+    void historyFollowsARenamedObject() {
+        mainModel.addNetwork(network);
+        SceneModel tab = tab();
+        tab.navigate(routes.object(Page.EQUIPMENT, network.getGenerator("B1-G")));
 
-        assertTrue(mainModel.confirmNetworkChange(network));
-        assertFalse(mainModel.confirmNetworkChange(otherNetwork));
-        assertEquals(1, asked[0]);
+        network.getGenerator("B1-G").setId("RENAMED");
+        mainModel.setObjectRenamed(new ObjectRenaming(network, "B1-G", "RENAMED"));
+
+        assertSame(network.getGenerator("RENAMED"), routes.objectOf(tab.getHistory().getCurrent()));
     }
 
     @Test
-    void vetoedNavigationIsNeitherDispatchedNorRecorded() {
-        MainModel mainModel = mainModel();
-        var history = mainModel.getNavigationHistory();
-        NavigationEvent first = NavigationEvent.create(NavigationType.NETWORKS, NetworkNavigationState.create(network));
-        NavigationEvent second = NavigationEvent.create(NavigationType.NETWORKS, NetworkNavigationState.create(otherNetwork));
-        history.navigate(first);
-        history.navigate(second);
-        history.setGuard(event -> event != first);
+    void navigationWithinTheSelectedSubnetworkKeepsIt() {
+        mainModel.addNetwork(root);
+        SceneModel tab = tab();
+        tab.navigate(routes.page(Page.NETWORKS, nodeBreaker));
 
-        history.navigateBackward();
-        assertEquals(List.of(first, second), history.getPast());
-        assertEquals(second, history.currentEventProperty().get());
+        tab.navigate(routes.table(Page.NETWORK_TABLE_BUSBAR_SECTIONS, busbarSection));
+        assertSame(nodeBreaker, tab.getNetwork());
+        tab.navigate(routes.container(busbarSection.getTerminal().getVoltageLevel()));
+        assertSame(nodeBreaker, tab.getNetwork());
+    }
 
-        history.navigate(first);
-        assertEquals(List.of(first, second), history.getPast());
+    // a tie line between subnetworks is held by the root network, only shown with it selected
+    @Test
+    void rootNetworkSelectedToShowItsOwnEquipmentIsLeftForTheNextSubnetworkEquipment() {
+        mainModel.addNetwork(root);
+        SceneModel tab = tab();
+        tab.navigate(routes.page(Page.NETWORKS, nodeBreaker));
+
+        tab.navigate(routes.table(Page.NETWORK_TABLE_TIE_LINES, root.getTieLine(SubnetworksTestFactory.TIE_LINE)));
+        assertSame(root, tab.getNetwork());
+
+        tab.navigate(routes.table(Page.NETWORK_TABLE_BUSBAR_SECTIONS, busbarSection));
+        assertSame(nodeBreaker, tab.getNetwork());
+    }
+
+    @Test
+    void rootNetworkSelectedByTheUserIsKept() {
+        mainModel.addNetwork(root);
+        SceneModel tab = tab();
+        tab.navigate(routes.page(Page.NETWORKS, root));
+
+        Route route = routes.table(Page.NETWORK_TABLE_BUSBAR_SECTIONS, busbarSection);
+        tab.navigate(route);
+        assertSame(root, tab.getNetwork());
+        assertSame(busbarSection, routes.selectedOf(tab.getHistory().getCurrent()));
+    }
+
+    @Test
+    void anotherSubnetworksEquipmentSelectsIt() {
+        mainModel.addNetwork(root);
+        SceneModel tab = tab();
+        tab.navigate(routes.page(Page.NETWORKS, nodeBreaker));
+
+        tab.navigate(routes.container(busBreaker.getVoltageLevel("VLHV1")));
+        assertSame(busBreaker, tab.getNetwork());
     }
 }

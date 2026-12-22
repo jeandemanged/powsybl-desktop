@@ -48,6 +48,7 @@ class LimitScalingsControllerTest extends AbstractHeadlessApplicationTest {
     private final Network network = EurostagTutorialExample1Factory.createWithFixedCurrentLimits();
     private LimitScalingsController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -57,9 +58,10 @@ class LimitScalingsControllerTest extends AbstractHeadlessApplicationTest {
         controller = loader.getController();
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
-        controller.setSceneModel(SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root));
         stage.show();

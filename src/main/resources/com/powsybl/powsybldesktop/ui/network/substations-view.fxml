@@ -15,15 +15,16 @@
 <?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.control.Tab?>
 <?import javafx.scene.control.TabPane?>
+<?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.control.TreeView?>
 <?import javafx.scene.layout.*?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
-<SplitPane dividerPositions="0.35" prefHeight="400.0" prefWidth="600.0" xmlns="http://javafx.com/javafx/17.0.12"
+<SplitPane fx:id="splitPane" dividerPositions="0.35" prefHeight="400.0" prefWidth="600.0" xmlns="http://javafx.com/javafx/17.0.12"
            xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.powsybl.powsybldesktop.ui.network.SubstationsController">
     <items>
-        <VBox minHeight="0.0" minWidth="0.0" prefHeight="160.0" prefWidth="100.0">
+        <VBox fx:id="treePane" minHeight="0.0" minWidth="0.0" prefHeight="160.0" prefWidth="100.0">
             <children>
                 <ToolBar>
                     <items>
@@ -70,7 +71,7 @@
         </VBox>
         <AnchorPane>
             <children>
-                <TabPane fx:id="diagramTabPane" tabClosingPolicy="UNAVAILABLE" AnchorPane.bottomAnchor="0.0"
+                <TabPane fx:id="diagramTabPane" styleClass="substations-tabs" tabClosingPolicy="UNAVAILABLE" AnchorPane.bottomAnchor="0.0"
                          AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
                     <tabs>
                         <Tab fx:id="singleLineDiagramTab" text="%desktop.common.singleLineDiagram">
@@ -170,6 +171,14 @@
                         </Tab>
                     </tabs>
                 </TabPane>
+                <ToggleButton fx:id="treeButton" mnemonicParsing="false" onAction="#onToggleTree" AnchorPane.leftAnchor="4.0" AnchorPane.topAnchor="4.0">
+                    <graphic>
+                        <FontIcon iconLiteral="mdi2f-file-tree-outline" iconSize="16"/>
+                    </graphic>
+                    <tooltip>
+                        <Tooltip text="%substations.tree.toggle"/>
+                    </tooltip>
+                </ToggleButton>
             </children>
         </AnchorPane>
     </items>

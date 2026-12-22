@@ -13,10 +13,6 @@ import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.test.FourSubstationsNodeBreakerFactory;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.LoadNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
 import com.powsybl.powsybldesktop.network.edit.NetworkEdits;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.search.NetworkSearchIndex;
@@ -113,23 +109,6 @@ class NetworkChangesTest {
         done.run();
         assertTrue(changes.isEmpty());
         assertEquals(null, network.getSubstation("NEW_S"));
-    }
-
-    @Test
-    void forgetsHistoryEntriesOfRemovedObjects() {
-        Load load = network.getLoad("LD1");
-        NavigationEvent loadEvent = NavigationEvent.create(NavigationType.NETWORK_TABLE_LOADS, LoadNavigationState.create(load));
-        NavigationEvent containerEvent = NavigationEvent.create(NavigationType.SUBSTATIONS,
-                ContainerNavigationState.create(network.getVoltageLevel("S1VL1")));
-        NavigationEvent otherEvent = NavigationEvent.create(NavigationType.SUBSTATIONS,
-                ContainerNavigationState.create(network.getVoltageLevel("S2VL1")));
-        mainModel.getNavigationHistory().navigate(loadEvent);
-        mainModel.getNavigationHistory().navigate(containerEvent);
-        mainModel.getNavigationHistory().navigate(otherEvent);
-
-        NetworkChanges.apply(mainModel, network, n -> NetworkEdits.apply(n, new RemoveVoltageLevelBuilder().withVoltageLevelId("S1VL1").build()));
-
-        assertEquals(List.of(otherEvent), mainModel.getNavigationHistory().getPast());
     }
 
     @Test

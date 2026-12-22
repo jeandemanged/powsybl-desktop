@@ -21,7 +21,7 @@ import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.network.edit.Containers;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
-import javafx.application.Platform;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
@@ -46,7 +46,7 @@ class InjectionCreationsTest extends AbstractCreationDialogTest {
 
     private Optional<Identifiable<?>> createAndConfirm(Network network, Injections.Kind kind, VoltageLevel voltageLevel,
                                                       Identifiable<?> busOrBusbarSection) {
-        return Optional.ofNullable(openAndConfirm(sceneModel -> InjectionCreations.create(sceneModel, stage, kind, voltageLevel, busOrBusbarSection), network));
+        return Optional.ofNullable(openAndConfirm(sceneModel -> InjectionCreations.create(sceneModel, kind, voltageLevel, busOrBusbarSection), network));
     }
 
     @Test
@@ -74,11 +74,12 @@ class InjectionCreationsTest extends AbstractCreationDialogTest {
         network.newVoltageLevel().setId("ALONE").setNominalV(63).setTopologyKind(TopologyKind.BUS_BREAKER).add()
                 .getBusBreakerView().newBus().setId("ALONE_B").add();
         MainModel mainModel = new MainModel();
+        SceneModel sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        AtomicReference<Optional<Identifiable<?>>> created = new AtomicReference<>();
-        Platform.runLater(() -> created.set(InjectionCreations.create(SceneModel.main(mainModel), stage,
+        AtomicReference<TabDialog<Identifiable<?>>> created = new AtomicReference<>();
+        show(sceneModel);
+        interact(() -> created.set(InjectionCreations.create(sceneModel,
                 Injections.Kind.LOAD, network.getVoltageLevel("NORTH_VL"), null)));
-        WaitForAsyncUtils.waitForFxEvents();
         DialogPane dialogPane = lookup(".dialog-pane").queryAs(DialogPane.class);
         ComboBox<Object> substations = from(dialogPane).lookup((ComboBox<?> box) -> box.getItems().contains(network.getSubstation("NORTH"))).query();
         ComboBox<VoltageLevel> voltageLevels = from(dialogPane).lookup((ComboBox<?> box) -> box.getItems().contains(network.getVoltageLevel("NORTH_VL"))).query();
@@ -99,7 +100,7 @@ class InjectionCreationsTest extends AbstractCreationDialogTest {
 
         interact(() -> ((Button) dialogPane.lookupButton(ButtonType.OK)).fire());
         WaitForAsyncUtils.waitForFxEvents();
-        Load load = (Load) created.get().orElseThrow();
+        Load load = (Load) created.get().getResult();
         assertEquals("SOUTH_VL", load.getTerminal().getVoltageLevel().getId());
     }
 
@@ -116,10 +117,11 @@ class InjectionCreationsTest extends AbstractCreationDialogTest {
             }
         }
         MainModel mainModel = new MainModel();
+        SceneModel sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        Platform.runLater(() -> InjectionCreations.create(SceneModel.main(mainModel), stage,
+        show(sceneModel);
+        interact(() -> InjectionCreations.create(sceneModel,
                 Injections.Kind.LOAD, network.getVoltageLevel("NORTH400"), null));
-        WaitForAsyncUtils.waitForFxEvents();
         DialogPane dialogPane = lookup(".dialog-pane").queryAs(DialogPane.class);
         ComboBox<Object> substations = from(dialogPane).lookup((ComboBox<?> box) -> box.getItems().contains(network.getSubstation("NORTH"))).query();
         ComboBox<VoltageLevel> voltageLevels = from(dialogPane).lookup((ComboBox<?> box) -> box.getItems().contains(network.getVoltageLevel("NORTH400"))).query();
@@ -149,17 +151,18 @@ class InjectionCreationsTest extends AbstractCreationDialogTest {
         Network network = EurostagTutorialExample1Factory.create();
         VoltageLevel voltageLevel = network.getVoltageLevel("VLLOAD");
         MainModel mainModel = new MainModel();
+        SceneModel sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        AtomicReference<Optional<Identifiable<?>>> created = new AtomicReference<>();
-        Platform.runLater(() -> created.set(InjectionCreations.create(SceneModel.main(mainModel), stage,
+        AtomicReference<TabDialog<Identifiable<?>>> created = new AtomicReference<>();
+        show(sceneModel);
+        interact(() -> created.set(InjectionCreations.create(sceneModel,
                 Injections.Kind.SHUNT_COMPENSATOR, voltageLevel, null)));
-        WaitForAsyncUtils.waitForFxEvents();
         DialogPane dialogPane = lookup(".dialog-pane").queryAs(DialogPane.class);
         // the linear model's B per section is required by IIDM
         clickOn(dialogPane.lookupButton(ButtonType.OK));
         WaitForAsyncUtils.waitForFxEvents();
 
-        assertTrue(dialogPane.getScene().getWindow().isShowing());
+        assertTrue(created.get().isShowing());
         assertEquals(0, network.getShuntCompensatorCount());
 
         TextField bPerSection = from(dialogPane).lookup(".text-field").nth(2).queryAs(TextField.class);
@@ -168,7 +171,7 @@ class InjectionCreationsTest extends AbstractCreationDialogTest {
         interact(() -> ((Button) dialogPane.lookupButton(ButtonType.OK)).fire());
         WaitForAsyncUtils.waitForFxEvents();
 
-        ShuntCompensator shunt = (ShuntCompensator) created.get().orElseThrow();
+        ShuntCompensator shunt = (ShuntCompensator) created.get().getResult();
         assertEquals(0.001, shunt.getB(1));
     }
 }

@@ -57,6 +57,7 @@ class MapControllerContextMenuTest extends AbstractHeadlessApplicationTest {
     private TitledPane positionsPane;
     private Network network;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     @SuppressWarnings("unchecked")
@@ -71,10 +72,11 @@ class MapControllerContextMenuTest extends AbstractHeadlessApplicationTest {
         unplacedList = (ListView<MapNetworkData.UnplacedSubstation>) positionsPane.getContent().lookup("#unplacedListView");
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         network = IeeeCdfNetworkFactory.create14();
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
-        controller.setSceneModel(SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root, 900, 700));
         stage.show();
@@ -123,7 +125,9 @@ class MapControllerContextMenuTest extends AbstractHeadlessApplicationTest {
         // its diagram and its voltage levels' come first
         Substation substation = network.getSubstation(first);
         assertEquals(Messages.get("map.contextMenu.singleLineDiagram", substation.getNameOrId()), items.getFirst());
-        assertEquals(substation.getVoltageLevelStream().count(), items.subList(1, items.indexOf(null)).size());
+        List<String> links = items.subList(1, items.indexOf(null));
+        assertEquals(List.of(Messages.get("browser.link.openInNewTab"), Messages.get("browser.link.openInNewWindow")), links.subList(links.size() - 2, links.size()));
+        assertEquals(substation.getVoltageLevelStream().count(), links.size() - 2);
     }
 
     // none of these substations has a position: the unplaced ones are all of the network shown
@@ -136,7 +140,7 @@ class MapControllerContextMenuTest extends AbstractHeadlessApplicationTest {
 
         interact(() -> {
             mainModel.addNetwork(root);
-            mainModel.setNetwork(subnetwork);
+            sceneModel.setNetwork(subnetwork);
         });
 
         Await.untilOnFx(() -> unplacedList.getItems().size() == root.getSubstationCount());

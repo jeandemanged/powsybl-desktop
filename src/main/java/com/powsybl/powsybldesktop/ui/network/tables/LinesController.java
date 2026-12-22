@@ -13,9 +13,6 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Line;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.LineNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
@@ -96,7 +93,7 @@ public class LinesController extends AbstractEquipmentTableController<Line> {
                 line -> Optional.of(line.getTerminal1().getVoltageLevel()),
                 line -> Optional.of(line.getTerminal2().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
 
         TableColumnSupport.configureTwoSidedConnectedColumn(connectedColumn,
                 Line::getTerminal1, Line::getTerminal2, terminal -> mainModel.setUpdate(terminal.getVoltageLevel()));
@@ -128,7 +125,7 @@ public class LinesController extends AbstractEquipmentTableController<Line> {
                 line -> line.getTerminal1().getQ(), line -> line.getTerminal2().getQ(), format(GuiParameters.Quantity.POWER));
         TableColumnSupport.configureTwoSidedDoubleColumn(iColumn,
                 line -> line.getTerminal1().getI(), line -> line.getTerminal2().getI(), format(GuiParameters.Quantity.CURRENT));
-        TableColumnSupport.configureLoadingColumn(loadingColumn, this::loading, this::guiParameters, this::showFlowViolations);
+        TableColumnSupport.configureLoadingColumn(loadingColumn, this::loading, this::guiParameters, this::openFlowViolations);
 
         columnVisibilityToolbarController.configure(List.of(
                 ColumnVisibilityToolbarController.ColumnGroup.of("desktop.common.parameters", false,
@@ -194,13 +191,8 @@ public class LinesController extends AbstractEquipmentTableController<Line> {
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(Line line) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_LINES, LineNavigationState.create(line));
-    }
-
-    @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return List.of(EditMenus.lineItem(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(),
+        return List.of(EditMenus.lineItem(sceneModel, sceneModel.getNetwork(),
                 context instanceof VoltageLevel voltageLevel ? voltageLevel : null, null));
     }
 }

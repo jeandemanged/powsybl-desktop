@@ -8,12 +8,13 @@
 package com.powsybl.powsybldesktop.ui.memory;
 
 import com.powsybl.powsybldesktop.memory.MaxHeapConfig;
+import com.powsybl.powsybldesktop.ui.DisposableController;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.fxml.FXML;
-import javafx.scene.control.Alert;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
@@ -21,16 +22,17 @@ import javafx.util.Duration;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Content of the "Memory" popup: JVM {@code -Xmx}, current heap usage and usage percentage, refreshed
- * every second by {@link #refreshTimeline} while the popup is showing - {@link #dispose()} stops it. Also edits the
+ * The "Memory" page: JVM {@code -Xmx}, current heap usage and usage percentage, refreshed
+ * every second by {@link #refreshTimeline} while the page is loaded - {@link #dispose()} stops it. Also edits the
  * max heap stored in the launcher config ({@link MaxHeapConfig}), applied at the next start.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-public class MemoryController {
+public class MemoryController implements DisposableController {
 
     private static final long BYTES_PER_MB = 1024 * 1024;
 
@@ -48,6 +50,12 @@ public class MemoryController {
     private Label maxHeapHintLabel;
 
     private final Timeline refreshTimeline = new Timeline(new KeyFrame(Duration.seconds(1), _ -> refresh()));
+
+    private SceneModel sceneModel;
+
+    public void setSceneModel(SceneModel sceneModel) {
+        this.sceneModel = Objects.requireNonNull(sceneModel);
+    }
 
     @FXML
     private void initialize() {
@@ -75,9 +83,7 @@ public class MemoryController {
             try {
                 MaxHeapConfig.write(config.get(), newValue);
             } catch (IOException e) {
-                Alert alert = new Alert(Alert.AlertType.ERROR, Messages.get("memory.saveFailed", config.get(), e.getMessage()), ButtonType.OK);
-                alert.initOwner(maxHeapCombo.getScene().getWindow());
-                alert.showAndWait();
+                TabDialog.error(sceneModel, Messages.get("memory.saveFailed", config.get(), e.getMessage()));
                 maxHeapCombo.setValue(MaxHeapConfig.read(config.get()));
             }
             updateRestartHint(runningGb);
@@ -92,10 +98,6 @@ public class MemoryController {
         maxHeapHintLabel.setText(hint);
         maxHeapHintLabel.setVisible(hint != null);
         maxHeapHintLabel.setManaged(hint != null);
-        // the popup isn't resizable: grow or shrink it to the hint
-        if (maxHeapHintLabel.getScene() != null) {
-            maxHeapHintLabel.getScene().getWindow().sizeToScene();
-        }
     }
 
     @FXML
@@ -104,6 +106,7 @@ public class MemoryController {
         refresh();
     }
 
+    @Override
     public void dispose() {
         refreshTimeline.stop();
     }

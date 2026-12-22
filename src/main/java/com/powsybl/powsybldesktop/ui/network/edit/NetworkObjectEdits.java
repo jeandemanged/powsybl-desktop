@@ -30,17 +30,15 @@ import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailSections;
 import com.powsybl.powsybldesktop.ui.form.TerminalPickerDialog;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.geometry.Pos;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import javafx.stage.Window;
 import org.controlsfx.control.CheckListView;
 import org.kordamp.ikonli.javafx.FontIcon;
 
@@ -48,7 +46,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Creation dialogs of the network objects outside of voltage levels: areas, overload management systems (in a
@@ -64,7 +61,7 @@ public final class NetworkObjectEdits {
     /**
      * Creates an area of voltage levels, its boundaries being set afterwards in its detail view.
      */
-    public static Optional<Area> newArea(SceneModel sceneModel, Window owner, Network network) {
+    public static TabDialog<Area> newArea(SceneModel sceneModel, Network network) {
         CreationForm form = new CreationForm();
         CreationForm.Field<String> id = form.id(network, NetworkEdits.uniqueId(network, "AREA"));
         CreationForm.Field<String> name = form.text("desktop.common.column.name", null, false);
@@ -83,7 +80,7 @@ public final class NetworkObjectEdits {
         CheckListView<VoltageLevel> voltageLevels = TopologyEdits.checkList(network.getVoltageLevelStream()
                 .sorted(Comparator.comparing(VoltageLevel::getNameOrId)).toList());
         form.custom("desktop.common.equipment.voltageLevel.plural", voltageLevels, null, () -> null);
-        return CreateDialog.showThenDetails(sceneModel, owner, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.area")), form, () -> {
+        return CreateDialog.showThenDetails(sceneModel, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.area")), form, () -> {
             NetworkObjects.AreaSpec spec = new NetworkObjects.AreaSpec(id.get(), name.get(), areaType.get(), interchangeTarget.get(),
                     List.copyOf(voltageLevels.getCheckModel().getCheckedItems()));
             NetworkChanges.apply(sceneModel.getMainModel(), network, n -> NetworkObjects.addArea(n, spec));
@@ -107,7 +104,7 @@ public final class NetworkObjectEdits {
      * Creates an overload management system in {@code substation}: the element it monitors, the switches or branches
      * it trips above their current limits.
      */
-    public static Optional<OverloadManagementSystem> newOverloadManagementSystem(SceneModel sceneModel, Window owner, Substation substation) {
+    public static TabDialog<OverloadManagementSystem> newOverloadManagementSystem(SceneModel sceneModel, Substation substation) {
         Network network = substation.getParentNetwork();
         List<Identifiable<?>> branches = NetworkObjects.branchesOf(substation);
         CreationForm form = new CreationForm();
@@ -123,7 +120,7 @@ public final class NetworkObjectEdits {
         trippings.setPrefHeight(120);
         form.custom("edit.oms.trippings", trippings, null, () -> null);
         addTrippingEditor(form, substation, trippings);
-        return CreateDialog.showThenDetails(sceneModel, owner,
+        return CreateDialog.showThenDetails(sceneModel,
                 Messages.get("edit.create.title", Messages.get("desktop.common.equipment.overloadManagementSystem")), form, () -> {
                     String systemId = id.get();
                     if (trippings.getItems().isEmpty()) {
@@ -189,14 +186,14 @@ public final class NetworkObjectEdits {
     /**
      * Creates a voltage angle limit between two terminals.
      */
-    public static Optional<Boolean> newVoltageAngleLimit(SceneModel sceneModel, Window owner, Network network) {
+    public static TabDialog<Boolean> newVoltageAngleLimit(SceneModel sceneModel, Network network) {
         CreationForm form = new CreationForm();
         CreationForm.Field<String> id = form.text("desktop.common.column.id", NetworkObjects.uniqueVoltageAngleLimitId(network), true);
         CreationForm.Field<Terminal> from = terminalField(form, "edit.angleLimit.from", sceneModel);
         CreationForm.Field<Terminal> to = terminalField(form, "edit.angleLimit.to", sceneModel);
         CreationForm.Field<Double> low = form.number("edit.angleLimit.low", DetailForm.DEGREE, Double.NaN, false);
         CreationForm.Field<Double> high = form.number("edit.angleLimit.high", DetailForm.DEGREE, Double.NaN, false);
-        return CreateDialog.show(owner, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.voltageAngleLimit")), form, () -> {
+        return CreateDialog.show(sceneModel, Messages.get("edit.create.title", Messages.get("desktop.common.equipment.voltageAngleLimit")), form, () -> {
             String limitId = id.get();
             if (network.getVoltageAngleLimit(limitId) != null) {
                 throw new CreationForm.FieldException(id.getEditor(), Messages.get("edit.create.idTaken", limitId));
@@ -212,7 +209,7 @@ public final class NetworkObjectEdits {
         Terminal[] terminal = {null};
         Button pick = new Button(null, new FontIcon("mdi2p-pencil"));
         pick.getStyleClass().add("icon-button");
-        pick.setOnAction(_ -> TerminalPickerDialog.show(pick.getScene().getWindow(), sceneModel).ifPresent(picked -> {
+        pick.setOnAction(_ -> TerminalPickerDialog.show(sceneModel).onResult(picked -> {
             terminal[0] = picked;
             label.setText(picked.getConnectable().getNameOrId() + (picked.getSide() == null ? "" : " (" + picked.getSide() + ")"));
         }));
@@ -229,19 +226,15 @@ public final class NetworkObjectEdits {
     /**
      * Asks for confirmation, then removes {@code limit}; a failure is reported as an error notification.
      */
-    public static void removeVoltageAngleLimit(MainModel mainModel, Window owner, VoltageAngleLimit limit) {
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-        alert.initOwner(owner);
-        alert.setTitle(Messages.get("desktop.common.action.remove"));
+    public static void removeVoltageAngleLimit(SceneModel sceneModel, VoltageAngleLimit limit) {
+        MainModel mainModel = sceneModel.getMainModel();
         String description = Messages.get("desktop.common.equipment.voltageAngleLimit") + " \"" + limit.getId() + "\"";
-        alert.setHeaderText(Messages.get("edit.remove.confirm", description));
-        if (alert.showAndWait().filter(ButtonType.OK::equals).isEmpty()) {
-            return;
-        }
-        try {
-            NetworkChanges.apply(mainModel, limit.getTerminalFrom().getVoltageLevel().getParentNetwork(), _ -> limit.remove());
-        } catch (PowsyblException e) {
-            mainModel.getNotificationsModel().add(Notification.createError(Instant.now(), "edit.remove.failed").withMessageArgs(description, e.getMessage()));
-        }
+        TabDialog.confirm(sceneModel, Messages.get("edit.remove.confirm", description), () -> {
+            try {
+                NetworkChanges.apply(mainModel, limit.getTerminalFrom().getVoltageLevel().getParentNetwork(), _ -> limit.remove());
+            } catch (PowsyblException e) {
+                mainModel.getNotificationsModel().add(Notification.createError(Instant.now(), "edit.remove.failed").withMessageArgs(description, e.getMessage()));
+            }
+        });
     }
 }

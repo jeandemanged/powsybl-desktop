@@ -12,6 +12,7 @@ import com.powsybl.powsybldesktop.parameters.ApplicationParameters;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.rao.RaoParametersSupport;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXMLLoader;
@@ -61,7 +62,7 @@ class ParametersControllerTest extends AbstractHeadlessApplicationTest {
         tabPane = (TabPane) root.lookup("#tabPane");
 
         mainModel = new MainModel();
-        controller.setMainModel(mainModel);
+        controller.setSceneModel(new SceneModel(mainModel));
         controller.setConfigPath(tempDir.resolve("config.json"));
 
         // within the 1000 x 1000 headless screen (see AbstractHeadlessApplicationTest)

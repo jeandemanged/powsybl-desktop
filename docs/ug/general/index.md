@@ -1,30 +1,66 @@
 # General usage
 
-This section describes the application's window, menus and toolbar, and how to arrange views in several windows. The
-views themselves are described in [Views and associated tasks](../views/index.md).
+This section describes the application's windows, tabs, toolbar and menu. The views themselves are described in
+[Views and associated tasks](../views/index.md).
 
-## The main window
+## Windows and tabs
 
-The main window has, from top to bottom:
+PowSyBl Desktop works like a web browser: a window holds tabs, and each tab shows one view, with its own history and its
+own network. A window has, from top to bottom:
 
-- the **menu bar**;
-- the **main toolbar**, giving access to every view and computation;
-- the **current view**, which fills the rest of the window. Most views have their own toolbar at their top.
+- the **☰** button, opening the [menu](#menu), and its **tabs**;
+- the **main toolbar**, giving access to every view and computation, for the tab shown;
+- the **view** of that tab. Most views have their own toolbar at their top.
 
-![The main window](../_generated/images/quickstart-network-loaded.png)
+![A window with several tabs](../_generated/images/general-tabs.png)
 
-Only one view at a time is shown in the main window. Choosing another view in the toolbar replaces it; to see several
-views side by side, open them in [separate windows](#separate-windows-and-tabs).
+### Opening a view
 
-## Menu bar
+Everything that leads to a view is a link: the toolbar's entries, the names in tables, the **Details** buttons, the
+elements of the diagrams and of the map...
 
-| Menu         | Items                                                                                              |
-|--------------|----------------------------------------------------------------------------------------------------|
-| **File**     | **Load Study…** and **Save Study…** load and save a [study](#studies), **Recent Studies** loads one of the last ten saved or loaded. **Exit** closes the application, with all its windows. With networks loaded, it first asks for confirmation, as their unsaved changes are lost; closing the main window does the same. Turn this off with **Confirm before exiting** in the parameters' **User Interface** tab. |
-| **Language** | **English** or **Français**. See [Language](#language).                                            |
-| **Theme**    | The look of the application, light or dark. See [Theme](#theme).                                  |
-| **Windows**  | One submenu per separate window. See [Separate windows and tabs](#separate-windows-and-tabs).     |
-| **Help**     | **User's Guide (PDF)** and **User's Guide (HTML)** open this guide with the system's PDF viewer or web browser, **Memory** opens the memory window, **About** shows links to PowSyBl, the versions of the PowSyBl modules, of Java, of the JVM and of the OS, and the third-party licenses. |
+| To open it in | Do this |
+|---------------|---------|
+| The current tab | Click |
+| A new tab, in the background | Ctrl+click, middle click, or right-click > **Open in new tab** |
+| A new window | Shift+click, or right-click > **Open in new window** |
+| A chosen place | Drag the link: over a window for a new tab of it, outside any window for a new window |
+
+What is drawn in the diagrams and the map can't be dragged: dragging moves the drawing. The same view can be open in
+several tabs.
+
+### Working with tabs
+
+- Click **+** to open a new tab, on the [Networks](../views/network/networks.md) view.
+- Drag a tab to reorder it, to move it to another window, or outside any window to give it its own.
+- A tab's title gives the equipment shown, if any, then the view. Long names are shortened: hover over the tab for the
+  full title, with the network.
+- Close a tab with its close button or a middle click. A window closes with its last tab. Closing the last window exits
+  the application, after a confirmation if networks are loaded.
+
+| Shortcut                     | Action                         |
+|------------------------------|--------------------------------|
+| Ctrl+T                       | New tab                        |
+| Ctrl+W                       | Close the tab                  |
+| Ctrl+Shift+T                 | Reopen the last closed tab     |
+| Ctrl+Tab, Ctrl+Shift+Tab     | Next, previous tab             |
+| Alt+Left, Alt+Right          | Back, forward                  |
+
+On macOS, the Command key replaces Ctrl, except to switch tabs with the Tab key. In a text field,
+Option+Left and Option+Right move by word instead of going back or forward.
+
+### Networks and tabs
+
+Each tab shows one network, given in the toolbar, where another can be chosen: the *selected network* in this guide. Two
+tabs can so show two networks side by side: the tabs' titles then give their network too. The **Run** button acts on the network of the tab shown.
+
+A new tab starts with the network of the tab it was opened from. When a network is closed, the tabs showing it go back to
+another view of their history, or to the **Networks** view.
+
+### Forms and confirmations
+
+Forms, choices of elements and confirmations open in their tab, over its view. They block this tab only: other tabs can
+be used meanwhile, for instance to look up a value. Enter confirms, Escape cancels.
 
 ## Main toolbar
 
@@ -35,6 +71,7 @@ From left to right:
 | Button                                                       | Action                                                                                                         |
 |--------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------|
 | Back and forward arrows                                      | Go back to the previous view, or forward again. See [Navigation history](#navigation-history).                 |
+| Network list                                                 | Choose the network this tab shows. See [Networks and tabs](#networks-and-tabs).                                |
 | **Networks**                                                 | Open the [Networks](../views/network/networks.md) view.                                                                |
 | **Substations**                                              | Open the [Substations](../views/diagrams/substations.md) view.                                                          |
 | **Map**                                                      | Open the [Map](../views/diagrams/map.md).                                                                               |
@@ -46,69 +83,31 @@ From left to right:
 | **Diagnostics**                                              | Open the [Reports](../views/diagnostics/reports.md) or the [Logs](../views/diagnostics/logs.md). Like **Inputs**, the button opens the last one used, the Reports at first; its small arrow lists both. |
 | Speech bubble, at the right end                              | Show or hide the [notifications panel](#notifications).                                                        |
 
-The views showing network content all show the network selected in the [Networks](../views/network/networks.md) view.
+## Menu
+
+The **☰** button, left of the tabs, opens the application's menu:
+
+| Entry        | What it does                                                                                              |
+|--------------|----------------------------------------------------------------------------------------------------|
+| **Load Study…**, **Save Study…** | Load and save a [study](#studies). |
+| **Recent Studies** | Loads one of the last ten studies saved or loaded. |
+| **Language** | **English** or **Français**. See [Language](#language).                                            |
+| **Theme**    | The look of the application, light or dark. See [Theme](#theme).                                  |
+| **Help**     | **User's Guide (PDF)** and **User's Guide (HTML)** open this guide with the system's PDF viewer or web browser, **Memory** shows the [memory used](#memory), **About** shows links to PowSyBl, the versions of the PowSyBl modules, of Java, of the JVM and of the OS, and the third-party licenses. |
+| **Exit** | Closes the application, with all its windows. With networks loaded, it first asks for confirmation, as their unsaved changes are lost. Turn this off with **Confirm before exiting** in the parameters' **User Interface** tab. |
 
 ## Navigation history
 
-Every view change is recorded, like in a web browser: opening a view from the toolbar, clicking an equipment link in a
-table, selecting a voltage level in the substations tree... The back and forward arrows of the main toolbar move
-through this history, restoring the view and its selection. The history keeps the last 30 steps. Steps referring to
-something that no longer exists (a closed network, a removed equipment) are dropped.
-
-## Separate windows and tabs
-
-Any view can also be opened in a separate window, to keep it visible while working in the main window, for instance a
-single-line diagram next to a table, or on a second screen.
-
-### Opening a view in a separate window
-
-- In the toolbar of a view, click the **Open in new window** button (the square with an arrow, at the right end):
-  the view opens in a new window. The small arrow next to it offers **New window** or the existing windows, to open
-  the view as a new tab of one of them instead.
-- The **Map**, **Inputs**, **Parameters** and **Diagnostics** buttons of the main toolbar can also be dragged: release
-  the mouse over a separate window to add the view to it as a tab, anywhere else to open it in a new window at that
-  place. **Inputs** and **Diagnostics** open the last view used. The entries of their menus can be dragged the same
-  way, as can the entries of the **Parameters** button's menu, opening the Parameters view at that tab.
-- Some views open in a separate window by themselves: the equipment detail views, and the diagrams opened from the
-  map, open as a tab of the most recently created window.
-
-A view can be open only once: opening it again brings its window to the front and selects its tab.
-
-A new window opens centered over the window it is opened from, on the same screen.
-
-![A separate window with two equipment detail tabs](../_generated/images/general-separate-window.png)
-
-### Windows
-
-Separate windows are named "Window 1", "Window 2"... To rename one, double-click its name, left of its tabs, or use
-**Windows** > *window name* > **Rename…** in the main window. The **Windows** menu also brings any window, or any of
-its tabs, to the front.
-
-Separate windows are independent of the main window: they don't stay in front of it, and the main window can be
-brought in front of them. Closing the main window closes all of them, and closes the application.
-
-### Tabs
-
-Each separate window holds one or more views as tabs:
-
-- drag a tab to reorder it, or to move it to another window's tabs;
-- drop a tab outside of any window to give it a window of its own;
-- close a tab with its close button. A window closes with its last tab.
-
-A separate window has no menu, toolbar nor history of its own. Navigating from it, e.g. clicking an equipment link in
-a table, opens the target in the main window and brings the main window to the front. The exception is a single-line
-diagram: following a line to the voltage level at its other end stays in the same tab.
-
-### Separate windows and networks
-
-A separate window showing network content keeps showing the network that was selected when it was opened. Selecting
-another network in the [Networks](../views/network/networks.md) view closes these tabs, after asking for confirmation. The map
-is the exception: it always follows the selected network.
+Each tab records what it shows, like in a web browser: a view opened, a voltage level selected in the substations tree, a
+tab selected inside a view... The back and forward arrows of the main toolbar move through this history, restoring the
+view, its inner tab and the row selected in its table, but not how the table was sorted or scrolled. Selecting a row is
+not a step of its own. Right-click an arrow to list the steps and go straight to one. The history keeps the last 30 steps. Steps referring to something that no longer exists (a closed
+network, a removed equipment) are dropped.
 
 ## Notifications
 
 Every operation that takes time or may fail reports its outcome in a notification: imports, load flows, security
-analyses, exports... A notification pops up at the bottom right of the main window, with:
+analyses, exports... A notification pops up at the bottom right of the window in use, with:
 
 - a colored status: running, succeeded, partially succeeded, failed or cancelled;
 - the elapsed time of the operation;
@@ -118,7 +117,7 @@ analyses, exports... A notification pops up at the bottom right of the main wind
 Any other error, raised for instance by PowSyBl while editing the network or clicking in a diagram, shows as a failed
 **Unexpected error** notification giving the error, with a **View logs** link to its details.
 
-The popup hides by itself a few seconds after the operation ends. The speech bubble button at the right end of the main
+The popup hides by itself a few seconds after the operation ends. The speech bubble button of the main
 toolbar opens the notifications panel, which keeps all of them; **Clear all** empties it.
 
 ![The notifications panel](../_generated/images/general-notifications.png)
@@ -126,7 +125,7 @@ toolbar opens the notifications panel, which keeps all of them; **Clear all** em
 ## Studies
 
 A study saves the application's work in a single `.psbx` file, to resume it later or hand it to someone else:
-**File** > **Save Study…** writes it, **File** > **Load Study…** reads it back.
+**☰** > **Save Study…** writes it, **☰** > **Load Study…** reads it back.
 
 Saving first asks what the study holds, in two groups of check boxes, each with **All** and **None** buttons:
 
@@ -147,12 +146,11 @@ holds it without its CRAC. A CRAC whose network elements the network no longer h
 the study is then loaded without it, nor the optimization result computed with it, and the notification points to
 the logs, which tell why.
 
-Saving and loading can take a while for large networks: a progress bar shows each step, and the application can't be
-used meanwhile. A notification tells the outcome. A network busy with another operation, such as a running load flow,
+Saving and loading can take a while for large networks: a progress bar shows each step, and the
+application can't be used nor closed meanwhile. A notification tells the outcome. A network busy with another operation, such as a running load flow,
 can't be saved until it is over.
 
-The application remembers the last ten studies saved or loaded, from one start to the next. **File** > **Recent
-Studies** lists them, most recent first, to load one without choosing its file; the full path shows when hovering an
+The application remembers the last ten studies saved or loaded, from one start to the next. **☰** > **Recent Studies** lists them, most recent first, to load one without choosing its file; the full path shows when hovering an
 entry, and **Clear Recent Studies** empties the list. When no network is loaded, the [networks
 view](../views/network/networks.md) lists them as links too. A study whose file no longer exists is removed from the
 list when chosen. Loading a recent study asks for confirmation as **Load Study…** does.
@@ -174,5 +172,5 @@ choice is remembered for the next start.
 
 ## Memory
 
-**Help** > **Memory** opens a window showing how much memory the application uses, out of its maximum. In the packaged
+**☰** > **Help** > **Memory** shows how much memory the application uses, out of its maximum. In the packaged
 application, the maximum can be changed there; it applies at the next start. A larger network needs more memory.

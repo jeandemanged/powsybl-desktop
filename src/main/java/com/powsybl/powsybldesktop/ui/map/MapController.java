@@ -38,16 +38,18 @@ import com.powsybl.powsybldesktop.parameters.MapViolationLayer;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.diagram.MapBaseVoltages;
-import com.powsybl.powsybldesktop.ui.network.ContainerDiagram;
 import com.powsybl.powsybldesktop.ui.network.detail.EquipmentDetails;
 import com.powsybl.powsybldesktop.ui.network.edit.ContainerCreations;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
 import com.powsybl.powsybldesktop.ui.network.search.SearchBoxController;
 import com.powsybl.powsybldesktop.ui.theme.AppTheme;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
-import com.powsybl.powsybldesktop.ui.window.SeparateWindows;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
+import com.powsybl.powsybldesktop.ui.window.WebClicks;
 import com.powsybl.powsybldesktop.utils.Messages;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import com.powsybl.powsybldesktop.violations.FlowViolation;
 import com.powsybl.powsybldesktop.violations.NetworkViolations;
 import com.powsybl.powsybldesktop.violations.ViolationTexts;
@@ -64,9 +66,7 @@ import javafx.concurrent.Task;
 import javafx.concurrent.Worker;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
-import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContextMenu;
@@ -119,8 +119,7 @@ import java.util.stream.Collectors;
  * {@link SubstationPosition}/{@link LinePosition} network extensions - a substation without position isn't drawn, a
  * line without route is drawn thin and translucent straight between its substations if both have one. A line
  * disconnected on at least one side is dashed. Clicking a substation marker opens its single line diagram, clicking a
- * line, tie line or boundary line opens its detail view, as a tab of the latest separate window created (see
- * {@link SeparateWindows#openInLatestWindow}).
+ * line, tie line or boundary line opens its details page.
  * <p>
  * Built the same way as the single line diagram ({@code SubstationsController}/{@code sld.js}): the
  * stylesheet and scripts are injected into a {@link WebView} shell, with a {@code window.controller}
@@ -241,6 +240,7 @@ public class MapController extends AbstractDisposableController implements Scene
     private WebView webView;
     private final ContextMenu contextMenu = new ContextMenu();
     private double contextMenuX;
+    private WebClicks clicks;
     private double contextMenuY;
 
     @FXML
@@ -366,6 +366,7 @@ public class MapController extends AbstractDisposableController implements Scene
     @FXML
     private void initialize() {
         webView.setContextMenuEnabled(false);
+        clicks = new WebClicks(webView);
         webView.addEventFilter(MouseEvent.MOUSE_PRESSED, _ -> contextMenu.hide());
         webView.addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, this::onContextMenuRequested);
         basemapComboBox.getItems().setAll(Basemap.values());
@@ -839,13 +840,16 @@ public class MapController extends AbstractDisposableController implements Scene
                 return;
             }
             Identifiable<?> identifiable = network.getIdentifiable(hit.id());
-            if (identifiable instanceof Substation substation) {
-                sceneModel.getDetailWindows().ifPresent(windows ->
-                        ContainerDiagram.open(windows, true, ContainerDiagram.Kind.SINGLE_LINE, substation));
-            } else {
-                EquipmentDetails.open(sceneModel, identifiable);
-            }
+            open(identifiable, clicks.target());
         });
+    }
+
+    private void open(Identifiable<?> identifiable, OpenTarget target) {
+        if (identifiable instanceof Substation substation) {
+            sceneModel.open(sceneModel.routes().container(substation), target);
+        } else {
+            EquipmentDetails.open(sceneModel, identifiable, target);
+        }
     }
 
     // the clicked substation's and its voltage levels' diagrams, then creation in it, or of a substation at the clicked place
@@ -868,11 +872,16 @@ public class MapController extends AbstractDisposableController implements Scene
                     .sorted(Comparator.comparingDouble(VoltageLevel::getNominalV).reversed())
                     .forEach(voltageLevel -> items.add(diagramItem(voltageLevel, voltageLevel.getNameOrId() + " ("
                             + gui().format(GuiParameters.Quantity.VOLTAGE, voltageLevel.getNominalV()) + " kV)")));
+        } else if (EquipmentDetails.supports(identifiable)) {
+            items.add(Links.menuItem(Messages.get("detail.open.tooltip"), target -> open(identifiable, target)));
+        }
+        if (!items.isEmpty()) {
+            items.addAll(Links.menuItems(target -> open(identifiable, target)));
             items.add(new SeparatorMenuItem());
         }
         MenuItem newSubstation = new MenuItem(Messages.get("edit.menu.newSubstationHere"), new FontIcon("mdi2p-plus"));
         newSubstation.setDisable(mainModel.isBusy(network));
-        newSubstation.setOnAction(_ -> ContainerCreations.newSubstation(sceneModel, webView.getScene().getWindow(), network,
+        newSubstation.setOnAction(_ -> ContainerCreations.newSubstation(sceneModel, network,
                 new Coordinate(latitude, longitude), MapTileRenderer.countryAt(latitude, longitude)));
         items.add(newSubstation);
         if (identifiable != null) {
@@ -881,7 +890,7 @@ public class MapController extends AbstractDisposableController implements Scene
                 items.add(new SeparatorMenuItem());
                 items.addAll(positions);
             }
-            List<MenuItem> edits = EditMenus.items(sceneModel, () -> webView.getScene().getWindow(), network, identifiable);
+            List<MenuItem> edits = EditMenus.items(sceneModel, network, identifiable);
             if (!edits.isEmpty()) {
                 items.add(new SeparatorMenuItem());
                 items.addAll(edits);
@@ -893,11 +902,8 @@ public class MapController extends AbstractDisposableController implements Scene
     }
 
     private MenuItem diagramItem(Container<?> container, String text) {
-        MenuItem item = new MenuItem(Messages.get("map.contextMenu.singleLineDiagram", text));
-        item.setMnemonicParsing(false);
-        item.setOnAction(_ -> sceneModel.getDetailWindows().ifPresent(windows ->
-                ContainerDiagram.open(windows, true, ContainerDiagram.Kind.SINGLE_LINE, container)));
-        return item;
+        return Links.menuItem(Messages.get("map.contextMenu.singleLineDiagram", text),
+                target -> sceneModel.open(sceneModel.routes().container(container), target));
     }
 
     // the WebView, its own context menu disabled, doesn't dispatch contextmenu events to the page: map.js finds the
@@ -994,13 +1000,8 @@ public class MapController extends AbstractDisposableController implements Scene
         if (network == null || networkData == null) {
             return;
         }
-        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
-        alert.initOwner(webView.getScene().getWindow());
-        alert.setTitle(Messages.get("edit.menu.straightRoute"));
-        alert.setHeaderText(Messages.get("map.position.straightRoutes.confirm", networkData.unroutedCount()));
-        if (alert.showAndWait().filter(ButtonType.OK::equals).isPresent()) {
-            NetworkChanges.apply(mainModel, network, PositionEdits::createStraightRoutes);
-        }
+        TabDialog.confirm(sceneModel, Messages.get("map.position.straightRoutes.confirm", networkData.unroutedCount()),
+                () -> NetworkChanges.apply(mainModel, network, PositionEdits::createStraightRoutes));
     }
 
     // moving a substation or editing a route on the map, and changing a position at once

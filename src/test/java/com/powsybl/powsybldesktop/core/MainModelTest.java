@@ -17,12 +17,8 @@ import com.powsybl.loadflow.LoadFlowParameters;
 import com.powsybl.loadflow.LoadFlowResult;
 import com.powsybl.loadflow.LoadFlowResultImpl;
 import com.powsybl.openloadflow.sa.OpenSecurityAnalysisParameters;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.NetworkNavigationState;
 import com.powsybl.powsybldesktop.network.NetworkMerges;
 import com.powsybl.powsybldesktop.notification.Notification;
-import com.powsybl.powsybldesktop.search.NetworkSearchIndex;
 import com.powsybl.security.SecurityAnalysisParameters;
 import javafx.application.Platform;
 import org.junit.jupiter.api.BeforeAll;
@@ -37,7 +33,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -65,117 +60,13 @@ class MainModelTest {
     private final MainModel model = new MainModel();
 
     @Test
-    void addNetworkSelectsOnlyFirstNetwork() {
-        Network network1 = IeeeCdfNetworkFactory.create14();
-        Network network2 = IeeeCdfNetworkFactory.create14();
-
-        model.addNetwork(network1);
-        assertEquals(network1, model.getNetwork());
-
-        model.addNetwork(network2);
-        assertEquals(network1, model.getNetwork());
-        assertEquals(List.of(network1, network2), model.getNetworks());
-    }
-
-    @Test
-    void removeSelectedNetworkClearsSelectionAndRelatedNavigationHistory() {
-        Network network1 = IeeeCdfNetworkFactory.create14();
-        Network network2 = IeeeCdfNetworkFactory.create14();
-        model.addNetwork(network1);
-        model.addNetwork(network2);
-        model.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.NETWORKS, NetworkNavigationState.create(network1)));
-        model.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.NETWORKS, NetworkNavigationState.create(network2)));
-
-        model.removeNetwork(network1);
-
-        assertNull(model.getNetwork());
-        assertEquals(List.of(network2), model.getNetworks());
-        assertEquals(1, model.getNavigationHistory().getPast().size());
-        assertEquals(network2, model.getNavigationHistory().getPast().getFirst().state().getSelectedNetwork());
-    }
-
-    @Test
-    void removeNonSelectedNetworkKeepsSelection() {
-        Network network1 = IeeeCdfNetworkFactory.create14();
-        Network network2 = IeeeCdfNetworkFactory.create14();
-        model.addNetwork(network1);
-        model.addNetwork(network2);
-
-        model.removeNetwork(network2);
-
-        assertEquals(network1, model.getNetwork());
-        assertEquals(List.of(network1), model.getNetworks());
-    }
-
-    @Test
-    void removeAllNetworksClearsSelection() {
+    void removeAllNetworksEmptiesTheList() {
         model.addNetwork(IeeeCdfNetworkFactory.create14());
         model.addNetwork(IeeeCdfNetworkFactory.create14());
 
         model.removeAllNetworks();
 
         assertTrue(model.getNetworks().isEmpty());
-        assertNull(model.getNetwork());
-    }
-
-    @Test
-    void navigationPastIsCappedAndFutureClearedOnNewEvent() {
-        // alternate event types so no two consecutive entries are equal (see duplicateConsecutiveEventIsNotAdded)
-        for (int i = 0; i < 35; i++) {
-            model.getNavigationHistory().navigate(i % 2 == 0 ? NavigationEvent.create(NavigationType.NETWORKS) : NavigationEvent.create(NavigationType.SUBSTATIONS));
-        }
-        assertEquals(30, model.getNavigationHistory().getPast().size());
-
-        model.getNavigationHistory().navigateBackward();
-        assertEquals(1, model.getNavigationHistory().getFuture().size());
-
-        model.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.LOGS));
-        assertTrue(model.getNavigationHistory().getFuture().isEmpty());
-    }
-
-    @Test
-    void navigateBackwardAndForwardMoveThroughHistory() {
-        NavigationEvent first = NavigationEvent.create(NavigationType.NETWORKS);
-        NavigationEvent second = NavigationEvent.create(NavigationType.LOGS);
-        NavigationEvent third = NavigationEvent.create(NavigationType.REPORTS);
-        model.getNavigationHistory().navigate(first);
-        model.getNavigationHistory().navigate(second);
-        model.getNavigationHistory().navigate(third);
-
-        model.getNavigationHistory().navigateBackward();
-        assertEquals(second, model.getNavigationHistory().currentEventProperty().get());
-        model.getNavigationHistory().navigateBackward();
-        assertEquals(first, model.getNavigationHistory().currentEventProperty().get());
-        model.getNavigationHistory().navigateBackward();
-        assertEquals(first, model.getNavigationHistory().currentEventProperty().get(), "no more past entries to go back to");
-
-        model.getNavigationHistory().navigateForward();
-        assertEquals(second, model.getNavigationHistory().currentEventProperty().get());
-        model.getNavigationHistory().navigateForward();
-        assertEquals(third, model.getNavigationHistory().currentEventProperty().get());
-        model.getNavigationHistory().navigateForward();
-        assertEquals(third, model.getNavigationHistory().currentEventProperty().get(), "no more future entries to go forward to");
-    }
-
-    @Test
-    void duplicateConsecutiveEventIsNotAdded() {
-        model.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.LOGS));
-        model.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.LOGS));
-        model.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.LOGS));
-
-        assertEquals(1, model.getNavigationHistory().getPast().size());
-    }
-
-    @Test
-    void navigateBackwardToIndexIgnoresOutOfBoundsIndex() {
-        model.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.NETWORKS));
-        model.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.LOGS));
-
-        model.getNavigationHistory().navigateBackwardToIndex(-1);
-        model.getNavigationHistory().navigateBackwardToIndex(5);
-
-        assertEquals(2, model.getNavigationHistory().getPast().size());
-        assertTrue(model.getNavigationHistory().getFuture().isEmpty());
     }
 
     @Test
@@ -199,19 +90,18 @@ class MainModelTest {
                 NetworkFactory.findDefault().createNetwork("N2", "test"));
         Network subnetwork1 = merged.getSubnetwork("N1");
         model.addNetwork(merged);
-        model.setNetwork(subnetwork1);
 
         Runnable release1 = model.markBusy(merged);
         Runnable release2 = model.markBusy(merged.getSubnetwork("N2"));
         assertTrue(model.isBusy(subnetwork1), "busy is tracked per root network");
-        assertTrue(model.networkBusyProperty().get());
+        assertTrue(model.getStudy(merged).busyProperty().get());
 
         release1.run();
         release1.run();
-        assertTrue(model.networkBusyProperty().get(), "a release is idempotent, and the other job still runs");
+        assertTrue(model.getStudy(merged).busyProperty().get(), "a release is idempotent, and the other job still runs");
 
         release2.run();
-        assertFalse(model.networkBusyProperty().get());
+        assertFalse(model.getStudy(merged).busyProperty().get());
     }
 
     @Test
@@ -251,35 +141,6 @@ class MainModelTest {
     }
 
     @Test
-    void removeRootNetworkClearsSelectedSubnetworkAndItsNavigation() {
-        Network merged = Network.merge("MERGED",
-                NetworkFactory.findDefault().createNetwork("N1", "test"),
-                NetworkFactory.findDefault().createNetwork("N2", "test"));
-        Network subnetwork1 = merged.getSubnetwork("N1");
-        model.addNetwork(merged);
-        model.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.NETWORKS, NetworkNavigationState.create(subnetwork1)));
-        model.setNetwork(subnetwork1);
-
-        model.removeNetwork(merged);
-
-        assertNull(model.getNetwork());
-        assertTrue(model.getNavigationHistory().getPast().isEmpty());
-        assertNull(model.getNavigationHistory().currentEventProperty().get(), "a language reload re-fires the current event, which would re-select it");
-    }
-
-    @Test
-    void setNetworkSetsSearchIndexStateBeforeNotifyingNetworkListeners() {
-        Network network = IeeeCdfNetworkFactory.create14();
-        // what MainController.ensureSearchIndex does when the selected network has no index yet
-        model.networkProperty().addListener((_, _, _) ->
-                model.searchIndexStateProperty().setValue(NetworkSearchIndex.State.BUILDING));
-
-        model.addNetwork(network);
-
-        assertEquals(NetworkSearchIndex.State.BUILDING, model.searchIndexStateProperty().get());
-    }
-
-    @Test
     void mergeNetworksReplacesThemByTheirMerge() {
         Network network1 = NetworkFactory.findDefault().createNetwork("N1", "test");
         Network network2 = NetworkFactory.findDefault().createNetwork("N2", "test");
@@ -306,27 +167,19 @@ class MainModelTest {
     }
 
     @Test
-    void detachSubnetworkSelectsDetachedNetworkAndDropsReferencesToTheOldSubnetwork() {
+    void detachSubnetworksReplacesThemByNetworksOfTheirOwn() {
         Network merged = Network.merge("MERGED",
                 NetworkFactory.findDefault().createNetwork("N1", "test"),
                 NetworkFactory.findDefault().createNetwork("N2", "test"));
         Network subnetwork1 = merged.getSubnetwork("N1");
         model.addNetwork(merged);
-        // an entry recorded while no network was selected
-        model.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.NETWORKS, NetworkNavigationState.create(null)));
-        model.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.NETWORKS, NetworkNavigationState.create(subnetwork1)));
-        model.setNetwork(subnetwork1);
         ContingencyList list = new DefaultContingencyList("list", List.of());
         model.getStudy(merged).getContingencyLists().add(list);
 
-        model.detachSubnetworks(List.of(subnetwork1));
-
-        Network detached = model.getNetwork();
+        Network detached = model.detachSubnetworks(List.of(subnetwork1)).getFirst();
         assertEquals("N1", detached.getId());
         assertNotSame(subnetwork1, detached);
         assertEquals(List.of(merged, detached), model.getNetworks());
-        assertEquals(1, model.getNavigationHistory().getPast().size());
-        assertNull(model.getNavigationHistory().getPast().getFirst().state().getSelectedNetwork());
         assertEquals(List.of(list), model.getStudy(merged).getContingencyLists(), "lists stay with the root network they were edited for");
         assertTrue(model.getStudy(detached).getContingencyLists().isEmpty());
     }

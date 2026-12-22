@@ -10,6 +10,7 @@ package com.powsybl.powsybldesktop.ui.notification;
 import com.powsybl.powsybldesktop.notification.Notification;
 import com.powsybl.powsybldesktop.notification.NotificationAction;
 import com.powsybl.powsybldesktop.notification.NotificationStatus;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.animation.Animation;
 import javafx.animation.Interpolator;
@@ -153,7 +154,7 @@ public class NotificationView extends VBox {
 
     private static Hyperlink toHyperlink(NotificationAction action) {
         Hyperlink link = new Hyperlink(Messages.get(action.messageKey()));
-        link.setOnAction(event -> action.handler().accept(event));
+        Links.install(link, action.handler());
         return link;
     }
 }

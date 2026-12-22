@@ -11,7 +11,7 @@ The **Substations** table lists the substations of the selected network. Open it
 | **Name** |  |  | The name, or the id, after an info button and a copy button, as a link to the substation in the [Substations](../../diagrams/substations.md) view. |
 | **Country** |  | Yes, searchable choice | Country code and name, `-` when none. |
 | **TSO** |  | Yes | Transmission system operator. An empty field or `-` removes it. |
-| **Geographical Tags** |  | Add only | The tags, separated by `;`. The pencil button (**Edit geographical tags**) opens a dialog to add tags; tags can't be removed. |
+| **Geographical Tags** |  | Add only | The tags, separated by `;`. The pencil button (**Edit geographical tags**) opens a dialog adding tags; tags can't be removed. |
 
 The search box finds substations, and any other object of the network: a match selects its substation.
 

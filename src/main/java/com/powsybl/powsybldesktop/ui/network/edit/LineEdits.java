@@ -19,12 +19,11 @@ import com.powsybl.powsybldesktop.network.edit.NetworkEdits;
 import com.powsybl.powsybldesktop.ui.form.CreationForm;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
-import javafx.stage.Window;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Dialogs cutting a line: tapping it with a tee point to an existing voltage level (a new line from a fictitious voltage
@@ -52,7 +51,7 @@ public final class LineEdits {
      * Taps {@code line} at a fictitious tee point voltage level, cutting it in two lines, with a new line from the tee
      * point to a busbar section or bus of an existing voltage level.
      */
-    public static Optional<Boolean> tapLine(SceneModel sceneModel, Window owner, Line line) {
+    public static TabDialog<Boolean> tapLine(SceneModel sceneModel, Line line) {
         Network network = line.getParentNetwork();
         CreationForm form = new CreationForm();
         CreationForm.Field<Double> percent = form.number("edit.line.positionPercent", DetailForm.PERCENT, MIDDLE_PERCENT, true);
@@ -66,7 +65,7 @@ public final class LineEdits {
         CreationForm.Field<Double> x = form.number("desktop.common.column.x", DetailForm.OHM, 1, true);
         ConnectionSection tapped = new ConnectionSection(form, Messages.get("edit.line.tappedVoltageLevel"), voltageLevels(network),
                 LineModifications.otherThanLineEnds(network, line), null, ConnectablePosition.Direction.TOP);
-        return CreateDialog.show(owner, Messages.get("edit.line.tapTitle", Kinds.describe(line)), form, () -> {
+        return CreateDialog.show(sceneModel, Messages.get("edit.line.tapTitle", Kinds.describe(line)), form, () -> {
             LineModifications.TapSpec spec = new LineModifications.TapSpec(percent.get(), teePointId.get(), substation.get(), line1Id.get(),
                     line2Id.get(), newLineId.get(), r.get(), x.get());
             Connection at = tapped.connection();
@@ -77,7 +76,7 @@ public final class LineEdits {
     /**
      * Cuts {@code line} in two lines connected to a busbar section or bus of an existing voltage level.
      */
-    public static Optional<Boolean> connectVoltageLevelOnLine(SceneModel sceneModel, Window owner, Line line) {
+    public static TabDialog<Boolean> connectVoltageLevelOnLine(SceneModel sceneModel, Line line) {
         Network network = line.getParentNetwork();
         CreationForm form = new CreationForm();
         CreationForm.Field<Double> percent = form.number("edit.line.positionPercent", DetailForm.PERCENT, MIDDLE_PERCENT, true);
@@ -85,7 +84,7 @@ public final class LineEdits {
         CreationForm.Field<String> line2Id = form.text("edit.line.line2Id", line.getId() + "_2", true);
         ConnectionSection connection = new ConnectionSection(form, Messages.get("detail.section.connection"), voltageLevels(network),
                 LineModifications.otherThanLineEnds(network, line), null, ConnectablePosition.Direction.TOP);
-        return CreateDialog.show(owner, Messages.get("edit.line.connectTitle", Kinds.describe(line)), form, () -> {
+        return CreateDialog.show(sceneModel, Messages.get("edit.line.connectTitle", Kinds.describe(line)), form, () -> {
             double position = percent.get();
             String id1 = line1Id.get();
             String id2 = line2Id.get();
@@ -98,7 +97,7 @@ public final class LineEdits {
      * Reverts a tap: merges the two lines on each side of a tee point into one, removing the tapping line and the tee
      * point voltage level.
      */
-    public static Optional<Boolean> revertTapLine(SceneModel sceneModel, Window owner, Network network, Line line) {
+    public static TabDialog<Boolean> revertTapLine(SceneModel sceneModel, Network network, Line line) {
         List<Line> lines = lines(network);
         List<Line> atTeePoint = LineModifications.teePointLines(line);
         CreationForm form = new CreationForm();
@@ -107,7 +106,7 @@ public final class LineEdits {
         CreationForm.Field<Line> removed = form.choice("edit.line.removedLine", lines, CreationForm.identifiableFormat(), at(atTeePoint, 2, null), true);
         CreationForm.Field<String> mergedId = form.id(network, NetworkEdits.uniqueId(network, "L"));
         CreationForm.Field<String> mergedName = form.text("desktop.common.column.name", null, false);
-        return CreateDialog.show(owner, Messages.get("edit.line.revertTapTitle"), form, () -> {
+        return CreateDialog.show(sceneModel, Messages.get("edit.line.revertTapTitle"), form, () -> {
             Line line1 = merged1.get();
             Line line2 = merged2.get();
             Line tapping = removed.get();
@@ -120,14 +119,14 @@ public final class LineEdits {
     /**
      * Reverts a connection on a line: merges two lines into one, removing their common voltage level if left empty.
      */
-    public static Optional<Boolean> revertConnectVoltageLevelOnLine(SceneModel sceneModel, Window owner, Network network, Line line) {
+    public static TabDialog<Boolean> revertConnectVoltageLevelOnLine(SceneModel sceneModel, Network network, Line line) {
         List<Line> lines = lines(network);
         CreationForm form = new CreationForm();
         CreationForm.Field<Line> line1 = form.choice("edit.line.merged1", lines, CreationForm.identifiableFormat(), line, true);
         CreationForm.Field<Line> line2 = form.choice("edit.line.merged2", lines, CreationForm.identifiableFormat(), LineModifications.sharingAVoltageLevel(lines, line), true);
         CreationForm.Field<String> mergedId = form.id(network, NetworkEdits.uniqueId(network, "L"));
         CreationForm.Field<String> mergedName = form.text("desktop.common.column.name", null, false);
-        return CreateDialog.show(owner, Messages.get("edit.line.revertConnectTitle"), form, () -> {
+        return CreateDialog.show(sceneModel, Messages.get("edit.line.revertConnectTitle"), form, () -> {
             Line merged1 = line1.get();
             Line merged2 = line2.get();
             String id = mergedId.get();
@@ -140,7 +139,7 @@ public final class LineEdits {
      * Replaces a tee point by a busbar section or bus of an existing voltage level: the two lines on each side of the
      * tee point reconnected to it, the tapping line and the tee point removed.
      */
-    public static Optional<Boolean> replaceTeePoint(SceneModel sceneModel, Window owner, Network network, Line line) {
+    public static TabDialog<Boolean> replaceTeePoint(SceneModel sceneModel, Network network, Line line) {
         List<Line> lines = lines(network);
         List<Line> atTeePoint = LineModifications.teePointLines(line);
         CreationForm form = new CreationForm();
@@ -151,7 +150,7 @@ public final class LineEdits {
         CreationForm.Field<String> newLine2Id = form.text("edit.line.line2Id", NetworkEdits.uniqueId(network, "L") + "_2", true);
         ConnectionSection connection = new ConnectionSection(form, Messages.get("detail.section.connection"), voltageLevels(network),
                 voltageLevels(network).stream().findFirst().orElse(null), null, ConnectablePosition.Direction.TOP);
-        return CreateDialog.show(owner, Messages.get("edit.line.replaceTeePointTitle"), form, () -> {
+        return CreateDialog.show(sceneModel, Messages.get("edit.line.replaceTeePointTitle"), form, () -> {
             Line line1 = teePointLine1.get();
             Line line2 = teePointLine2.get();
             Line tapping = removed.get();

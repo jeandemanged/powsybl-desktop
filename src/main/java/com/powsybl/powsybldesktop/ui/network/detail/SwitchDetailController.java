@@ -10,7 +10,7 @@ package com.powsybl.powsybldesktop.ui.network.detail;
 import com.powsybl.iidm.network.Switch;
 import com.powsybl.iidm.network.TopologyKind;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 
 import java.util.List;
@@ -28,8 +28,8 @@ public class SwitchDetailController extends AbstractEquipmentDetailController<Sw
     }
 
     @Override
-    protected ContainerNavigationState.ContainerTab containerTab() {
-        return ContainerNavigationState.ContainerTab.SWITCHES;
+    protected ContainerTab containerTab() {
+        return ContainerTab.SWITCHES;
     }
 
     @Override

@@ -2,8 +2,7 @@
 
 The Reports view shows the detailed reports of the operations run in the application: network imports and exports,
 load flows, security analyses and sensitivity analyses. Open it with **Diagnostics** > **Reports** in the main toolbar, or with **View report** in
-the notification of a finished operation, which opens that operation's report. Like the logs and parameters views, it
-can also be opened in a separate window (see [General usage](../../general/index.md)).
+the notification of a finished operation, which opens that operation's report.
 
 ## Content
 

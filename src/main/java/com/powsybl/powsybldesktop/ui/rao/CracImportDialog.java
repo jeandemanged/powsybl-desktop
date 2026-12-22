@@ -10,21 +10,20 @@ package com.powsybl.powsybldesktop.ui.rao;
 import com.powsybl.entsoe.utils.CapacityCalculationRegion;
 import com.powsybl.openrao.data.crac.api.parameters.CracCreationParameters;
 import com.powsybl.powsybldesktop.rao.CracImportParameters;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.collections.FXCollections;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.DatePicker;
-import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.stage.Modality;
-import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import java.time.LocalTime;
@@ -41,11 +40,11 @@ import java.util.Locale;
  * several (CIM, NC, flow-based constraint document), and NC's capacity calculation region. The other CRAC creation
  * parameters are those of the Parameters view's CRAC Creation tab, given as {@code parameters}, whose time stamp and
  * region pre-fill the fields; the result is a copy of them with the values asked. OK is disabled while a required value
- * is missing. A {@code Dialog} subclass so that its test can reach its controls.
+ * is missing. A {@code TabDialog} subclass so that its test can reach its controls.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-final class CracImportDialog extends Dialog<CracCreationParameters> {
+final class CracImportDialog extends TabDialog<CracCreationParameters> {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -56,13 +55,10 @@ final class CracImportDialog extends Dialog<CracCreationParameters> {
     final ChoiceBox<CapacityCalculationRegion> regionChoiceBox = new ChoiceBox<>(FXCollections.observableArrayList(CapacityCalculationRegion.values()));
     final Label problemLabel = new Label();
 
-    CracImportDialog(Window owner, String fileName, String format, CracCreationParameters parameters) {
+    CracImportDialog(SceneModel sceneModel, String fileName, String format, CracCreationParameters parameters) {
+        super(sceneModel, Messages.get("crac.import.title", fileName));
         this.format = format;
         this.parameters = CracImportParameters.copy(parameters);
-        initOwner(owner);
-        initModality(Modality.WINDOW_MODAL);
-        setTitle(Messages.get("crac.import.title", fileName));
-        setResizable(true);
 
         regionChoiceBox.setConverter(new StringConverter<>() {
             @Override

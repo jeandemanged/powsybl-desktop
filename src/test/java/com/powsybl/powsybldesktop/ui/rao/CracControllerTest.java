@@ -36,6 +36,7 @@ import com.powsybl.powsybldesktop.rao.UsageRuleEdits;
 import com.powsybl.powsybldesktop.rao.UsageRuleEdits.UsageRuleSpec;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.event.ActionEvent;
@@ -60,6 +61,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -76,6 +79,7 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
 
     private final Network network = RaoTestCases.network();
     private MainModel mainModel;
+    private SceneModel sceneModel;
     private NetworkStudy study;
     private CracController controller;
     // the formats the import dialog was asked for
@@ -99,70 +103,80 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
     // the usage rule asked to be added
     private Optional<UsageRuleSpec> usageRule = Optional.empty();
 
-    // the import dialog and the element picker, modal: answered
+    // its dialogs, answered
     private final class AnsweringCracController extends CracController {
         @Override
-        Optional<CracCreationParameters> askParameters(String fileName, String format) {
+        void askParameters(String fileName, String format, Consumer<CracCreationParameters> onAsked) {
             askedFormats.add(format);
-            return Optional.of(new CracCreationParameters());
+            onAsked.accept(new CracCreationParameters());
         }
 
         @Override
-        List<String> pickContingencyElements(Set<String> present) {
+        void pickContingencyElements(Set<String> present, Consumer<List<String>> onPicked) {
             presentWhenPicked.add(present);
-            return List.copyOf(picked);
+            answer(picked, onPicked);
         }
 
         @Override
-        List<String> pickBranches(String title) {
-            return List.copyOf(pickedBranches);
+        void pickBranches(String title, Consumer<List<String>> onPicked) {
+            answer(pickedBranches, onPicked);
         }
 
         @Override
-        List<String> pickActionElements(Set<String> present) {
+        void pickActionElements(Set<String> present, Consumer<List<String>> onPicked) {
             presentWhenPicked.add(present);
-            return List.copyOf(pickedActionElements);
+            answer(pickedActionElements, onPicked);
         }
 
         @Override
-        List<String> pickRangeActionElements(RangeActionEdits.Type type, Set<String> present) {
+        void pickRangeActionElements(RangeActionEdits.Type type, Set<String> present, Consumer<List<String>> onPicked) {
             pickedRangeTypes.add(type);
             presentWhenPicked.add(present);
-            return List.copyOf(pickedRangeElements);
+            answer(pickedRangeElements, onPicked);
         }
 
         @Override
-        Optional<Country> askCountry() {
-            return country;
+        void askCountry(Consumer<Country> onAsked) {
+            country.ifPresent(onAsked);
         }
 
         @Override
-        Optional<AddFlowCnecsDialog.Request> askFlowCnecs(int branchCount) {
-            return Optional.of(flowCnecsRequest);
+        void askFlowCnecs(int branchCount, Consumer<AddFlowCnecsDialog.Request> onAsked) {
+            onAsked.accept(flowCnecsRequest);
         }
 
         @Override
-        Optional<UsageRuleSpec> askUsageRule() {
-            return usageRule;
+        void askUsageRule(Consumer<UsageRuleSpec> onAsked) {
+            usageRule.ifPresent(onAsked);
         }
 
         Optional<CracCreationParameters> ask(String fileName, String format) {
-            return super.askParameters(fileName, format);
+            AtomicReference<CracCreationParameters> asked = new AtomicReference<>();
+            super.askParameters(fileName, format, asked::set);
+            return Optional.ofNullable(asked.get());
+        }
+
+        // a picker gives nothing when nothing is picked
+        private void answer(List<String> ids, Consumer<List<String>> onPicked) {
+            if (!ids.isEmpty()) {
+                onPicked.accept(List.copyOf(ids));
+            }
         }
     }
 
     @Override
     public void start(Stage stage) throws IOException {
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
+        sceneModel.setNetwork(network);
         study = mainModel.getStudy(network);
 
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/powsybl/powsybldesktop/ui/rao/crac-view.fxml"), Messages.bundle());
         loader.setControllerFactory(_ -> new AnsweringCracController());
         Parent root = loader.load();
         controller = loader.getController();
-        controller.setSceneModel(SceneModel.main(mainModel));
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root, 1000, 600));
         stage.show();
@@ -287,7 +301,7 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
         Network withoutLimits = PhaseShifterTestCaseFactory.create();
         interact(() -> {
             mainModel.addNetwork(withoutLimits);
-            mainModel.setNetwork(withoutLimits);
+            sceneModel.setNetwork(withoutLimits);
         });
         Crac previous = RaoTestCases.crac(network);
         NetworkStudy otherStudy = mainModel.getStudy(withoutLimits);
@@ -764,5 +778,19 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
         // the outage instant has none
         interact(() -> controller.instantsListView.getSelectionModel().select(1));
         assertNull(controller.instantForm.maxRaField.getParent());
+    }
+
+    // e.g. from another tab, only the dialog's own one waiting for it
+    @Test
+    void replacingTheCracClosesTheDialogsAboutTheFormerOne() {
+        interact(() -> study.setCrac(RaoTestCases.crac(network), List.of()));
+        TabDialog<String> dialog = new TabDialog<>(sceneModel, "title");
+        interact(dialog::show);
+        interact(study::cracEdited);
+        assertTrue(dialog.isShowing());
+
+        interact(() -> study.setCrac(null, List.of()));
+
+        assertFalse(dialog.isShowing());
     }
 }

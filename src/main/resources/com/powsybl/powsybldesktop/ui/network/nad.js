@@ -51,6 +51,14 @@ document.addEventListener('mouseover', function (event) {
     document.body.style.cursor = clickableId(event.target) ? 'pointer' : '';
 }, false);
 
+// called on a middle click, for which the page gets no click event (see WebClicks): x, y in CSS pixels of the viewport
+function clickAt(x, y) {
+    var element = document.elementFromPoint(x, y);
+    if (element) {
+        element.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    }
+}
+
 // called by ContainerDiagram on a right-click, the WebView not dispatching contextmenu events to the page (its own
 // context menu is disabled): x, y in CSS pixels of the viewport
 function equipmentContextMenuAt(x, y) {

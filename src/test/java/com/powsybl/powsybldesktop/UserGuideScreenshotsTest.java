@@ -30,23 +30,23 @@ import com.powsybl.iidm.network.test.FourSubstationsNodeBreakerFactory;
 import com.powsybl.iidm.network.test.TwoVoltageLevelNetworkFactory;
 import com.powsybl.iidm.serde.test.MetrixTutorialSixBusesFactory;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.parameters.MapViolationLayer;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityResultRows;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import com.powsybl.powsybldesktop.violations.FlowViolation;
 import com.powsybl.powsybldesktop.violations.Loading;
 import com.powsybl.powsybldesktop.violations.VoltageRange;
 import com.powsybl.powsybldesktop.violations.VoltageViolation;
-import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.embed.swing.SwingFXUtils;
-import javafx.fxml.FXMLLoader;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -57,6 +57,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.DialogPane;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Slider;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -64,6 +65,7 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
@@ -104,8 +106,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Not a regression test: walks through the user's guide quick start tutorials in the main window, then through the
- * views, and writes the screenshots the guide shows: of the main view, of a separate window or of a single control.
+ * Not a regression test: walks through the user's guide quick start tutorials, then through the
+ * views, and writes the screenshots the guide shows: of a window or of a single control.
  * Excluded from the default build, run with {@code mvn test -Pug-screenshots}.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
@@ -119,13 +121,15 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
     private static final int TABLE_MAX_HEIGHT = 560;
     private static final int TABLE_MIN_WIDTH = 720;
     private static final int TABLE_MARGIN = 8;
+    private static final int DETAIL_WIDTH = 900;
+    private static final int DETAIL_MIN_HEIGHT = 620;
     private static final Path OUTPUT_DIRECTORY = Path.of(System.getProperty("ug.screenshots.dir", "docs/ug/_generated/images"));
 
     private static final int WIDTH = 1680;
     private static final int HEIGHT = 1050;
 
     private MainModel mainModel;
-    private MainController controller;
+    private Browser browser;
     private Stage stage;
     private Region root;
     private final List<String> writtenScreenshots = new ArrayList<>();
@@ -141,31 +145,29 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
     }
 
     @Override
-    public void start(Stage stage) throws IOException {
+    public void start(Stage stage) {
         this.stage = stage;
         mainModel = new MainModel();
-        controller = new MainController(mainModel);
-
-        FXMLLoader loader = new FXMLLoader(getClass().getResource(
-                "/com/powsybl/powsybldesktop/main-view.fxml"), Messages.bundle());
-        loader.setControllerFactory(_ -> controller);
-        root = loader.load();
-        root.setPrefSize(WIDTH, HEIGHT);
+        browser = new Browser(mainModel);
+        browser.start(stage);
 
         // The headless screen is 1000 x 1000 and keeps popups within it: the window must fit in it, at its origin, for
-        // menus to open under their button as on a real screen. So the window shows the top left part of a larger main
-        // view, laid out at its preferred size by the Pane, and the screenshots are taken from that view.
-        Scene scene = new Scene(new Pane(root), 1000, 720);
-        scene.getStylesheets().add(MainApplication.class.getResource("styles.css").toExternalForm());
-        stage.setScene(scene);
-        stage.show();
+        // menus to open under their button as on a real screen. So the window shows the top left part of a larger one,
+        // laid out at its preferred size by the Pane, and the screenshots are taken from that one.
+        Scene scene = stage.getScene();
+        root = (Region) scene.getRoot();
+        scene.setRoot(new Pane());
+        root.setPrefSize(WIDTH, HEIGHT);
+        ((Pane) scene.getRoot()).getChildren().add(root);
+        stage.setWidth(1000);
+        stage.setHeight(720);
         stage.setX(0);
         stage.setY(0);
     }
 
     @AfterEach
     void tearDown() {
-        interact(controller::dispose);
+        interact(browser::dispose);
     }
 
     @Test
@@ -188,8 +190,8 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
                 "quickstart-rao-new-crac", "quickstart-rao-add-menu", "quickstart-rao-pick-lines", "quickstart-rao-cnec-states", "quickstart-rao-cnecs",
                 "quickstart-rao-usage-rule", "quickstart-rao-range-action", "quickstart-rao-results", "quickstart-rao-results-actions",
                 "general-main-toolbar", "networks-import-menu", "substations-nad", "substations-lines-tab",
-                "search-box-match", "search-box-approximate", "search-box-not-found", "tables-lines", "tables-column-groups", "violations-dialog",
-                "details-generator", "details-line-limits", "general-separate-window", "sa-results-voltages",
+                "search-box-match", "search-box-approximate", "search-box-not-found", "tables-lines", "tables-column-groups", "violations-equipment",
+                "details-generator", "details-line-limits", "general-tabs", "sa-results-voltages",
                 "limit-scalings", "parameters-user-interface", "parameters-network-import", "parameters-network-export",
                 "parameters-single-line-diagram", "parameters-network-area-diagram", "parameters-load-flow", "parameters-security-analysis",
                 "parameters-sensitivity-analysis", "parameters-rao", "parameters-crac-creation", "parameters-crac-generator", "reports", "logs"), writtenScreenshots);
@@ -205,12 +207,12 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         screenshot("quickstart-sample-menu");
         clickOn(shown(smallNodeBreaker), Motion.HORIZONTAL_FIRST);
 
-        waitUntil(() -> mainModel.getNetwork() != null && !mainModel.isBusy(mainModel.getNetwork()));
+        waitUntil(() -> sceneModel().getNetwork() != null && !mainModel.isBusy(sceneModel().getNetwork()));
         screenshot("quickstart-network-loaded");
 
         openMap();
         screenshot("quickstart-network-map");
-        return mainModel.getNetwork();
+        return sceneModel().getNetwork();
     }
 
     private void runLoadFlow(Network network) throws TimeoutException {
@@ -228,8 +230,7 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         VoltageLevel voltageLevel = network.getVoltageLevelStream()
                 .max(Comparator.comparingInt(VoltageLevel::getConnectableCount))
                 .orElseThrow();
-        interact(() -> mainModel.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                ContainerNavigationState.create(voltageLevel, ContainerNavigationState.ContainerTab.SINGLE_LINE))));
+        interact(() -> sceneModel().navigate(mainModel.getRoutes().container(voltageLevel, ContainerTab.SINGLE_LINE)));
         waitForWebViews();
         Node fitToScreen = lookup("#fitToScreenToggleButton").match(NodeQueryUtils.isVisible()).query();
         clickOn(fitToScreen);
@@ -290,10 +291,10 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         clickOn(shown(Messages.get("desktop.common.securityAnalysis")), Motion.HORIZONTAL_FIRST);
         waitUntil(() -> mainModel.getStudy(network).getSecurityAnalysisResult() != null && !mainModel.isBusy(network));
         screenshot("quickstart-sa-done");
-        interact(controller.notificationsButton::fire);
+        interact(((ToggleButton) lookup("#notificationsButton").query())::fire);
         Node notificationsPanel = lookup("#notificationsListView").query().getParent().getParent();
         screenshotPart("general-notifications", notificationsPanel, Integer.MAX_VALUE, 140);
-        interact(controller.notificationsButton::fire);
+        interact(((ToggleButton) lookup("#notificationsButton").query())::fire);
         interact(() -> mainModel.getNotificationsModel().clear());
 
         openResults("main.toolbar.securityAnalysisResults");
@@ -404,9 +405,8 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         });
         Button addRule = lookup((Node node) -> node instanceof Button button && button.isVisible() && button.getTooltip() != null
                 && Messages.get("crac.usageRules.add").equals(button.getTooltip().getText())).query();
-        // below the visible part of the headless window; its dialog waits, so not from interact
-        Platform.runLater(addRule::fire);
-        WaitForAsyncUtils.waitForFxEvents();
+        // below the visible part of the headless window
+        interact(addRule::fire);
         if (screenshots) {
             screenshot("quickstart-rao-usage-rule");
         }
@@ -444,9 +444,9 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
     }
 
     private void views(Network network) throws TimeoutException {
-        screenshotNode("general-main-toolbar", controller.borderPane.getTop().lookup(".tool-bar"));
+        screenshotNode("general-main-toolbar", root.lookup(".tool-bar"));
 
-        interact(controller::onNetworks);
+        interact(() -> show(Page.NETWORKS));
         clickOn("#importMenuButton");
         moveTo(shown(Messages.get("networks.toolbar.import.sampleNetworks")), Motion.HORIZONTAL_FIRST);
         screenshot("networks-import-menu");
@@ -455,18 +455,18 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         VoltageLevel voltageLevel = network.getVoltageLevelStream()
                 .max(Comparator.comparingInt(VoltageLevel::getConnectableCount))
                 .orElseThrow();
-        navigateToContainer(voltageLevel, ContainerNavigationState.ContainerTab.AREA);
+        navigateToContainer(voltageLevel, ContainerTab.AREA);
         Slider depth = lookup(".slider").match(NodeQueryUtils.isVisible()).query();
         interact(() -> depth.setValue(2));
         waitForWebViews();
         clickOn(lookup("#fitToScreenToggleButton").match(NodeQueryUtils.isVisible()).<Node>query());
         waitForWebViews();
         screenshot("substations-nad");
-        navigateToContainer(voltageLevel, ContainerNavigationState.ContainerTab.LINES);
+        navigateToContainer(voltageLevel, ContainerTab.LINES);
         screenshot("substations-lines-tab");
         searchScreenshots(voltageLevel);
 
-        interact(controller::onLines);
+        interact(() -> show(Page.NETWORK_TABLE_LINES));
         WaitForAsyncUtils.waitForFxEvents();
         screenshot("tables-lines");
         Node solvedValues = lookup((Node node) -> node instanceof CheckBox checkBox && checkBox.isVisible()
@@ -474,33 +474,35 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         screenshotPart("tables-column-groups", solvedValues.getParent(),
                 (int) solvedValues.localToScene(solvedValues.getLayoutBounds()).getMaxX() + 8, 60);
 
-        violationsDialog();
+        equipmentViolations();
 
         Line overloaded = network.getLine(mainModel.getStudy(network).getViolations().getFlowViolations().keySet().stream()
                 .filter(id -> network.getLine(id) != null).sorted().findFirst().orElseThrow());
         Generator generator = network.getGeneratorStream()
                 .max(Comparator.comparingDouble(Generator::getMaxP))
                 .orElseThrow();
-        interact(controller::onGenerators);
+        interact(() -> show(Page.NETWORK_TABLE_GENERATORS));
         openDetails(generator);
-        Stage detailWindow = separateWindow();
-        screenshotScene("details-generator", detailWindow.getScene());
-        interact(controller::onLines);
+        detailScreenshot("details-generator");
+        interact(() -> show(Page.NETWORK_TABLE_LINES));
         openDetails(overloaded);
-        selectTab(detailWindow.getScene().getRoot(), Messages.get("detail.tab.limits"));
-        screenshotScene("details-line-limits", detailWindow.getScene());
-        selectTab(detailWindow.getScene().getRoot(), Messages.get("detail.tab.main"));
-        screenshotScene("general-separate-window", detailWindow.getScene());
-        interact(detailWindow::close);
+        selectTab(root, Messages.get("detail.tab.limits"));
+        detailScreenshot("details-line-limits");
+        selectTab(root, Messages.get("detail.tab.main"));
+        interact(() -> {
+            sceneModel().open(mainModel.getRoutes().page(Page.MAP, network), OpenTarget.BACKGROUND_TAB);
+            sceneModel().open(mainModel.getRoutes().container(voltageLevel), OpenTarget.BACKGROUND_TAB);
+        });
+        screenshot("general-tabs");
 
-        interact(controller::onSecurityAnalysisResults);
+        interact(() -> show(Page.NETWORK_TABLE_SECURITY_ANALYSIS_RESULTS));
         WaitForAsyncUtils.waitForFxEvents();
         selectTab(root, Messages.get("securityAnalysisResults.tab.voltage", "").replace("()", ""));
         screenshot("sa-results-voltages");
 
         limitScalings(network);
 
-        interact(controller::onParameters);
+        interact(() -> show(Page.PARAMETERS));
         WaitForAsyncUtils.waitForFxEvents();
         screenshot("parameters-user-interface");
         selectTab(root, Messages.get("parameters.tab.networkImport"));
@@ -524,17 +526,17 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         selectTab(root, Messages.get("parameters.tab.cracGenerator"));
         screenshot("parameters-crac-generator");
 
-        interact(controller::onReports);
+        interact(() -> show(Page.REPORTS));
         WaitForAsyncUtils.waitForFxEvents();
         screenshot("reports");
 
-        interact(controller::onLogs);
+        interact(() -> show(Page.LOGS));
         WaitForAsyncUtils.waitForFxEvents();
         screenshot("logs");
     }
 
     private void limitScalings(Network network) throws TimeoutException {
-        interact(controller::onLimitScalings);
+        interact(() -> show(Page.LIMIT_SCALINGS));
         clickOn("#addButton");
         TextField valueField = lookup("#valueField").query();
         interact(() -> {
@@ -547,9 +549,8 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         waitUntil(() -> !mainModel.isBusy(network));
     }
 
-    private void navigateToContainer(VoltageLevel voltageLevel, ContainerNavigationState.ContainerTab tab) {
-        interact(() -> mainModel.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                ContainerNavigationState.create(voltageLevel, tab))));
+    private void navigateToContainer(VoltageLevel voltageLevel, ContainerTab tab) {
+        interact(() -> sceneModel().navigate(mainModel.getRoutes().container(voltageLevel, tab)));
         WaitForAsyncUtils.waitForFxEvents();
     }
 
@@ -575,17 +576,15 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         WaitForAsyncUtils.waitForFxEvents();
     }
 
-    private void violationsDialog() {
-        interact(controller::onViolations);
+    private void equipmentViolations() {
+        interact(() -> show(Page.NETWORK_TABLE_VIOLATIONS));
         WaitForAsyncUtils.waitForFxEvents();
         Button info = (Button) lookup((Node node) -> node instanceof Button button && button.getTooltip() != null
                 && Messages.get("violations.details").equals(button.getTooltip().getText()) && node.isVisible()).query();
-        // the dialog is shown and waited for: fired from interact(), it would never return
-        Platform.runLater(info::fire);
+        interact(info::fire);
         WaitForAsyncUtils.waitForFxEvents();
-        Stage dialog = separateWindow();
-        screenshotScene("violations-dialog", dialog.getScene());
-        interact(dialog::close);
+        screenshot("violations-equipment");
+        interact(() -> sceneModel().getHistory().navigateBackward());
     }
 
     // Selects the equipment's row in the shown table, then clicks its info button
@@ -610,10 +609,38 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         WaitForAsyncUtils.waitForFxEvents();
     }
 
-    private Stage separateWindow() {
-        return (Stage) Window.getWindows().stream()
-                .filter(window -> window != stage && window instanceof Stage && window.isShowing())
-                .findFirst().orElseThrow();
+    private SceneModel sceneModel() {
+        return browser.activeTab().sceneModel();
+    }
+
+    private void show(Page page) {
+        sceneModel().navigate(mainModel.getRoutes().page(page, sceneModel().getNetwork()));
+    }
+
+    // the page in a narrower window, as high as needed to show it without scrolling
+    private void detailScreenshot(String name) {
+        Node page = browser.activeTab().content();
+        layOut(DETAIL_WIDTH, HEIGHT);
+        double[] hidden = new double[1];
+        interact(() -> hidden[0] = page.lookupAll(".scroll-pane").stream()
+                .map(ScrollPane.class::cast)
+                .filter(scrollPane -> scrollPane.getContent() != null && isShown(scrollPane))
+                .mapToDouble(scrollPane -> scrollPane.getContent().getLayoutBounds().getHeight() - scrollPane.getViewportBounds().getHeight())
+                .max().orElse(-HEIGHT));
+        double aroundPage = HEIGHT - page.getLayoutBounds().getHeight();
+        layOut(DETAIL_WIDTH, Math.max(DETAIL_MIN_HEIGHT + aroundPage, Math.ceil(HEIGHT + hidden[0])));
+        screenshotNode(name, page);
+        layOut(WIDTH, HEIGHT);
+    }
+
+    // not in a tab that isn't selected
+    private static boolean isShown(Node node) {
+        return node == null || node.isVisible() && isShown(node.getParent());
+    }
+
+    private void layOut(double width, double height) {
+        interact(() -> root.setPrefSize(width, height));
+        WaitForAsyncUtils.waitForFxEvents();
     }
 
     private void selectTab(Node scope, String textStart) {
@@ -639,68 +666,67 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         VoltageLevel voltageLevel = smallGrid.getVoltageLevelStream()
                 .max(Comparator.comparingInt(VoltageLevel::getConnectableCount))
                 .orElseThrow();
-        tableScreenshot("table-substations", controller::onSubstationsTable);
+        tableScreenshot("table-substations", () -> show(Page.NETWORK_TABLE_SUBSTATIONS));
         detailScreenshots("detail-substation", voltageLevel.getSubstation().orElseThrow());
-        tableScreenshot("table-voltage-levels", controller::onVoltageLevelsTable);
+        tableScreenshot("table-voltage-levels", () -> show(Page.NETWORK_TABLE_VOLTAGE_LEVELS));
         detailScreenshots("detail-voltage-level", voltageLevel);
-        tableScreenshot("table-busbar-sections", controller::onBusbarSectionsTable);
+        tableScreenshot("table-busbar-sections", () -> show(Page.NETWORK_TABLE_BUSBAR_SECTIONS));
         detailScreenshots("detail-busbar-section", first(voltageLevel.getNodeBreakerView().getBusbarSectionStream()));
-        tableScreenshot("table-buses-bus-branch-view", controller::onBusesBusView);
-        tableScreenshot("table-buses-bus-breaker-view", controller::onBusesBusBreakerView);
+        tableScreenshot("table-buses-bus-branch-view", () -> show(Page.NETWORK_TABLE_BUSES_BUS_VIEW));
+        tableScreenshot("table-buses-bus-breaker-view", () -> show(Page.NETWORK_TABLE_BUSES_BUS_BREAKER_VIEW));
         VoltageLevel switchesVoltageLevel = smallGrid.getVoltageLevelStream()
                 .max(Comparator.comparingInt(vl -> vl.getNodeBreakerView().getSwitchCount()))
                 .orElseThrow();
-        tableScreenshot("table-switches", () -> mainModel.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                ContainerNavigationState.create(switchesVoltageLevel, ContainerNavigationState.ContainerTab.SWITCHES))));
+        tableScreenshot("table-switches", () -> sceneModel().navigate(mainModel.getRoutes().container(switchesVoltageLevel, ContainerTab.SWITCHES)));
         detailScreenshots("detail-switch", first(switchesVoltageLevel.getNodeBreakerView().getSwitchStream()));
-        tableScreenshot("table-generators", controller::onGenerators);
+        tableScreenshot("table-generators", () -> show(Page.NETWORK_TABLE_GENERATORS));
         detailScreenshots("detail-generator", smallGrid.getGeneratorStream().max(Comparator.comparingDouble(Generator::getMaxP)).orElseThrow(),
                 "detail.tab.reactiveLimits");
-        tableScreenshot("table-loads", controller::onLoads);
+        tableScreenshot("table-loads", () -> show(Page.NETWORK_TABLE_LOADS));
         detailScreenshots("detail-load", first(voltageLevel.getLoadStream()));
-        tableScreenshot("table-lines", controller::onLines);
+        tableScreenshot("table-lines", () -> show(Page.NETWORK_TABLE_LINES));
         detailScreenshots("detail-line", first(voltageLevel.getLineStream()));
-        tableScreenshot("table-shunt-compensators", controller::onShuntCompensators);
+        tableScreenshot("table-shunt-compensators", () -> show(Page.NETWORK_TABLE_SHUNT_COMPENSATORS));
         detailScreenshots("detail-shunt-compensator", first(smallGrid.getShuntCompensatorStream()), "detail.section.sections");
-        tableScreenshot("table-overload-management-systems", controller::onOverloadManagementSystems);
+        tableScreenshot("table-overload-management-systems", () -> show(Page.NETWORK_TABLE_OVERLOAD_MANAGEMENT_SYSTEMS));
         detailScreenshots("detail-overload-management-system", first(smallGrid.getOverloadManagementSystemStream()), "edit.oms.trippings");
 
         Network microGrid = loadSample(() -> Network.read(CgmesConformity1Catalog.microGridBaseCaseAssembled().dataSource()));
-        tableScreenshot("table-tie-lines", controller::onTieLines);
+        tableScreenshot("table-tie-lines", () -> show(Page.NETWORK_TABLE_TIE_LINES));
         detailScreenshots("detail-tie-line", first(microGrid.getTieLineStream()));
-        tableScreenshot("table-boundary-lines", controller::onBoundaryLines);
+        tableScreenshot("table-boundary-lines", () -> show(Page.NETWORK_TABLE_BOUNDARY_LINES));
         detailScreenshots("detail-boundary-line", first(microGrid.getBoundaryLineStream()));
-        tableScreenshot("table-transformers", controller::onTransformers);
+        tableScreenshot("table-transformers", () -> show(Page.NETWORK_TABLE_TRANSFORMERS));
         detailScreenshots("detail-two-winding-transformer", first(microGrid.getTwoWindingsTransformerStream()
                 .filter(TwoWindingsTransformer::hasRatioTapChanger)), "transformers.column.ratioTapChanger");
         detailScreenshots("detail-three-winding-transformer", first(microGrid.getThreeWindingsTransformerStream()));
 
         Network metrix = loadSample(MetrixTutorialSixBusesFactory::create);
-        tableScreenshot("table-hvdc-lines", controller::onHvdcLines);
+        tableScreenshot("table-hvdc-lines", () -> show(Page.NETWORK_TABLE_HVDC_LINES));
         detailScreenshots("detail-hvdc-line", first(metrix.getHvdcLineStream()));
-        tableScreenshot("table-vsc-converter-stations", controller::onVscConverterStations);
+        tableScreenshot("table-vsc-converter-stations", () -> show(Page.NETWORK_TABLE_VSC_CONVERTER_STATIONS));
         detailScreenshots("detail-vsc-converter-station", first(metrix.getVscConverterStationStream()));
 
         Network fourSubstations = loadSample(FourSubstationsNodeBreakerFactory::create);
-        tableScreenshot("table-static-var-compensators", controller::onStaticVarCompensators);
+        tableScreenshot("table-static-var-compensators", () -> show(Page.NETWORK_TABLE_STATIC_VAR_COMPENSATORS));
         detailScreenshots("detail-static-var-compensator", first(fourSubstations.getStaticVarCompensatorStream()));
-        tableScreenshot("table-lcc-converter-stations", controller::onLccConverterStations);
+        tableScreenshot("table-lcc-converter-stations", () -> show(Page.NETWORK_TABLE_LCC_CONVERTER_STATIONS));
         detailScreenshots("detail-lcc-converter-station", first(fourSubstations.getLccConverterStationStream()));
 
         Network batteries = loadSample(BatteryNetworkFactory::create);
-        tableScreenshot("table-batteries", controller::onBatteries);
+        tableScreenshot("table-batteries", () -> show(Page.NETWORK_TABLE_BATTERIES));
         detailScreenshots("detail-battery", first(batteries.getBatteryStream()));
 
         Network grounds = loadSample(TwoVoltageLevelNetworkFactory::createWithGrounds);
-        tableScreenshot("table-grounds", controller::onGrounds);
+        tableScreenshot("table-grounds", () -> show(Page.NETWORK_TABLE_GROUNDS));
         detailScreenshots("detail-ground", first(grounds.getGroundStream()));
 
         Network areas = loadSample(EurostagTutorialExample1Factory::createWithTieLinesAndAreas);
-        tableScreenshot("table-areas", controller::onAreas);
+        tableScreenshot("table-areas", () -> show(Page.NETWORK_TABLE_AREAS));
         detailScreenshots("detail-area", first(areas.getAreaStream()), "areas.column.boundaries");
 
         loadSample(EurostagTutorialExample1Factory::createWithVoltageAngleLimit);
-        tableScreenshot("table-voltage-angle-limits", controller::onVoltageAngleLimits);
+        tableScreenshot("table-voltage-angle-limits", () -> show(Page.NETWORK_TABLE_VOLTAGE_ANGLE_LIMITS));
 
         assertEquals(List.of("table-substations", "detail-substation", "table-voltage-levels", "detail-voltage-level",
                 "table-busbar-sections", "detail-busbar-section", "table-buses-bus-branch-view", "table-buses-bus-breaker-view",
@@ -726,15 +752,16 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
      * part of its title key (e.g. {@code detail.tab.reactiveLimits}: {@code <name>-reactive-limits}).
      */
     private void detailScreenshots(String name, Identifiable<?> equipment, String... tabKeys) {
+        Route table = sceneModel().getHistory().getCurrent();
         openDetails(equipment);
-        Stage detailWindow = separateWindow();
-        screenshotScene(name, detailWindow.getScene());
+        detailScreenshot(name);
         for (String tabKey : tabKeys) {
-            selectTab(detailWindow.getScene().getRoot(), Messages.get(tabKey));
+            selectTab(root, Messages.get(tabKey));
             String suffix = tabKey.substring(tabKey.lastIndexOf('.') + 1).replaceAll("([A-Z])", "-$1").toLowerCase(Locale.ROOT);
-            screenshotScene(name + "-" + suffix, detailWindow.getScene());
+            detailScreenshot(name + "-" + suffix);
         }
-        interact(detailWindow::close);
+        // not Back: each tab shown is an entry too
+        interact(() -> sceneModel().navigate(table));
     }
 
     // The smallNodeBreakerWithVoltageLimits sample, plus an overload management system, which no sample network has
@@ -760,10 +787,10 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         Network network = sample.get();
         interact(() -> {
             mainModel.addNetwork(network);
-            mainModel.setNetwork(network);
+            sceneModel().navigate(mainModel.getRoutes().page(Page.NETWORKS, network));
         });
         waitUntil(() -> !mainModel.isBusy(network));
-        interact(controller::onLoadFlow);
+        interact(() -> new Computations(sceneModel(), browser.networkJobs()).runLoadFlow());
         waitUntil(() -> mainModel.getStudy(network).getLoadFlowResult() != null && !mainModel.isBusy(network));
         interact(() -> mainModel.getNotificationsModel().clear());
         return network;
@@ -784,7 +811,7 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
         WaitForAsyncUtils.waitForFxEvents();
         TableView<?> table = lookup((Node node) -> node instanceof TableView<?> && shownInScene(node)
                 && node.getScene() == stage.getScene()).query();
-        Node view = controller.borderPane.getCenter();
+        Node view = browser.activeTab().content();
         for (Node parent = table.getParent(); parent != null; parent = parent.getParent()) {
             if (parent instanceof TabPane) {
                 view = parent;
@@ -952,7 +979,7 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
     }
 
     /**
-     * A separate window or a dialog, whatever part of it the headless screen holds.
+     * A scene, whatever part of it the headless screen holds.
      */
     private void screenshotScene(String name, Scene scene) {
         WaitForAsyncUtils.waitForFxEvents();

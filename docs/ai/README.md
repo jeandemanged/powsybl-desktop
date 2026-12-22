@@ -16,8 +16,8 @@ changes, change it there and in the invariant, nowhere else.
 | Document | Covers |
 |---|---|
 | [architecture.md](architecture.md) | Package map, enforced layering, entry point and lifecycle, `MainModel`/`NetworkStudy`/`SceneModel`, navigation, controller lifecycle, notifications, reports and logs |
-| [windows.md](windows.md) | Separate windows: tabs, keys, which views open where, network binding, drag to open, language reload |
-| [ui-conventions.md](ui-conventions.md) | FXML + controller pattern, i18n and wording, dialogs and secondary windows, CSS and icons |
+| [windows.md](windows.md) | Windows, tabs, pages and their routes, links, history, dialogs, language reload |
+| [ui-conventions.md](ui-conventions.md) | FXML + controller pattern, i18n and wording, dialogs, CSS and icons |
 | [editing.md](editing.md) | Structural edits (`NetworkChanges`), equipment tables, editing cells, creation dialogs and edit menus, equipment detail views, adding an equipment kind |
 | [diagrams-and-map.md](diagrams-and-map.md) | WebView diagrams and `sld.js`, the Map view (Java tiles, Leaflet in a WebView and its rendering workarounds), position edits, basemap |
 | [threading.md](threading.md) | Background work with `Service`/`AbstractNetworkTask`, the network busy lock, FX-thread rules, cancellation |
@@ -30,12 +30,12 @@ changes, change it there and in the invariant, nowhere else.
 | Task | Read |
 |---|---|
 | Add a feature touching several views | architecture, ui-conventions, invariants |
-| Add a new center view (screen) | architecture (Navigation, Controller lifecycle), windows, ui-conventions, build-and-testing |
+| Add a new page (screen) | architecture (Navigation, Controller lifecycle), windows, ui-conventions, build-and-testing |
 | Add an equipment table or column | editing (Equipment tables, Editing cells), threading (busy lock), build-and-testing |
 | Add an equipment kind (table, details, creation, search...) | editing (Adding an equipment kind) and the documents it points to |
 | Change an equipment detail view | editing (Equipment detail views) |
 | Add or change a creation, removal or edit menu | editing (Structural edits, Creation dialogs and edit menus) |
-| Add a dialog, form or secondary window | ui-conventions (Dialogs), windows, invariants |
+| Add a dialog or form | windows (Dialogs), ui-conventions (Dialogs), invariants |
 | Change a diagram or the map | diagrams-and-map, threading |
 | Add or change UI text | ui-conventions (Internationalization) |
 | Change domain logic / PowSyBl calls | domain-and-persistence, threading |

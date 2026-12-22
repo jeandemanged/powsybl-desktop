@@ -11,11 +11,13 @@ import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.Instant;
 import com.powsybl.openrao.data.crac.api.InstantKind;
+import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.rao.CnecEdits;
 import com.powsybl.powsybldesktop.rao.CnecEdits.StateRef;
 import com.powsybl.powsybldesktop.rao.CracEdits;
 import com.powsybl.powsybldesktop.rao.RaoTestCases;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -42,11 +44,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class NewCracDialogTest extends AbstractHeadlessApplicationTest {
 
-    private Stage stage;
-
     @Override
     public void start(Stage stage) {
-        this.stage = stage;
         stage.setScene(new Scene(new StackPane(), 200, 200));
         stage.show();
     }
@@ -58,7 +57,7 @@ class NewCracDialogTest extends AbstractHeadlessApplicationTest {
     @Test
     void createsACracWithItsInstants() {
         AtomicReference<NewCracDialog> dialog = new AtomicReference<>();
-        interact(() -> dialog.set(new NewCracDialog(stage, "network", false)));
+        interact(() -> dialog.set(new NewCracDialog(new SceneModel(new MainModel()), "network", false)));
         NewCracDialog newCrac = dialog.get();
         assertEquals("network", newCrac.idField.getText());
 
@@ -69,7 +68,7 @@ class NewCracDialogTest extends AbstractHeadlessApplicationTest {
         });
         assertFalse(created.get(), "two instants of the same id");
         assertTrue(newCrac.errorLabel.isVisible());
-        assertNull(newCrac.getResultConverter().call(ButtonType.OK));
+        assertNull(newCrac.getResultConverter().apply(ButtonType.OK));
 
         interact(() -> {
             newCrac.autoField.setText(" auto ");
@@ -78,17 +77,17 @@ class NewCracDialogTest extends AbstractHeadlessApplicationTest {
         });
         assertTrue(created.get());
         assertFalse(newCrac.errorLabel.isVisible());
-        Crac crac = newCrac.getResultConverter().call(ButtonType.OK);
+        Crac crac = newCrac.getResultConverter().apply(ButtonType.OK);
         assertSame(newCrac.created(), crac);
         assertEquals(List.of("preventive", "outage", "auto", "curative 1", "curative 2"), instants(crac));
-        assertNull(newCrac.getResultConverter().call(ButtonType.CANCEL));
+        assertNull(newCrac.getResultConverter().apply(ButtonType.CANCEL));
     }
 
     @Test
     void addsAnInstantOfAnAddableKind() {
         Crac crac = CracEdits.newCrac("c", null, List.of("curative"));
         AtomicReference<NewInstantDialog> dialog = new AtomicReference<>();
-        interact(() -> dialog.set(new NewInstantDialog(stage, crac)));
+        interact(() -> dialog.set(new NewInstantDialog(new SceneModel(new MainModel()), crac)));
         NewInstantDialog newInstant = dialog.get();
         // no auto instant after a curative one
         assertEquals(List.of(InstantKind.CURATIVE), newInstant.kindChoiceBox.getItems());
@@ -115,7 +114,7 @@ class NewCracDialogTest extends AbstractHeadlessApplicationTest {
         Crac crac = RaoTestCases.crac(RaoTestCases.network());
         List<StateRef> states = CnecEdits.states(crac);
         AtomicReference<AddFlowCnecsDialog> dialog = new AtomicReference<>();
-        interact(() -> dialog.set(new AddFlowCnecsDialog(stage, 2, states, StateRef::instantId, Set.of(TwoSides.ONE))));
+        interact(() -> dialog.set(new AddFlowCnecsDialog(new SceneModel(new MainModel()), 2, states, StateRef::instantId, Set.of(TwoSides.ONE))));
         AddFlowCnecsDialog addFlowCnecs = dialog.get();
         Node ok = addFlowCnecs.getDialogPane().lookupButton(ButtonType.OK);
         assertEquals(new AddFlowCnecsDialog.Request(states, Set.of(TwoSides.ONE)), addFlowCnecs.request());
@@ -130,6 +129,6 @@ class NewCracDialogTest extends AbstractHeadlessApplicationTest {
         assertTrue(ok.isDisabled(), "no state");
         interact(() -> addFlowCnecs.checkedStates.get(states.getLast()).set(true));
         assertFalse(ok.isDisabled());
-        assertEquals(new AddFlowCnecsDialog.Request(List.of(states.getLast()), Set.of(TwoSides.TWO)), addFlowCnecs.getResultConverter().call(ButtonType.OK));
+        assertEquals(new AddFlowCnecsDialog.Request(List.of(states.getLast()), Set.of(TwoSides.TWO)), addFlowCnecs.getResultConverter().apply(ButtonType.OK));
     }
 }

@@ -13,8 +13,8 @@ import java.util.prefs.Preferences;
 /**
  * Persists the user's chosen UI language across runs, using the Java Preferences API (same
  * mechanism as {@link FileChooserPreferences}). {@link #applyPersisted()} sets it as the JVM
- * default locale at startup; {@code MainController} applies a later change live by rebuilding the
- * shell from FXML (already-open reports keep the locale they were generated in).
+ * default locale at startup; {@code Browser} applies a later change live by reloading every window
+ * and tab (already-open reports keep the locale they were generated in).
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */

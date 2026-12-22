@@ -13,29 +13,25 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.limitscaling.LimitScalings;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.controls.TableAutoFitLimiter;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.network.search.SearchBoxController;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import com.powsybl.powsybldesktop.violations.Loading;
 import com.powsybl.powsybldesktop.violations.NetworkViolations;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.SortedList;
 import javafx.scene.Node;
-import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
-import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import java.util.Comparator;
@@ -111,14 +107,6 @@ abstract class AbstractEquipmentTableController<T extends Identifiable<?>> exten
     abstract TableColumn<T, ?> voltageLevelColumn();
 
     /**
-     * This table's own navigation event for {@code item}'s row, pushed (without notifying, see
-     * {@link com.powsybl.powsybldesktop.navigation.NavigationHistory#navigate(NavigationEvent, boolean)}) just before a container link
-     * navigates away from it (see {@link #containerCell}) - so that navigating back restores this exact
-     * row instead of the table's default (unselected) state.
-     */
-    abstract NavigationEvent ownNavigationEvent(T item);
-
-    /**
      * Whether the substation/voltage level link columns render as plain text once embedded (see class
      * doc). {@code true} by default; overridden to {@code false} by equipment that can span two
      * different substations/voltage levels (Lines, TieLines, HvdcLines, Transformers), where the far side stays a
@@ -180,7 +168,7 @@ abstract class AbstractEquipmentTableController<T extends Identifiable<?>> exten
         this.mainModel = sceneModel.getMainModel();
         // a table with editable columns stops editing while a background job uses its network (see MainModel.markBusy)
         if (tableView().isEditable()) {
-            tableView().editableProperty().bind(mainModel.networkBusyProperty().not());
+            tableView().editableProperty().bind(sceneModel.networkBusyProperty().not());
         }
         refreshAll();
         listenerManager.listen(sceneModel.networkProperty(), (_, _, _) -> refreshAll());
@@ -214,7 +202,7 @@ abstract class AbstractEquipmentTableController<T extends Identifiable<?>> exten
         return TableColumnSupport.doubleFormat(this::guiParameters, quantity);
     }
 
-    // cached by the root network's study, recomputed after a load flow run (see MainController.onLoadFlow)
+    // cached by the root network's study, recomputed after a load flow run (see Computations.runLoadFlow)
     final NetworkViolations violations() {
         Network network = sceneModel == null ? null : sceneModel.getNetwork();
         return network == null ? NetworkViolations.EMPTY : mainModel.getStudy(network).getViolations();
@@ -224,10 +212,8 @@ abstract class AbstractEquipmentTableController<T extends Identifiable<?>> exten
         return violations().getLoading(equipment.getId());
     }
 
-    final void showFlowViolations(Window owner, Identifiable<?> equipment) {
-        Network network = sceneModel.getNetwork();
-        FlowViolationsDialog.show(owner, equipment, violations().getFlowViolations(equipment.getId()), guiParameters(),
-                LimitScalings.limitsComputer(mainModel.getStudy(network).getEnabledLimitScalings()));
+    final void openFlowViolations(Identifiable<?> equipment, OpenTarget target) {
+        sceneModel.openFromRow(equipment, sceneModel.routes().flowViolations(equipment), target);
     }
 
     @Override
@@ -323,18 +309,7 @@ abstract class AbstractEquipmentTableController<T extends Identifiable<?>> exten
         if (filtering && disableContainerLinks()) {
             return new Label(container.getNameOrId());
         }
-        Hyperlink link = new Hyperlink(container.getNameOrId());
-        link.getStyleClass().add("container-link");
-        link.setOnAction(_ -> {
-            // only when standalone (not embedded in SubstationsController, see class doc): leaving this
-            // table's own row selection in history is meaningless for an embedded instance, which has no
-            // navigation history entry of its own to update
-            if (!filtering) {
-                sceneModel.record(ownNavigationEvent(item));
-            }
-            sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(container)));
-        });
-        return link;
+        return Links.create(container.getNameOrId(), target -> sceneModel.openFromRow(item, sceneModel.routes().container(container), target));
     }
 
     private void onSearchMatch(Identifiable<?> match) {

@@ -15,10 +15,6 @@ import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.TopologyKind;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.VoltageLevelNavigationState;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
@@ -27,6 +23,7 @@ import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.network.detail.EquipmentDetails;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
 import com.powsybl.powsybldesktop.ui.network.search.SearchBoxController;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -93,7 +90,7 @@ public class VoltageLevelsController extends AbstractDisposableController implem
                 voltageLevel -> voltageLevel.getSubstation().map(Substation::getNullableCountry).orElse(null));
         TableColumnSupport.configureContainerColumn(substationColumn, VoltageLevel::getSubstation, this::containerLink);
         TableColumnSupport.configureContainerColumn(nameColumn, voltageLevel -> Optional.of(voltageLevel),
-                (container, item) -> TableColumnSupport.withDetailAndCopyButtons(containerLink(container, item), item, () -> EquipmentDetails.open(sceneModel, item)));
+                (container, item) -> TableColumnSupport.withDetailAndCopyButtons(containerLink(container, item), item, target -> EquipmentDetails.openFromRow(sceneModel, item, target)));
 
         topologyKindColumn.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue().getTopologyKind()));
 
@@ -115,7 +112,7 @@ public class VoltageLevelsController extends AbstractDisposableController implem
         this.sceneModel = Objects.requireNonNull(sceneModel);
         this.mainModel = sceneModel.getMainModel();
         // see AbstractEquipmentTableController.setSceneModel
-        voltageLevelsTableView.editableProperty().bind(mainModel.networkBusyProperty().not());
+        voltageLevelsTableView.editableProperty().bind(sceneModel.networkBusyProperty().not());
         updateVoltageLevels();
         listenerManager.listen(sceneModel.networkProperty(), (_, _, _) -> updateVoltageLevels());
         listenerManager.listen(this.mainModel.structureChangeProperty(), (_, _, change) -> {
@@ -131,7 +128,7 @@ public class VoltageLevelsController extends AbstractDisposableController implem
         TableEditActions.install(voltageLevelsTableView, sceneModel, () -> {
             VoltageLevel selected = voltageLevelsTableView.getSelectionModel().getSelectedItem();
             return List.of(EditMenus.voltageLevelItem(sceneModel,
-                    () -> voltageLevelsTableView.getScene().getWindow(), sceneModel.getNetwork(), selected == null ? null : selected.getNullableSubstation()));
+                    sceneModel.getNetwork(), selected == null ? null : selected.getNullableSubstation()));
         });
     }
 
@@ -152,14 +149,7 @@ public class VoltageLevelsController extends AbstractDisposableController implem
     // this table is always standalone (never embedded elsewhere), so its own row selection is always
     // worth recording in history before navigating away - unlike AbstractEquipmentTableController.containerCell
     private Hyperlink containerLink(Container<?> container, VoltageLevel item) {
-        Hyperlink link = new Hyperlink(container.getNameOrId());
-        link.getStyleClass().add("container-link");
-        link.setOnAction(_ -> {
-            sceneModel.record(NavigationEvent.create(
-                    NavigationType.NETWORK_TABLE_VOLTAGE_LEVELS, VoltageLevelNavigationState.create(item)));
-            sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(container)));
-        });
-        return link;
+        return Links.create(container.getNameOrId(), target -> sceneModel.openFromRow(item, sceneModel.routes().container(container), target));
     }
 
     // A substation match is revealed via one of its voltage levels (the substation itself has no row here);

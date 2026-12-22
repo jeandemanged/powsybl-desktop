@@ -12,22 +12,19 @@ import com.powsybl.iidm.network.Container;
 import com.powsybl.iidm.network.HvdcConverterStation;
 import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.Identifiable;
-import com.powsybl.iidm.network.LccConverterStation;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.VscConverterStation;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.HvdcLineNavigationState;
-import com.powsybl.powsybldesktop.navigation.LccConverterStationNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.VscConverterStationNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.network.detail.EquipmentDetails;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
 import com.powsybl.powsybldesktop.ui.network.search.SearchBoxController;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
@@ -119,7 +116,7 @@ public class HvdcLinesController extends AbstractEquipmentTableController<HvdcLi
                 hvdcLine -> Optional.of(hvdcLine.getConverterStation1().getTerminal().getVoltageLevel()),
                 hvdcLine -> Optional.of(hvdcLine.getConverterStation2().getTerminal().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         TableColumnSupport.configureTwoSidedLinkColumn(converterStationColumn,
                 HvdcLine::getConverterStation1, HvdcLine::getConverterStation2, this::converterStationLink);
 
@@ -163,27 +160,14 @@ public class HvdcLinesController extends AbstractEquipmentTableController<HvdcLi
     }
 
     private Hyperlink converterStationLink(HvdcConverterStation<?> station, HvdcLine item) {
-        Hyperlink link = new Hyperlink(station.getNameOrId());
-        link.getStyleClass().add("container-link");
-        link.setOnAction(_ -> {
-            if (isEmbedded()) {
-                ContainerNavigationState.ContainerTab tab = station instanceof VscConverterStation
-                        ? ContainerNavigationState.ContainerTab.VSC_CONVERTER_STATIONS
-                        : ContainerNavigationState.ContainerTab.LCC_CONVERTER_STATIONS;
-                sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                        ContainerNavigationState.create(station.getTerminal().getVoltageLevel(), tab)));
-            } else {
-                sceneModel.record(ownNavigationEvent(item));
-                sceneModel.navigate(switch (station) {
-                    case VscConverterStation vsc -> NavigationEvent.create(NavigationType.NETWORK_TABLE_VSC_CONVERTER_STATIONS,
-                            VscConverterStationNavigationState.create(vsc));
-                    case LccConverterStation lcc -> NavigationEvent.create(NavigationType.NETWORK_TABLE_LCC_CONVERTER_STATIONS,
-                            LccConverterStationNavigationState.create(lcc));
-                    default -> throw new IllegalStateException("Unexpected converter station type: " + station.getHvdcType());
-                });
-            }
-        });
-        return link;
+        return Links.create(station.getNameOrId(), target -> sceneModel.openFromRow(item, stationRoute(station), target));
+    }
+
+    private Route stationRoute(HvdcConverterStation<?> station) {
+        boolean vsc = station instanceof VscConverterStation;
+        return isEmbedded()
+                ? sceneModel.routes().container(station.getTerminal().getVoltageLevel(), vsc ? ContainerTab.VSC_CONVERTER_STATIONS : ContainerTab.LCC_CONVERTER_STATIONS)
+                : sceneModel.routes().table(vsc ? Page.NETWORK_TABLE_VSC_CONVERTER_STATIONS : Page.NETWORK_TABLE_LCC_CONVERTER_STATIONS, station);
     }
 
     @Override
@@ -244,12 +228,7 @@ public class HvdcLinesController extends AbstractEquipmentTableController<HvdcLi
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(HvdcLine hvdcLine) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_HVDC_LINES, HvdcLineNavigationState.create(hvdcLine));
-    }
-
-    @Override
     protected List<MenuItem> creationItems(Container<?> context) {
-        return List.of(EditMenus.hvdcLineItem(sceneModel, () -> tableView().getScene().getWindow(), sceneModel.getNetwork(), null));
+        return List.of(EditMenus.hvdcLineItem(sceneModel, sceneModel.getNetwork(), null));
     }
 }

@@ -28,10 +28,13 @@ import com.powsybl.iidm.network.TieLine;
 import com.powsybl.iidm.network.TwoWindingsTransformer;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.VscConverterStation;
+import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
+import com.powsybl.powsybldesktop.ui.window.Links;
+import com.powsybl.powsybldesktop.ui.window.LoadedView;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
-import com.powsybl.powsybldesktop.ui.window.SeparateWindows;
 import com.powsybl.powsybldesktop.utils.Messages;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.control.Hyperlink;
@@ -43,9 +46,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * Opens an equipment's detail view, non-modal, as a tab of the latest separate window created (see
- * {@link SeparateWindows#openInLatestWindow}): one per equipment, brought to front if already open, closed with the
- * other views bound to the network. Every equipment type has its {@link AbstractEquipmentDetailController} subclass,
+ * The equipment details page, one per equipment. Every equipment type has its {@link AbstractEquipmentDetailController} subclass,
  * all on {@code equipment-detail-view.fxml}.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
@@ -88,35 +89,28 @@ public final class EquipmentDetails {
     }
 
     /**
-     * A no-op where detail views can't be opened (tests), or for an equipment without detail view.
+     * Opens {@code equipment}'s page, unless it has none.
      */
-    public static void open(SceneModel sceneModel, Identifiable<?> equipment) {
-        Optional<Kind<?>> kind = kind(equipment);
-        if (kind.isEmpty()) {
-            return;
+    public static void open(SceneModel sceneModel, Identifiable<?> equipment, OpenTarget target) {
+        if (supports(equipment)) {
+            sceneModel.open(sceneModel.routes().object(Page.EQUIPMENT, equipment), target);
         }
-        sceneModel.getDetailWindows().ifPresent(windows -> windows.openInLatestWindow(key(equipment),
-                () -> Messages.get("detail.title", Messages.get(kind.get().typeKey()), equipment.getNameOrId()),
-                scene -> {
-                    SeparateWindows.View view = load(equipment, scene);
-                    return new SeparateWindows.View(view.root(), view.controller(), WIDTH, HEIGHT);
-                }));
     }
 
     /**
-     * The key of {@code equipment}'s detail view in its separate window.
+     * Opens {@code equipment}'s page from its row in a table.
      */
-    static String key(Identifiable<?> equipment) {
-        return "detail:" + equipment.getId();
+    public static void openFromRow(SceneModel sceneModel, Identifiable<?> equipment, OpenTarget target) {
+        if (supports(equipment)) {
+            sceneModel.openFromRow(equipment, sceneModel.routes().object(Page.EQUIPMENT, equipment), target);
+        }
     }
 
     /**
      * A link opening another equipment's detail view, e.g. a converter station's HVDC line.
      */
     public static void equipmentLink(DetailForm form, String labelKey, SceneModel sceneModel, Supplier<? extends Identifiable<?>> target) {
-        Hyperlink link = new Hyperlink();
-        link.getStyleClass().add("container-link");
-        link.setOnAction(_ -> EquipmentDetails.open(sceneModel, target.get()));
+        Hyperlink link = Links.create(null, openTarget -> open(sceneModel, target.get(), openTarget));
         form.node(labelKey, link, null, () -> {
             Identifiable<?> identifiable = target.get();
             link.setText(identifiable == null ? "-" : identifiable.getNameOrId());
@@ -127,12 +121,12 @@ public final class EquipmentDetails {
     /**
      * Loads {@code equipment}'s detail view for {@code sceneModel}.
      */
-    public static SeparateWindows.View load(Identifiable<?> equipment, SceneModel sceneModel) {
+    public static LoadedView load(Identifiable<?> equipment, SceneModel sceneModel) {
         return load(kind(equipment).orElseThrow(), equipment, sceneModel);
     }
 
     @SuppressWarnings("unchecked")
-    private static <T extends Identifiable<T>> SeparateWindows.View load(Kind<T> kind, Identifiable<?> equipment, SceneModel sceneModel) {
+    private static <T extends Identifiable<T>> LoadedView load(Kind<T> kind, Identifiable<?> equipment, SceneModel sceneModel) {
         AbstractEquipmentDetailController<T> controller = kind.controller().get();
         FXMLLoader loader = new FXMLLoader(EquipmentDetails.class.getResource("equipment-detail-view.fxml"), Messages.bundle());
         loader.setController(controller);
@@ -140,7 +134,7 @@ public final class EquipmentDetails {
             Parent root = loader.load();
             controller.setEquipment((T) equipment, kind.typeKey());
             controller.setSceneModel(sceneModel);
-            return new SeparateWindows.View(root, controller);
+            return new LoadedView(root, controller);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
