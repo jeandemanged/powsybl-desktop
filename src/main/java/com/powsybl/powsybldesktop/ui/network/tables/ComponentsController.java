@@ -11,9 +11,6 @@ import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.loadflow.LoadFlowResult;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.controls.TableAutoFitLimiter;
@@ -212,7 +209,7 @@ public class ComponentsController extends AbstractDisposableController implement
         Hyperlink link = new Hyperlink(busId);
         link.getStyleClass().add("container-link");
         link.setOnAction(_ -> sceneModel.navigate(
-                NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(bus.getVoltageLevel()))));
+                sceneModel.routes().container(bus.getVoltageLevel())));
         return link;
     }
 

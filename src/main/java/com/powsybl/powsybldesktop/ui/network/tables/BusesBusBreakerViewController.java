@@ -13,10 +13,9 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TopologyKind;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.BusNavigationState;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -67,11 +66,10 @@ public class BusesBusBreakerViewController extends AbstractBusesController {
             link.getStyleClass().add("container-link");
             link.setOnAction(_ -> {
                 if (isEmbedded()) {
-                    sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                            ContainerNavigationState.create(busViewBus.getVoltageLevel(), ContainerNavigationState.ContainerTab.BUSES_BUS_VIEW)));
+                    sceneModel.navigate(sceneModel.routes().container(busViewBus.getVoltageLevel(), ContainerTab.BUSES_BUS_VIEW));
                 } else {
-                    sceneModel.record(ownNavigationEvent(bus));
-                    sceneModel.navigate(NavigationEvent.create(NavigationType.NETWORK_TABLE_BUSES_BUS_VIEW, BusNavigationState.create(busViewBus)));
+                    sceneModel.replace(ownRoute(bus));
+                    sceneModel.navigate(sceneModel.routes().table(Page.NETWORK_TABLE_BUSES_BUS_VIEW, busViewBus));
                 }
             });
             return link;
@@ -151,8 +149,8 @@ public class BusesBusBreakerViewController extends AbstractBusesController {
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(Bus bus) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_BUSES_BUS_BREAKER_VIEW, BusNavigationState.create(bus));
+    Route ownRoute(Bus bus) {
+        return sceneModel.routes().table(Page.NETWORK_TABLE_BUSES_BUS_BREAKER_VIEW, bus);
     }
 
     @Override

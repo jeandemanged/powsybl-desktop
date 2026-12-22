@@ -15,11 +15,9 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.VscConverterStation;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.HvdcLineNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.VscConverterStationNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
@@ -159,11 +157,10 @@ public class VscConverterStationsController extends AbstractEquipmentTableContro
         link.getStyleClass().add("container-link");
         link.setOnAction(_ -> {
             if (isEmbedded()) {
-                sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                        ContainerNavigationState.create(item.getTerminal().getVoltageLevel(), ContainerNavigationState.ContainerTab.HVDC_LINES)));
+                sceneModel.navigate(sceneModel.routes().container(item.getTerminal().getVoltageLevel(), ContainerTab.HVDC_LINES));
             } else {
-                sceneModel.record(ownNavigationEvent(item));
-                sceneModel.navigate(NavigationEvent.create(NavigationType.NETWORK_TABLE_HVDC_LINES, HvdcLineNavigationState.create(hvdcLine)));
+                sceneModel.replace(ownRoute(item));
+                sceneModel.navigate(sceneModel.routes().table(Page.NETWORK_TABLE_HVDC_LINES, hvdcLine));
             }
         });
         return link;
@@ -219,8 +216,8 @@ public class VscConverterStationsController extends AbstractEquipmentTableContro
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(VscConverterStation station) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_VSC_CONVERTER_STATIONS, VscConverterStationNavigationState.create(station));
+    Route ownRoute(VscConverterStation station) {
+        return sceneModel.routes().table(Page.NETWORK_TABLE_VSC_CONVERTER_STATIONS, station);
     }
 
     @Override

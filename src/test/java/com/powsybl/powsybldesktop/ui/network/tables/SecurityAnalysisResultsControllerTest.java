@@ -73,6 +73,7 @@ class SecurityAnalysisResultsControllerTest extends AbstractHeadlessApplicationT
     private double permanentLimit;
     private SecurityAnalysisResultsController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -90,6 +91,7 @@ class SecurityAnalysisResultsControllerTest extends AbstractHeadlessApplicationT
         vlhv1.setHighVoltageLimit(vlhv1.getBusView().getBuses().iterator().next().getV() - 1);
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
         SecurityAnalysisRunParameters runParameters = new SecurityAnalysisRunParameters()
                 .addMonitor(SecurityAnalysisRun.preContingencyMonitor(network));
@@ -100,7 +102,7 @@ class SecurityAnalysisResultsControllerTest extends AbstractHeadlessApplicationT
                 "/com/powsybl/powsybldesktop/ui/network/tables/security-analysis-results-view.fxml"), Messages.bundle());
         Parent root = loader.load();
         controller = loader.getController();
-        controller.setSceneModel(SceneModel.main(mainModel));
+        controller.setSceneModel(sceneModel);
 
         Scene scene = new Scene(root, 1400, 500);
         // as the app's: the table skin, the theme's header metrics
@@ -169,7 +171,7 @@ class SecurityAnalysisResultsControllerTest extends AbstractHeadlessApplicationT
                         "/com/powsybl/powsybldesktop/ui/network/tables/security-analysis-results-view.fxml"), Messages.bundle());
                 loader.load();
                 splitController[0] = loader.getController();
-                splitController[0].setSceneModel(SceneModel.main(model));
+                splitController[0].setSceneModel(new SceneModel(model));
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }

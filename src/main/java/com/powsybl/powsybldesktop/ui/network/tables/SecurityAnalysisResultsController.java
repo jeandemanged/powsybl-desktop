@@ -24,15 +24,13 @@ import com.powsybl.powsybldesktop.contingency.ContingencyNames;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.limitscaling.LimitScalings;
 import com.powsybl.powsybldesktop.limitscaling.OlfLimitScalingSupport;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
 import com.powsybl.powsybldesktop.network.ElementCandidate;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.controls.TableAutoFitLimiter;
 import com.powsybl.powsybldesktop.ui.network.limits.OperationalLimitsPane;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
 import com.powsybl.powsybldesktop.utils.Messages;
@@ -60,7 +58,6 @@ import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TableCell;
@@ -569,12 +566,8 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
         if (container == null) {
             return new Label(subjectName);
         }
-        Hyperlink link = new Hyperlink(subjectName);
-        link.getStyleClass().add("container-link");
         Container<?> target = container;
-        link.setOnAction(_ -> scene.navigate(
-                NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(target))));
-        return link;
+        return Links.create(subjectName, scene, () -> scene.routes().container(target));
     }
 
     static String subjectName(Network network, LimitViolation violation) {

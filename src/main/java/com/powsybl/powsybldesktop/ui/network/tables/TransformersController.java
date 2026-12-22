@@ -20,9 +20,8 @@ import com.powsybl.iidm.network.ThreeWindingsTransformer;
 import com.powsybl.iidm.network.TwoWindingsTransformer;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.TransformerNavigationState;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
@@ -495,8 +494,8 @@ public class TransformersController extends AbstractEquipmentTableController<Ide
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(Identifiable<?> transformer) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_TRANSFORMERS, TransformerNavigationState.create(transformer));
+    Route ownRoute(Identifiable<?> transformer) {
+        return sceneModel.routes().table(Page.NETWORK_TABLE_TRANSFORMERS, transformer);
     }
 
     @Override

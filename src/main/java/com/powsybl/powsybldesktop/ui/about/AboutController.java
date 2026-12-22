@@ -7,6 +7,7 @@
  */
 package com.powsybl.powsybldesktop.ui.about;
 
+import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.tools.Version;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -38,14 +39,14 @@ import java.util.Objects;
 import static java.time.temporal.ChronoField.*;
 
 /**
- * Content of the "About" dialog: the app logo, links to the PowSyBl website/documentation/GitHub, and a
+ * The "About" page: the app logo, links to the PowSyBl website/documentation/GitHub, and a
  * table of every PowSyBl module on the classpath - {@link Version#list()} discovers one entry per
  * repository (including this app's own, registered by {@code PowsyblDesktopVersion}) via {@code @AutoService},
  * a table of the running Java/JVM and OS, and the THIRD-PARTY.txt license list that license-maven-plugin generates at build time.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-public class AboutController {
+public class AboutController extends AbstractDisposableController {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AboutController.class);
 

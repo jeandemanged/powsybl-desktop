@@ -14,9 +14,8 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.StaticVarCompensator;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.StaticVarCompensatorNavigationState;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
@@ -177,8 +176,8 @@ public class StaticVarCompensatorsController extends AbstractEquipmentTableContr
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(StaticVarCompensator staticVarCompensator) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_STATIC_VAR_COMPENSATORS, StaticVarCompensatorNavigationState.create(staticVarCompensator));
+    Route ownRoute(StaticVarCompensator staticVarCompensator) {
+        return sceneModel.routes().table(Page.NETWORK_TABLE_STATIC_VAR_COMPENSATORS, staticVarCompensator);
     }
 
     @Override

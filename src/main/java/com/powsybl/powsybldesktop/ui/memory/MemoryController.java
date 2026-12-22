@@ -8,6 +8,7 @@
 package com.powsybl.powsybldesktop.ui.memory;
 
 import com.powsybl.powsybldesktop.memory.MaxHeapConfig;
+import com.powsybl.powsybldesktop.ui.DisposableController;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -24,13 +25,13 @@ import java.nio.file.Path;
 import java.util.Optional;
 
 /**
- * Content of the "Memory" popup: JVM {@code -Xmx}, current heap usage and usage percentage, refreshed
- * every second by {@link #refreshTimeline} while the popup is showing - {@link #dispose()} stops it. Also edits the
+ * The "Memory" page: JVM {@code -Xmx}, current heap usage and usage percentage, refreshed
+ * every second by {@link #refreshTimeline} while the page is loaded - {@link #dispose()} stops it. Also edits the
  * max heap stored in the launcher config ({@link MaxHeapConfig}), applied at the next start.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-public class MemoryController {
+public class MemoryController implements DisposableController {
 
     private static final long BYTES_PER_MB = 1024 * 1024;
 
@@ -92,10 +93,6 @@ public class MemoryController {
         maxHeapHintLabel.setText(hint);
         maxHeapHintLabel.setVisible(hint != null);
         maxHeapHintLabel.setManaged(hint != null);
-        // the popup isn't resizable: grow or shrink it to the hint
-        if (maxHeapHintLabel.getScene() != null) {
-            maxHeapHintLabel.getScene().getWindow().sizeToScene();
-        }
     }
 
     @FXML
@@ -104,6 +101,7 @@ public class MemoryController {
         refresh();
     }
 
+    @Override
     public void dispose() {
         refreshTimeline.stop();
     }

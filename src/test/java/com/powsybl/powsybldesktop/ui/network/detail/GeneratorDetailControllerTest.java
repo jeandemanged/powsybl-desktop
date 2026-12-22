@@ -21,8 +21,8 @@ import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailSections;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.LoadedView;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
-import com.powsybl.powsybldesktop.ui.window.SeparateWindows;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -66,13 +66,15 @@ class GeneratorDetailControllerTest extends AbstractHeadlessApplicationTest {
 
     private GeneratorDetailController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) {
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
-        SeparateWindows.View view = EquipmentDetails.load(generator, SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        LoadedView view = EquipmentDetails.load(generator, sceneModel);
         controller = (GeneratorDetailController) view.controller();
 
         stage.setScene(new Scene(view.root(), 1000, 700));

@@ -16,11 +16,9 @@ import com.powsybl.iidm.network.ThreeSides;
 import com.powsybl.iidm.network.TieLine;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.BoundaryLineNavigationState;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.TieLineNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
@@ -241,11 +239,10 @@ public class BoundaryLinesController extends AbstractEquipmentTableController<Bo
         link.getStyleClass().add("container-link");
         link.setOnAction(_ -> {
             if (isEmbedded()) {
-                sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                        ContainerNavigationState.create(item.getTerminal().getVoltageLevel(), ContainerNavigationState.ContainerTab.TIE_LINES)));
+                sceneModel.navigate(sceneModel.routes().container(item.getTerminal().getVoltageLevel(), ContainerTab.TIE_LINES));
             } else {
-                sceneModel.record(ownNavigationEvent(item));
-                sceneModel.navigate(NavigationEvent.create(NavigationType.NETWORK_TABLE_TIE_LINES, TieLineNavigationState.create(tieLine)));
+                sceneModel.replace(ownRoute(item));
+                sceneModel.navigate(sceneModel.routes().table(Page.NETWORK_TABLE_TIE_LINES, tieLine));
             }
         });
         return link;
@@ -301,8 +298,8 @@ public class BoundaryLinesController extends AbstractEquipmentTableController<Bo
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(BoundaryLine boundaryLine) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_BOUNDARY_LINES, BoundaryLineNavigationState.create(boundaryLine));
+    Route ownRoute(BoundaryLine boundaryLine) {
+        return sceneModel.routes().table(Page.NETWORK_TABLE_BOUNDARY_LINES, boundaryLine);
     }
 
     @Override

@@ -14,9 +14,6 @@ import com.powsybl.iidm.network.TopologyKind;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.iidm.network.regulation.VoltageRegulation;
 import com.powsybl.iidm.network.regulation.VoltageRegulationHolder;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
@@ -197,7 +194,7 @@ public final class DetailSections {
         link.setOnAction(_ -> {
             Terminal terminal = getter.get();
             if (terminal != null) {
-                sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(terminal.getVoltageLevel())));
+                sceneModel.navigate(sceneModel.routes().container(terminal.getVoltageLevel()));
             }
         });
         Button pickButton = iconButton("mdi2p-pencil", "detail.voltageRegulation.pickTerminal");

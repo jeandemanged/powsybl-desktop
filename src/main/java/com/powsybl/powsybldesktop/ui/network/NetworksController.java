@@ -44,10 +44,8 @@ import com.powsybl.iidm.network.test.TwoVoltageLevelNetworkFactory;
 import com.powsybl.iidm.serde.test.MetrixTutorialSixBusesFactory;
 import com.powsybl.powsybldesktop.core.AbstractNetworkTask;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.NetworkNavigationState;
-import com.powsybl.powsybldesktop.navigation.ReportNavigationState;
+import com.powsybl.powsybldesktop.core.ObjectRenaming;
+import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.network.MapTestNetworkFactory;
 import com.powsybl.powsybldesktop.network.NetworkAndReport;
 import com.powsybl.powsybldesktop.network.NetworkIO;
@@ -69,7 +67,6 @@ import com.powsybl.powsybldesktop.ui.study.StudyCommands;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Labels;
 import com.powsybl.powsybldesktop.utils.Messages;
-import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -222,24 +219,23 @@ public class NetworksController extends AbstractDisposableController {
     // the selected network's extensions, properties and aliases, rebuilt for each selected network
     private final List<DetailPart> networkParts = new ArrayList<>();
 
-    // the main window's scene: this view isn't shown in separate windows
     public void setSceneModel(SceneModel sceneModel) {
         this.sceneModel = Objects.requireNonNull(sceneModel);
         mainModel = sceneModel.getMainModel();
         updateNetworkList();
-        updateNetworkInfo(mainModel.getNetwork());
+        updateNetworkInfo(sceneModel.getNetwork());
         updateSelectionState();
         listenerManager.listen(mainModel.getNetworks(), _ -> updateNetworkList());
         updateRecentStudies();
         listenerManager.listen(mainModel.getRecentStudies().getFiles(), _ -> updateRecentStudies());
-        listenerManager.listen(mainModel.networkProperty(), (_, _, newNetwork) -> updateNetworkInfo(newNetwork));
+        listenerManager.listen(sceneModel.networkProperty(), (_, _, newNetwork) -> updateNetworkInfo(newNetwork));
         listenerManager.listen(networksTreeView.getSelectionModel().getSelectedItems(), _ -> updateSelectionState());
-        listenerManager.listen(mainModel.networkBusyProperty(), (_, _, _) -> updateMergeDetachButtons(getSelectedNetworks()));
+        listenerManager.listen(sceneModel.networkBusyProperty(), (_, _, _) -> updateMergeDetachButtons(getSelectedNetworks()));
         // the selected network's id and name, like its tables (see AbstractEquipmentTableController.setSceneModel)
-        idField.disableProperty().bind(mainModel.networkBusyProperty());
-        nameField.disableProperty().bind(mainModel.networkBusyProperty());
-        caseDatePicker.disableProperty().bind(mainModel.networkBusyProperty());
-        forecastDistanceField.disableProperty().bind(mainModel.networkBusyProperty());
+        idField.disableProperty().bind(sceneModel.networkBusyProperty());
+        nameField.disableProperty().bind(sceneModel.networkBusyProperty());
+        caseDatePicker.disableProperty().bind(sceneModel.networkBusyProperty());
+        forecastDistanceField.disableProperty().bind(sceneModel.networkBusyProperty());
         listenerManager.listen(mainModel.structureChangeProperty(), (_, _, change) -> {
             if (change != null && selectedNetwork != null && change.rootNetwork() == selectedNetwork.getNetwork()) {
                 showStructure(selectedNetwork);
@@ -273,14 +269,9 @@ public class NetworksController extends AbstractDisposableController {
             closeButton.setDisable(!canCloseAll(selectedNetworks));
         } else if (selectedNetworks.size() == 1) {
             Network network = selectedNetworks.getFirst();
-            if (network != mainModel.getNetwork()) {
-                if (!mainModel.confirmNetworkChange(network)) {
-                    // not from within this selection change
-                    Platform.runLater(() -> navigateTo(mainModel.getNetwork()));
-                    return;
-                }
-                mainModel.setNetwork(network);
-                sceneModel.record(NavigationEvent.create(NavigationType.NETWORKS, NetworkNavigationState.create(network)));
+            if (network != sceneModel.getNetwork()) {
+                sceneModel.setNetwork(network);
+                sceneModel.record(sceneModel.routes().page(Page.NETWORKS, network));
             }
             updateNetworkInfo(network);
         }
@@ -330,7 +321,7 @@ public class NetworksController extends AbstractDisposableController {
         networkExtensionsScrollPane.setContent(extensions);
         networkPropertiesBox.getChildren().setAll(properties, aliases);
         networkParts.addAll(List.of(extensions, properties, aliases));
-        networkParts.forEach(part -> part.editableProperty().bind(mainModel.networkBusyProperty().not()));
+        networkParts.forEach(part -> part.editableProperty().bind(sceneModel.networkBusyProperty().not()));
     }
 
     private void refreshNetworkDetails() {
@@ -388,7 +379,9 @@ public class NetworksController extends AbstractDisposableController {
             return;
         }
         String newId = idField.getText().trim();
+        String oldId = network.getId();
         if (!newId.equals(network.getId()) && DetailForm.apply(idField, () -> network.setId(newId), mainModel::setUpdate)) {
+            mainModel.setObjectRenamed(new ObjectRenaming(network.getNetwork(), oldId, newId));
             networksTreeView.refresh();
         }
         idField.setText(network.getId());
@@ -503,12 +496,7 @@ public class NetworksController extends AbstractDisposableController {
     }
 
     private void updateNetworkList() {
-        Network currentNetwork = mainModel.getNetwork();
-        if (currentNetwork == null && mainModel.getNetworks().size() == 1) {
-            currentNetwork = mainModel.getNetworks().getFirst();
-            mainModel.setNetwork(currentNetwork);
-        }
-        final Network treeSelectedNetwork = currentNetwork;
+        Network currentNetwork = sceneModel.getNetwork();
         final TreeItem[] selectedNetworkTreeItem = new TreeItem[]{null};
         Map<Network, Boolean> expandedStates = new IdentityHashMap<>();
         TreeItem<Network> previousRoot = networksTreeView.getRoot();
@@ -520,13 +508,13 @@ public class NetworksController extends AbstractDisposableController {
         mainModel.getNetworks().forEach(network -> {
             TreeItem<Network> item = new TreeItem<>(network);
             item.setExpanded(expandedStates.getOrDefault(network, true));
-            if (network == treeSelectedNetwork) {
+            if (network == currentNetwork) {
                 selectedNetworkTreeItem[0] = item;
             }
             network.getSubnetworks().forEach(subnetwork -> {
                 TreeItem<Network> snItem = new TreeItem<>(subnetwork);
                 snItem.setExpanded(true);
-                if (subnetwork == treeSelectedNetwork) {
+                if (subnetwork == currentNetwork) {
                     selectedNetworkTreeItem[0] = snItem;
                 }
                 item.getChildren().add(snItem);
@@ -1048,9 +1036,8 @@ public class NetworksController extends AbstractDisposableController {
             mainModel.addNetwork(networkAndReport.network());
             mainModel.addReport(networkAndReport.reportNode());
 
-            NotificationAction viewReportAction = new NotificationAction("main.report.viewReport", _ ->
-                    sceneModel.navigate(NavigationEvent.create(NavigationType.REPORTS,
-                            ReportNavigationState.create(networkAndReport.reportNode()))));
+            NotificationAction viewReportAction = new NotificationAction("main.report.viewReport", target ->
+                    sceneModel.open(sceneModel.routes().report(networkAndReport.reportNode()), target));
 
             mainModel.getNotificationsModel().replace(runningNotification,
                     Notification.createSuccess(runningNotification.startTimestamp(), "main.networkImport.completed", viewReportAction));
@@ -1059,8 +1046,8 @@ public class NetworksController extends AbstractDisposableController {
             Throwable exception = event.getSource().getException();
             LOGGER.error(exception.toString(), exception);
 
-            NotificationAction viewLogsAction = new NotificationAction("main.viewLogs", _ ->
-                    sceneModel.navigate(NavigationEvent.create(NavigationType.LOGS)));
+            NotificationAction viewLogsAction = new NotificationAction("main.viewLogs", target ->
+                    sceneModel.open(sceneModel.routes().page(Page.LOGS), target));
 
             mainModel.getNotificationsModel().replace(runningNotification,
                     Notification.createError(runningNotification.startTimestamp(), "main.networkImport.failed", viewLogsAction));
@@ -1129,8 +1116,8 @@ public class NetworksController extends AbstractDisposableController {
     }
 
     private Notification importsOutcome(Instant startTimestamp, int total, int succeeded, int failed) {
-        NotificationAction viewReportsAction = new NotificationAction("main.report.viewReports", _ ->
-                sceneModel.navigate(NavigationEvent.create(NavigationType.REPORTS)));
+        NotificationAction viewReportsAction = new NotificationAction("main.report.viewReports", target ->
+                sceneModel.open(sceneModel.routes().page(Page.REPORTS), target));
         if (failed == 0) {
             return Notification.createSuccess(startTimestamp, "main.networkImports.completed", viewReportsAction)
                     .withMessageArgs(succeeded, total);
@@ -1139,7 +1126,7 @@ public class NetworksController extends AbstractDisposableController {
         if (succeeded > 0) {
             actions.add(viewReportsAction);
         }
-        actions.add(new NotificationAction("main.viewLogs", _ -> sceneModel.navigate(NavigationEvent.create(NavigationType.LOGS))));
+        actions.add(new NotificationAction("main.viewLogs", target -> sceneModel.open(sceneModel.routes().page(Page.LOGS), target)));
         return Notification.createError(startTimestamp, "main.networkImports.failed", actions.toArray(NotificationAction[]::new))
                 .withMessageArgs(succeeded, total, failed);
     }
@@ -1168,8 +1155,8 @@ public class NetworksController extends AbstractDisposableController {
             Throwable exception = event.getSource().getException();
             LOGGER.error(exception.toString(), exception);
 
-            NotificationAction viewLogsAction = new NotificationAction("main.viewLogs", _ ->
-                    sceneModel.navigate(NavigationEvent.create(NavigationType.LOGS)));
+            NotificationAction viewLogsAction = new NotificationAction("main.viewLogs", target ->
+                    sceneModel.open(sceneModel.routes().page(Page.LOGS), target));
 
             mainModel.getNotificationsModel().replace(runningNotification,
                     Notification.createError(runningNotification.startTimestamp(), "main.sampleNetwork.failed", viewLogsAction));
@@ -1236,7 +1223,8 @@ public class NetworksController extends AbstractDisposableController {
         List<Network> subnetworksToDetach = selectedNetworks.size() == 1 && isParentNetwork(selectedNetworks.getFirst())
                 ? List.copyOf(selectedNetworks.getFirst().getSubnetworks())
                 : selectedNetworks;
-        mainModel.detachSubnetworks(subnetworksToDetach);
+        Network firstDetached = mainModel.detachSubnetworks(subnetworksToDetach).getFirst();
+        sceneModel.navigate(sceneModel.routes().page(Page.NETWORKS, firstDetached));
     }
 
     private void exportNetwork(Network network, String format) {
@@ -1276,9 +1264,8 @@ public class NetworksController extends AbstractDisposableController {
             ReportNode reportNode = exportService.getValue();
             mainModel.addReport(reportNode);
 
-            NotificationAction viewReportAction = new NotificationAction("main.report.viewReport", _ ->
-                    sceneModel.navigate(NavigationEvent.create(NavigationType.REPORTS,
-                            ReportNavigationState.create(reportNode))));
+            NotificationAction viewReportAction = new NotificationAction("main.report.viewReport", target ->
+                    sceneModel.open(sceneModel.routes().report(reportNode), target));
 
             mainModel.getNotificationsModel().replace(runningNotification,
                     Notification.createSuccess(runningNotification.startTimestamp(), "main.networkExport.completed", viewReportAction));
@@ -1287,8 +1274,8 @@ public class NetworksController extends AbstractDisposableController {
             Throwable exception = event.getSource().getException();
             LOGGER.error(exception.toString(), exception);
 
-            NotificationAction viewLogsAction = new NotificationAction("main.viewLogs", _ ->
-                    sceneModel.navigate(NavigationEvent.create(NavigationType.LOGS)));
+            NotificationAction viewLogsAction = new NotificationAction("main.viewLogs", target ->
+                    sceneModel.open(sceneModel.routes().page(Page.LOGS), target));
 
             mainModel.getNotificationsModel().replace(runningNotification,
                     Notification.createError(runningNotification.startTimestamp(), "main.networkExport.failed", viewLogsAction));

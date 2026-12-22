@@ -81,13 +81,14 @@ class EditLockTest extends AbstractHeadlessApplicationTest {
         int editorCount = 0;
         for (String view : VIEWS) {
             MainModel mainModel = new MainModel();
+            SceneModel sceneModel = new SceneModel(mainModel);
             mainModel.addNetwork(network);
             FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/powsybl/powsybldesktop/ui/network/tables/" + view), Messages.bundle());
             Parent root = loader.load();
             Object controller = loader.getController();
             interact(() -> {
                 stage.getScene().setRoot(root);
-                controller.getClass().getMethod("setSceneModel", SceneModel.class).invoke(controller, SceneModel.main(mainModel));
+                controller.getClass().getMethod("setSceneModel", SceneModel.class).invoke(controller, sceneModel);
                 if (controller instanceof SwitchesController switches) {
                     switches.setContainer(network.getVoltageLevelStream()
                             .filter(vl -> vl.getSwitchCount() > 0).findFirst().map(VoltageLevel.class::cast).orElseThrow());

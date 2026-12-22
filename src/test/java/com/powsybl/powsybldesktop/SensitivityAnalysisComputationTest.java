@@ -22,20 +22,18 @@ import com.powsybl.powsybldesktop.parameters.ApplicationParameters;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityAnalysisMode;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityFactorMatrix;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Await;
-import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.sensitivity.SensitivityAnalysisParameters;
 import com.powsybl.sensitivity.SensitivityFunctionType;
 import com.powsybl.sensitivity.SensitivityState;
 import com.powsybl.sensitivity.SensitivityVariableType;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-class MainControllerSensitivityAnalysisTest extends AbstractHeadlessApplicationTest {
+class SensitivityAnalysisComputationTest extends AbstractHeadlessApplicationTest {
 
     private static final SensitivityFactorMatrix LINES_TO_GENERATOR = new SensitivityFactorMatrix("lines", SensitivityFunctionType.BRANCH_ACTIVE_POWER_1,
             List.of("NHV1_NHV2_1", "NHV1_NHV2_2"), SensitivityVariableType.INJECTION_ACTIVE_POWER, List.of("GEN"), false, ContingencyContext.all());
@@ -53,25 +51,23 @@ class MainControllerSensitivityAnalysisTest extends AbstractHeadlessApplicationT
     private final Network network = EurostagTutorialExample1Factory.createWithLFResults();
 
     private MainModel mainModel;
-    private MainController controller;
+    private SceneModel sceneModel;
+    private NetworkJobs networkJobs;
+    private Computations computations;
 
     @Override
-    public void start(Stage stage) throws IOException {
+    public void start(Stage stage) {
         mainModel = new MainModel();
-        controller = new MainController(mainModel);
-
-        FXMLLoader loader = new FXMLLoader(getClass().getResource(
-                "/com/powsybl/powsybldesktop/main-view.fxml"), Messages.bundle());
-        loader.setControllerFactory(_ -> controller);
-        Parent root = loader.load();
-
-        stage.setScene(new Scene(root));
+        sceneModel = new SceneModel(mainModel);
+        networkJobs = new NetworkJobs(mainModel, _ -> { });
+        computations = new Computations(sceneModel, networkJobs, stage);
+        stage.setScene(new Scene(new Pane()));
         stage.show();
     }
 
     @AfterEach
     void tearDown() {
-        interact(controller::dispose);
+        interact(networkJobs::dispose);
     }
 
     private static double readVoltages(Network network) {
@@ -87,7 +83,6 @@ class MainControllerSensitivityAnalysisTest extends AbstractHeadlessApplicationT
             mainModel.getParametersModel().sensitivityAnalysisParametersProperty().set(parameters);
             mainModel.getParametersModel().sensitivityAnalysisModeProperty().set(SensitivityAnalysisMode.DC);
             mainModel.addNetwork(network);
-            mainModel.setNetwork(network);
             NetworkStudy study = mainModel.getStudy(network);
             study.getContingencyLists().add(new DefaultContingencyList("lines", List.of(Contingency.line("NHV1_NHV2_2"))));
             study.getSensitivityFactorMatrices().add(LINES_TO_GENERATOR);
@@ -96,7 +91,7 @@ class MainControllerSensitivityAnalysisTest extends AbstractHeadlessApplicationT
         Await.untilOnFx(() -> !mainModel.isBusy(network));
 
         interact(() -> {
-            controller.onSensitivityAnalysis();
+            computations.runSensitivityAnalysis();
 
             assertTrue(network.getVariantManager().isVariantMultiThreadAccessAllowed());
             readVoltages(network);

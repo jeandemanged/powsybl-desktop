@@ -26,6 +26,7 @@ import com.powsybl.sensitivity.SensitivityAnalysisResult;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -86,21 +87,22 @@ public record Study(ApplicationParameters parameters, List<StudyNetwork> network
     }
 
     /**
-     * Snapshot of {@code networks} (root networks of {@code mainModel}) and of the chosen parts, taken on the FX thread.
+     * Snapshot of {@code networks} (root networks of {@code mainModel}, {@code selectedNetwork} being the one shown when
+     * saving) and of the chosen parts, taken on the FX thread.
      * The networks themselves are not copied: they must not be edited until the study is written.
      */
-    public static Study capture(MainModel mainModel, List<Network> networks, Set<Part> parts) {
+    public static Study capture(MainModel mainModel, Network selectedNetwork, List<Network> networks, Set<Part> parts) {
         // parameters are edited in place by the parameters view: a copy, through their JSON form
         ApplicationParameters parameters = parts.contains(Part.PARAMETERS)
                 ? ApplicationParametersJson.fromJson(ApplicationParametersJson.toJson(mainModel.getParametersModel().getParameters()))
                 : null;
-        List<StudyNetwork> studyNetworks = networks.stream().map(network -> capture(mainModel, network, parts)).toList();
+        List<StudyNetwork> studyNetworks = networks.stream().map(network -> capture(mainModel, network, network == selectedNetwork, parts)).toList();
         return new Study(parameters, studyNetworks,
                 parts.contains(Part.REPORTS) ? List.copyOf(mainModel.getReports()) : null,
                 parts.contains(Part.LOGS) ? List.copyOf(mainModel.getLogsModel().getLogs()) : null, List.of());
     }
 
-    private static StudyNetwork capture(MainModel mainModel, Network network, Set<Part> parts) {
+    private static StudyNetwork capture(MainModel mainModel, Network network, boolean selected, Set<Part> parts) {
         NetworkStudy study = mainModel.getStudy(network);
         List<ContingencyList> lists = parts.contains(Part.CONTINGENCIES) ? List.copyOf(study.getContingencyLists()) : List.of();
         List<LimitScaling> scalings = parts.contains(Part.LIMIT_SCALINGS) ? List.copyOf(study.getLimitScalings()) : List.of();
@@ -112,7 +114,7 @@ public record Study(ApplicationParameters parameters, List<StudyNetwork> network
         // up to date only with the CRAC it was computed with saved too
         StudyRaoResult raoResult = parts.contains(Part.RAO_RESULTS) && study.getRaoResult() != null
                 ? new StudyRaoResult(study.getRaoResult(), study.getRaoCrac(), crac == null || study.isRaoResultOutdated(), study.isRaoDc()) : null;
-        return new StudyNetwork(network, network == mainModel.getNetwork(), lists,
+        return new StudyNetwork(network, selected, lists,
                 lists.stream().map(list -> study.contingencyListEnabledProperty(list).get()).toList(),
                 scalings, scalings.stream().map(scaling -> study.limitScalingEnabledProperty(scaling).get()).toList(),
                 sensitivityFactors ? List.copyOf(study.getSensitivityFactorMatrices()) : List.of(),
@@ -161,7 +163,6 @@ public record Study(ApplicationParameters parameters, List<StudyNetwork> network
             }
             restoreRao(study, studyNetwork);
         }
-        networks.stream().filter(StudyNetwork::selected).findFirst().ifPresent(selected -> mainModel.setNetwork(selected.network()));
         if (reports != null) {
             mainModel.clearReports();
             reports.forEach(mainModel::addReport);
@@ -170,6 +171,13 @@ public record Study(ApplicationParameters parameters, List<StudyNetwork> network
             mainModel.getLogsModel().restoreLogs(logs);
         }
         mainModel.setUpdate();
+    }
+
+    /**
+     * The network shown when the study was saved.
+     */
+    public Optional<Network> selectedNetwork() {
+        return networks.stream().filter(StudyNetwork::selected).map(StudyNetwork::network).findFirst();
     }
 
     // the CRAC, then the RAO result: up to date with the CRAC restored, or else outdated (its own CRAC, never the study's)

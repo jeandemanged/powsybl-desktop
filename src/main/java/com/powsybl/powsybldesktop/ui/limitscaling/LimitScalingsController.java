@@ -21,9 +21,6 @@ import com.powsybl.powsybldesktop.limitscaling.AffectedLimits.AffectedLimit;
 import com.powsybl.powsybldesktop.limitscaling.LimitScalingTexts;
 import com.powsybl.powsybldesktop.limitscaling.LimitScalings;
 import com.powsybl.powsybldesktop.limitscaling.OlfLimitScalingSupport;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
@@ -237,7 +234,7 @@ public class LimitScalingsController extends AbstractDisposableController implem
         link.getStyleClass().add("container-link");
         link.setOnAction(_ -> {
             Container<?> container = NetworkSearch.containerOf(item.equipment());
-            sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(container)));
+            sceneModel.navigate(sceneModel.routes().container(container));
         });
         return link;
     }

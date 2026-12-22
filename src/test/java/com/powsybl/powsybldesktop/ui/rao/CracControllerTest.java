@@ -76,6 +76,7 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
 
     private final Network network = RaoTestCases.network();
     private MainModel mainModel;
+    private SceneModel sceneModel;
     private NetworkStudy study;
     private CracController controller;
     // the formats the import dialog was asked for
@@ -154,15 +155,16 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
     @Override
     public void start(Stage stage) throws IOException {
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
+        sceneModel.setNetwork(network);
         study = mainModel.getStudy(network);
 
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/powsybl/powsybldesktop/ui/rao/crac-view.fxml"), Messages.bundle());
         loader.setControllerFactory(_ -> new AnsweringCracController());
         Parent root = loader.load();
         controller = loader.getController();
-        controller.setSceneModel(SceneModel.main(mainModel));
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root, 1000, 600));
         stage.show();
@@ -287,7 +289,7 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
         Network withoutLimits = PhaseShifterTestCaseFactory.create();
         interact(() -> {
             mainModel.addNetwork(withoutLimits);
-            mainModel.setNetwork(withoutLimits);
+            sceneModel.setNetwork(withoutLimits);
         });
         Crac previous = RaoTestCases.crac(network);
         NetworkStudy otherStudy = mainModel.getStudy(withoutLimits);

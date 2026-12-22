@@ -15,9 +15,8 @@ import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.loadflow.LoadFlowResult;
 import com.powsybl.loadflow.LoadFlowResultImpl;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
@@ -55,6 +54,7 @@ class ComponentsControllerTest extends AbstractHeadlessApplicationTest {
 
     private ComponentsController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -64,9 +64,10 @@ class ComponentsControllerTest extends AbstractHeadlessApplicationTest {
         controller = loader.getController();
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
-        controller.setSceneModel(SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root));
         stage.show();
@@ -193,9 +194,9 @@ class ComponentsControllerTest extends AbstractHeadlessApplicationTest {
         Hyperlink referenceBusLink = assertInstanceOf(Hyperlink.class, graphicOf(controller.referenceBusIdColumn, mainRow));
         assertEquals(mainBus.getId(), referenceBusLink.getText());
         interact(referenceBusLink::fire);
-        NavigationEvent navigationEvent = mainModel.getNavigationHistory().currentEventProperty().getValue();
-        assertEquals(NavigationType.SUBSTATIONS, navigationEvent.navigationType());
-        assertEquals(mainBus.getVoltageLevel(), ((ContainerNavigationState) navigationEvent.state()).getContainer());
+        Route route = sceneModel.getHistory().currentRouteProperty().getValue();
+        assertEquals(Page.SUBSTATIONS, mainModel.getRoutes().pageOf(route));
+        assertEquals(mainBus.getVoltageLevel(), mainModel.getRoutes().objectOf(route));
 
         VBox slackBusesBox = assertInstanceOf(VBox.class, graphicOf(controller.slackBusesColumn, mainRow));
         assertEquals(1, slackBusesBox.getChildren().size());

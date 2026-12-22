@@ -60,7 +60,7 @@ abstract class AbstractNetworkObjectTableController<T> extends AbstractDisposabl
         this.mainModel = sceneModel.getMainModel();
         // see AbstractEquipmentTableController.setSceneModel
         if (tableView().isEditable()) {
-            tableView().editableProperty().bind(mainModel.networkBusyProperty().not());
+            tableView().editableProperty().bind(sceneModel.networkBusyProperty().not());
         }
         refresh();
         listenerManager.listen(sceneModel.networkProperty(), (_, _, _) -> refresh());

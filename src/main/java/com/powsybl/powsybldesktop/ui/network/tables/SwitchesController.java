@@ -87,7 +87,7 @@ public class SwitchesController extends AbstractDisposableController implements 
         this.sceneModel = Objects.requireNonNull(sceneModel);
         this.mainModel = sceneModel.getMainModel();
         // see AbstractEquipmentTableController.setSceneModel
-        switchesTableView.editableProperty().bind(mainModel.networkBusyProperty().not());
+        switchesTableView.editableProperty().bind(sceneModel.networkBusyProperty().not());
         listenerManager.listen(mainModel.structureChangeProperty(), (_, _, change) -> {
             if (change != null) {
                 refresh();

@@ -35,6 +35,7 @@ class ReportsControllerTest extends AbstractHeadlessApplicationTest {
 
     private ReportsController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -44,11 +45,12 @@ class ReportsControllerTest extends AbstractHeadlessApplicationTest {
         controller = loader.getController();
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addReport(ReportNode.newRootReportNode()
                 .withAllResourceBundlesFromClasspath()
                 .withMessageTemplate("desktop.loadFlow")
                 .build());
-        controller.setSceneModel(SceneModel.main(mainModel));
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root));
         stage.show();

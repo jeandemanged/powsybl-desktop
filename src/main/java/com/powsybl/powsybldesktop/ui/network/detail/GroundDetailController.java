@@ -9,7 +9,7 @@ package com.powsybl.powsybldesktop.ui.network.detail;
 
 import com.powsybl.iidm.network.Ground;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailSections;
 import com.powsybl.sld.library.SldComponentTypeName;
@@ -29,8 +29,8 @@ public class GroundDetailController extends AbstractEquipmentDetailController<Gr
     }
 
     @Override
-    protected ContainerNavigationState.ContainerTab containerTab() {
-        return ContainerNavigationState.ContainerTab.GROUNDS;
+    protected ContainerTab containerTab() {
+        return ContainerTab.GROUNDS;
     }
 
     @Override

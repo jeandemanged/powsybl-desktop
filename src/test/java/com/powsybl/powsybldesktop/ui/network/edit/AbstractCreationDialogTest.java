@@ -67,7 +67,7 @@ abstract class AbstractCreationDialogTest extends AbstractHeadlessApplicationTes
     protected static SceneModel sceneModel(Network network) {
         MainModel mainModel = new MainModel();
         mainModel.addNetwork(network);
-        return SceneModel.main(mainModel);
+        return new SceneModel(mainModel);
     }
 
     /**

@@ -15,10 +15,8 @@ import com.powsybl.iidm.network.TieLine;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.TieLineNavigationState;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
@@ -55,6 +53,7 @@ class BoundaryLinesControllerTest extends AbstractHeadlessApplicationTest {
 
     private BoundaryLinesController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -64,9 +63,10 @@ class BoundaryLinesControllerTest extends AbstractHeadlessApplicationTest {
         controller = loader.getController();
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
-        controller.setSceneModel(SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root));
         stage.show();
@@ -146,9 +146,9 @@ class BoundaryLinesControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(link::fire);
 
-        NavigationEvent event = mainModel.getNavigationHistory().currentEventProperty().getValue();
-        assertEquals(NavigationType.NETWORK_TABLE_TIE_LINES, event.navigationType());
-        assertEquals(tieLine, ((TieLineNavigationState) event.state()).getTieLine());
+        Route route = sceneModel.getHistory().currentRouteProperty().getValue();
+        assertEquals(Page.NETWORK_TABLE_TIE_LINES, mainModel.getRoutes().pageOf(route));
+        assertEquals(tieLine, mainModel.getRoutes().selectedOf(route));
     }
 
     @Test
@@ -272,9 +272,9 @@ class BoundaryLinesControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(link::fire);
 
-        NavigationEvent event = mainModel.getNavigationHistory().currentEventProperty().getValue();
-        assertEquals(NavigationType.SUBSTATIONS, event.navigationType());
-        assertEquals(voltageLevel, ((ContainerNavigationState) event.state()).getContainer());
+        Route route = sceneModel.getHistory().currentRouteProperty().getValue();
+        assertEquals(Page.SUBSTATIONS, mainModel.getRoutes().pageOf(route));
+        assertEquals(voltageLevel, mainModel.getRoutes().objectOf(route));
     }
 
     @Test
@@ -285,8 +285,8 @@ class BoundaryLinesControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(link::fire);
 
-        NavigationEvent event = mainModel.getNavigationHistory().currentEventProperty().getValue();
-        assertEquals(NavigationType.SUBSTATIONS, event.navigationType());
-        assertEquals(substation, ((ContainerNavigationState) event.state()).getContainer());
+        Route route = sceneModel.getHistory().currentRouteProperty().getValue();
+        assertEquals(Page.SUBSTATIONS, mainModel.getRoutes().pageOf(route));
+        assertEquals(substation, mainModel.getRoutes().objectOf(route));
     }
 }

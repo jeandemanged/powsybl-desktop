@@ -9,8 +9,7 @@ package com.powsybl.powsybldesktop.ui.study;
 
 import com.powsybl.iidm.network.Network;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.notification.Notification;
 import com.powsybl.powsybldesktop.notification.NotificationAction;
 import com.powsybl.powsybldesktop.study.Study;
@@ -74,7 +73,7 @@ public final class StudyCommands {
             return;
         }
         Path path = withExtension(file);
-        Study study = Study.capture(mainModel, choice.get().networks(), choice.get().parts());
+        Study study = Study.capture(mainModel, sceneModel.getNetwork(), choice.get().networks(), choice.get().parts());
         // released by the handlers below, the networks being written meanwhile
         List<Runnable> releases = choice.get().networks().stream().map(mainModel::markBusy).toList();
         Instant start = Instant.now();
@@ -178,10 +177,11 @@ public final class StudyCommands {
         service.setOnSucceeded(event -> {
             Study study = (Study) event.getSource().getValue();
             study.restore(mainModel);
+            study.selectedNetwork().ifPresent(network -> sceneModel.navigate(sceneModel.routes().page(Page.NETWORKS, network)));
             mainModel.getRecentStudies().add(path);
             // what could not be restored: in the logs
             study.warnings().forEach(warning -> LOGGER.warn("{}", warning));
-            NotificationAction viewLogs = new NotificationAction("main.viewLogs", _ -> sceneModel.navigate(NavigationEvent.create(NavigationType.LOGS)));
+            NotificationAction viewLogs = new NotificationAction("main.viewLogs", target -> sceneModel.open(sceneModel.routes().page(Page.LOGS), target));
             mainModel.getNotificationsModel().add(study.warnings().isEmpty()
                     ? Notification.createSuccess(start, "study.load.completed").withMessageArgs(path.getFileName())
                     : Notification.createPartialSuccess(start, "study.load.partial", viewLogs).withMessageArgs(path.getFileName()));
@@ -200,8 +200,8 @@ public final class StudyCommands {
 
     private static void failed(SceneModel sceneModel, Instant start, String key, Throwable exception, Path path) {
         LOGGER.error(exception.toString(), exception);
-        NotificationAction viewLogsAction = new NotificationAction("main.viewLogs", _ ->
-                sceneModel.navigate(NavigationEvent.create(NavigationType.LOGS)));
+        NotificationAction viewLogsAction = new NotificationAction("main.viewLogs", target ->
+                sceneModel.open(sceneModel.routes().page(Page.LOGS), target));
         sceneModel.getMainModel().getNotificationsModel().add(Notification.createError(start, key, viewLogsAction).withMessageArgs(path.getFileName()));
     }
 

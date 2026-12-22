@@ -13,9 +13,8 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Line;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.LineNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
@@ -194,8 +193,8 @@ public class LinesController extends AbstractEquipmentTableController<Line> {
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(Line line) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_LINES, LineNavigationState.create(line));
+    Route ownRoute(Line line) {
+        return sceneModel.routes().table(Page.NETWORK_TABLE_LINES, line);
     }
 
     @Override

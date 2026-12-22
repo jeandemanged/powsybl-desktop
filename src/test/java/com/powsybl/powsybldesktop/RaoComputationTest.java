@@ -12,30 +12,28 @@ import com.powsybl.openrao.data.crac.api.Crac;
 import com.powsybl.openrao.data.crac.api.InstantKind;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.NetworkStudy;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.notification.Notification;
 import com.powsybl.powsybldesktop.notification.NotificationAction;
 import com.powsybl.powsybldesktop.notification.NotificationStatus;
 import com.powsybl.powsybldesktop.rao.RaoTestCases;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityAnalysisMode;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import javafx.application.Platform;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
-import javafx.scene.control.SplitMenuButton;
-import javafx.scene.control.ToolBar;
+import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.testfx.util.WaitForAsyncUtils;
 
-import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeoutException;
@@ -50,36 +48,33 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-class MainControllerRaoTest extends AbstractHeadlessApplicationTest {
+class RaoComputationTest extends AbstractHeadlessApplicationTest {
 
     private final Network network = RaoTestCases.network();
 
     private MainModel mainModel;
-    private MainController controller;
+    private SceneModel sceneModel;
+    private NetworkJobs networkJobs;
+    private Computations computations;
 
     @Override
-    public void start(Stage stage) throws IOException {
+    public void start(Stage stage) {
         mainModel = new MainModel();
-        controller = new MainController(mainModel);
-
-        FXMLLoader loader = new FXMLLoader(getClass().getResource(
-                "/com/powsybl/powsybldesktop/main-view.fxml"), Messages.bundle());
-        loader.setControllerFactory(_ -> controller);
-        Parent root = loader.load();
-
-        stage.setScene(new Scene(root));
+        sceneModel = new SceneModel(mainModel);
+        networkJobs = new NetworkJobs(mainModel, _ -> { });
+        computations = new Computations(sceneModel, networkJobs, stage);
+        stage.setScene(new Scene(new Pane(), 900, 700));
         stage.show();
     }
 
     @AfterEach
     void tearDown() {
-        interact(controller::dispose);
+        interact(networkJobs::dispose);
     }
 
     private NetworkStudy load() throws TimeoutException {
         interact(() -> {
             mainModel.addNetwork(network);
-            mainModel.setNetwork(network);
         });
         Await.untilOnFx(() -> !mainModel.isBusy(network));
         return mainModel.getStudy(network);
@@ -92,7 +87,7 @@ class MainControllerRaoTest extends AbstractHeadlessApplicationTest {
 
     // the refusal's alert, closed: its showAndWait would block interact()
     private String refusal() {
-        Platform.runLater(controller::onRao);
+        Platform.runLater(computations::runRao);
         WaitForAsyncUtils.waitForFxEvents();
         DialogPane dialogPane = lookup(".dialog-pane").queryAs(DialogPane.class);
         String text = dialogPane.getContentText();
@@ -107,7 +102,7 @@ class MainControllerRaoTest extends AbstractHeadlessApplicationTest {
         interact(() -> {
             study.cracProperty().set(crac);
             mainModel.getParametersModel().raoModeProperty().set(SensitivityAnalysisMode.AC);
-            controller.onRao();
+            computations.runRao();
         });
 
         Await.until(() -> study.getRaoResult() != null);
@@ -125,23 +120,9 @@ class MainControllerRaoTest extends AbstractHeadlessApplicationTest {
             assertEquals(List.of("desktop.common.action.viewResults", "main.report.viewReport"),
                     outcome.actions().stream().map(NotificationAction::messageKey).toList());
             // the results view, at last
-            outcome.actions().getFirst().handler().accept(null);
-            assertEquals(NavigationType.NETWORK_TABLE_RAO_RESULTS, mainModel.getNavigationHistory().currentEventProperty().get().navigationType());
+            outcome.actions().getFirst().handler().accept(OpenTarget.CURRENT_TAB);
+            assertEquals(mainModel.getRoutes().page(Page.NETWORK_TABLE_RAO_RESULTS, network), sceneModel.getHistory().getCurrent());
         });
-    }
-
-    // through MainController, which adds the open in new window button to its tool bar
-    @Test
-    void opensTheCracView() throws TimeoutException {
-        load();
-
-        interact(controller::onCrac);
-
-        assertEquals(NavigationType.CRAC, mainModel.getNavigationHistory().currentEventProperty().get().navigationType());
-        ToolBar toolBar = lookup(".tool-bar").queryAll().stream().map(ToolBar.class::cast)
-                .filter(bar -> bar.getItems().stream().anyMatch(item -> item instanceof Button button && button.getId() != null && button.getId().equals("importButton")))
-                .findFirst().orElseThrow();
-        assertTrue(toolBar.getItems().stream().anyMatch(SplitMenuButton.class::isInstance), toolBar.getItems().toString());
     }
 
     // shedding LD2 leaves L1 at about 134 A after the loss of L2, above a 130 A threshold
@@ -150,7 +131,7 @@ class MainControllerRaoTest extends AbstractHeadlessApplicationTest {
         NetworkStudy study = load();
         interact(() -> {
             study.cracProperty().set(RaoTestCases.crac(network, 130.));
-            controller.onRao();
+            computations.runRao();
         });
 
         Await.until(() -> study.getRaoResult() != null);

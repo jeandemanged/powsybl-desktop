@@ -12,8 +12,8 @@ import com.powsybl.iidm.network.test.FourSubstationsNodeBreakerFactory;
 import com.powsybl.nad.svg.metadata.DiagramMetadata;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.diagram.NetworkAreaDiagramRenderer;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.parameters.ApplicationParametersJson;
 import com.powsybl.powsybldesktop.ui.diagram.DiagramPaneController;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
@@ -54,6 +54,7 @@ class ContainerAreaDiagramTest extends AbstractHeadlessApplicationTest {
 
     private final Network network = FourSubstationsNodeBreakerFactory.create();
     private MainModel mainModel;
+    private SceneModel sceneModel;
     private DiagramPaneController pane;
     private ContainerDiagram diagram;
 
@@ -63,9 +64,10 @@ class ContainerAreaDiagramTest extends AbstractHeadlessApplicationTest {
         Parent root = loader.load();
         pane = loader.getController();
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
-        diagram = new ContainerDiagram(ContainerDiagram.Kind.AREA, pane, SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        diagram = new ContainerDiagram(ContainerDiagram.Kind.AREA, pane, sceneModel);
         stage.setScene(new Scene(root, 900, 700));
         stage.show();
     }
@@ -100,14 +102,14 @@ class ContainerAreaDiagramTest extends AbstractHeadlessApplicationTest {
                 Messages.get("substations.diagram.area.center", "S3VL1")), items.subList(0, 3));
 
         interact(() -> shownMenu().getItems().get(2).fire());
-        ContainerNavigationState state = (ContainerNavigationState) mainModel.getNavigationHistory().currentEventProperty().get().state();
-        assertSame(network.getVoltageLevel("S3VL1"), state.getContainer());
-        assertEquals(ContainerNavigationState.ContainerTab.AREA, state.getTab());
+        Route route = sceneModel.getHistory().currentRouteProperty().get();
+        assertSame(network.getVoltageLevel("S3VL1"), mainModel.getRoutes().objectOf(route));
+        assertEquals(ContainerTab.AREA, mainModel.getRoutes().tabOf(route));
         // Back returns to the diagram centered where the user was
-        List<NavigationEvent> past = mainModel.getNavigationHistory().getPast();
-        ContainerNavigationState previous = (ContainerNavigationState) past.get(past.size() - 2).state();
-        assertSame(network.getVoltageLevel("S2VL1"), previous.getContainer());
-        assertEquals(ContainerNavigationState.ContainerTab.AREA, previous.getTab());
+        List<Route> past = sceneModel.getHistory().getPast();
+        Route previous = past.get(past.size() - 2);
+        assertSame(network.getVoltageLevel("S2VL1"), mainModel.getRoutes().objectOf(previous));
+        assertEquals(ContainerTab.AREA, mainModel.getRoutes().tabOf(previous));
     }
 
     @Test
@@ -204,9 +206,9 @@ class ContainerAreaDiagramTest extends AbstractHeadlessApplicationTest {
     }
 
     private void assertCenteredOn(String voltageLevelId) {
-        ContainerNavigationState state = (ContainerNavigationState) mainModel.getNavigationHistory().currentEventProperty().get().state();
-        assertSame(network.getVoltageLevel(voltageLevelId), state.getContainer());
-        assertEquals(ContainerNavigationState.ContainerTab.AREA, state.getTab());
+        Route route = sceneModel.getHistory().currentRouteProperty().get();
+        assertSame(network.getVoltageLevel(voltageLevelId), mainModel.getRoutes().objectOf(route));
+        assertEquals(ContainerTab.AREA, mainModel.getRoutes().tabOf(route));
     }
 
     private static String nodeId(DiagramMetadata metadata, String equipmentId) {
@@ -233,7 +235,7 @@ class ContainerAreaDiagramTest extends AbstractHeadlessApplicationTest {
     // of the diagram centered on voltageLevelId: the ids an area diagram gives its elements depend on what it draws, not
     // on its layout
     private DiagramMetadata metadataOf(String voltageLevelId) throws IOException {
-        return NetworkAreaDiagramRenderer.render(network.getVoltageLevel(voltageLevelId), mainModel.getDiagramAreaDepth(),
+        return NetworkAreaDiagramRenderer.render(network.getVoltageLevel(voltageLevelId), sceneModel.diagramAreaDepthProperty().get(),
                 ApplicationParametersJson.copy(mainModel.getParametersModel().nadParametersProperty().getValue())).metadata();
     }
 

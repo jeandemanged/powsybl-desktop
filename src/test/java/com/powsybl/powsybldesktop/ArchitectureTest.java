@@ -7,7 +7,9 @@
  */
 package com.powsybl.powsybldesktop;
 
-import com.powsybl.powsybldesktop.core.MainModel;
+import com.powsybl.powsybldesktop.navigation.NavigationHistory;
+import com.powsybl.powsybldesktop.navigation.Route;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -18,7 +20,6 @@ import java.util.Arrays;
 
 import static com.tngtech.archunit.core.domain.JavaCall.Predicates.target;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.assignableTo;
-import static com.tngtech.archunit.core.domain.properties.HasName.Predicates.nameMatching;
 import static com.tngtech.archunit.core.domain.properties.HasOwner.Predicates.With.owner;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
@@ -75,21 +76,19 @@ class ArchitectureTest {
         slices().matching(ROOT + ".(**)").should().beFreeOfCycles().check(CLASSES_AND_TESTS);
     }
 
-    // views navigate through SceneModel, so that one shown in a separate window drives the main window without
-    // recording its own state
+    // views navigate through SceneModel, which knows their tab, and may open the page in another
     @Test
-    void onlyTheShellAndSceneModelUseTheNavigationHistoryDirectly() {
-        noClasses().that().doNotHaveFullyQualifiedName(ROOT + ".MainController")
-                .and().doNotHaveFullyQualifiedName(ROOT + ".ui.window.SceneModel")
-                .should().callMethod(MainModel.class, "getNavigationHistory")
+    void onlyTheShellAndSceneModelNavigateTheHistoryDirectly() {
+        noClasses().that().resideOutsideOfPackages(ROOT, ROOT + ".navigation")
+                .and().doNotHaveFullyQualifiedName(SceneModel.class.getName())
+                .should().callMethod(NavigationHistory.class, "navigate", Route.class)
                 .check(CLASSES);
     }
 
-    // every window showing a view goes through SeparateWindows, which owns their lifecycle
+    // every page is shown in a tab of a browser window
     @Test
-    void onlySeparateWindowsAndTheShellCreateStages() {
+    void onlyTheShellCreatesStages() {
         noClasses().that().resideOutsideOfPackage(ROOT)
-                .and(nameMatching("^(?!" + ROOT.replace(".", "\\.") + "\\.ui\\.window\\.SeparateWindows\\b).*"))
                 .should().callConstructorWhere(target(owner(assignableTo(Stage.class))))
                 .check(CLASSES);
     }

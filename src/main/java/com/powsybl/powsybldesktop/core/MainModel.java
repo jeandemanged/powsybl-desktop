@@ -11,34 +11,28 @@ import com.powsybl.commons.report.ReportNode;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.logs.LogsModel;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationHistory;
 import com.powsybl.powsybldesktop.network.NetworkMerges;
 import com.powsybl.powsybldesktop.notification.NotificationsModel;
 import com.powsybl.powsybldesktop.parameters.ParametersModel;
-import com.powsybl.powsybldesktop.search.NetworkSearchIndex;
-import javafx.beans.property.BooleanProperty;
-import javafx.beans.property.DoubleProperty;
-import javafx.beans.property.IntegerProperty;
 import javafx.beans.property.ObjectProperty;
-import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
-import javafx.beans.property.SimpleBooleanProperty;
-import javafx.beans.property.SimpleDoubleProperty;
-import javafx.beans.property.SimpleIntegerProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
 import java.time.Instant;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Predicate;
 
 /**
+ * What every tab of every window shares; what depends on the tab (its network, history...) is in its
+ * {@code SceneModel}.
+ *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public class MainModel {
@@ -51,25 +45,19 @@ public class MainModel {
     private final ObservableList<ReportNode> modifiableReports = FXCollections.observableArrayList();
     // cached, see NavigationHistory's unmodifiable views
     private final ObservableList<ReportNode> reports = FXCollections.unmodifiableObservableList(modifiableReports);
-    private final ObjectProperty<Network> network = new SimpleObjectProperty<>();
     private final ObjectProperty<Instant> update = new SimpleObjectProperty<>();
+    private final ObjectProperty<Map<Network, Network>> detachedNetworks = new SimpleObjectProperty<>();
     private final ObjectProperty<NetworkStructureChange> structureChange = new SimpleObjectProperty<>();
+    private final ObjectProperty<ObjectRenaming> objectRenamed = new SimpleObjectProperty<>();
     // the single voltage level touched by the change that triggered the most recent update() firing, or null
-    // if the change isn't confined to one (e.g. a load flow run) - read by MainController.refreshSearchIndexBuses()
+    // if the change isn't confined to one (e.g. a load flow run) - read by NetworkIndexing.refreshBuses()
     // to scope its search index refresh instead of re-indexing every bus in the network
     private VoltageLevel updatedVoltageLevel;
-    private final BooleanProperty networkBusy = new SimpleBooleanProperty();
-    private final ObjectProperty<NetworkSearchIndex.State> searchIndexState = new SimpleObjectProperty<>(NetworkSearchIndex.State.NOT_BUILT);
-    private final NavigationHistory navigationHistory = new NavigationHistory();
+    private final Routes routes = new Routes();
     private final ParametersModel parametersModel = new ParametersModel();
     private final NotificationsModel notificationsModel = new NotificationsModel();
     private final LogsModel logsModel = new LogsModel();
     private final RecentStudies recentStudies;
-    private final DoubleProperty diagramZoom = new SimpleDoubleProperty(1.0);
-    private final BooleanProperty diagramFitToScreen = new SimpleBooleanProperty(false);
-    private final IntegerProperty diagramAreaDepth = new SimpleIntegerProperty(1);
-    // may veto a selection change initiated by the user, see confirmNetworkChange
-    private Predicate<Network> networkChangeGuard = _ -> true;
 
     public MainModel() {
         this(new RecentStudies());
@@ -82,10 +70,8 @@ public class MainModel {
 
     public void addNetwork(Network network) {
         studies.put(network, new NetworkStudy(network));
+        routes.register(network);
         this.networks.add(network);
-        if (this.network.get() == null) {
-            setNetwork(network);
-        }
     }
 
     public ObservableList<Network> getNetworks() {
@@ -105,29 +91,15 @@ public class MainModel {
 
     public void removeNetwork(Network network) {
         Objects.requireNonNull(network);
-        // the selection and history entries can be a subnetwork of the removed root network
-        boolean wasSelected = isPartOf(this.network.get(), network);
+        // first: the listeners of the list look for the routes this kills
+        routes.unregister(network);
         networks.remove(network);
         NetworkStudy study = studies.remove(network);
         if (study != null) {
             study.dispose();
         }
-        navigationHistory.removeIf(event -> isRelatedToNetwork(event, network));
-        if (wasSelected) {
-            setNetwork(null);
-        }
     }
 
-    private static boolean isPartOf(Network network, Network rootNetwork) {
-        return network != null && network.getNetwork() == rootNetwork;
-    }
-
-    private static boolean isRelatedToNetwork(NavigationEvent event, Network network) {
-        return event.state() != null && isPartOf(event.state().getSelectedNetwork(), network);
-    }
-
-    // Subnetwork.detach() moves the equipment into a new network and leaves the subnetwork object empty and
-    // orphaned, so nothing may keep referencing it - and the root's search indexes still hold the moved equipment.
     /**
      * Replaces {@code networks} by their merge, unless it would be refused: the networks are then left unchanged.
      */
@@ -141,49 +113,37 @@ public class MainModel {
         return refusal;
     }
 
-    public void detachSubnetworks(List<Network> subnetworks) {
-        navigationHistory.removeIf(event -> event.state() != null && event.state().getSelectedNetwork() != null
-                && subnetworks.contains(event.state().getSelectedNetwork()));
+    /**
+     * Makes {@code subnetworks}, of the same root network, networks of their own. Detaching moves the equipment into a
+     * new network and leaves the subnetwork object empty and orphaned, so nothing may keep referencing it: see
+     * {@link #detachedNetworksProperty}. The root's search indexes, still holding the moved equipment, are dropped.
+     *
+     * @return the new networks, in order
+     */
+    public List<Network> detachSubnetworks(List<Network> subnetworks) {
         getStudy(subnetworks.getFirst()).forgetSubnetworks();
+        Map<Network, Network> detachedNetworks = new LinkedHashMap<>();
         for (Network subnetwork : subnetworks) {
             Network detached = subnetwork.detach();
             studies.put(detached, new NetworkStudy(detached));
-            networks.add(detached);
-            if (subnetwork == subnetworks.getFirst()) {
-                // always a new selection, so that the network listeners run again (e.g. rebuilding a search index)
-                setNetwork(detached);
-            }
+            routes.register(detached);
+            detachedNetworks.put(subnetwork, detached);
         }
+        // before the list of networks, whose listeners must no longer find the orphaned subnetworks in a tab
+        this.detachedNetworks.set(Collections.unmodifiableMap(detachedNetworks));
+        networks.addAll(detachedNetworks.values());
+        return List.copyOf(detachedNetworks.values());
+    }
+
+    /**
+     * The last detached subnetworks, each with the network replacing it.
+     */
+    public ReadOnlyObjectProperty<Map<Network, Network>> detachedNetworksProperty() {
+        return detachedNetworks;
     }
 
     public void removeAllNetworks() {
         List.copyOf(networks).forEach(this::removeNetwork);
-    }
-
-    public void setNetworkChangeGuard(Predicate<Network> networkChangeGuard) {
-        this.networkChangeGuard = Objects.requireNonNull(networkChangeGuard);
-    }
-
-    /**
-     * Whether the user may select {@code network} (e.g. after confirming that the separate windows showing the
-     * selected one will be closed), to check before a user-initiated {@link #setNetwork}.
-     */
-    public boolean confirmNetworkChange(Network network) {
-        return network == this.network.get() || networkChangeGuard.test(network);
-    }
-
-    public void setNetwork(Network network) {
-        NetworkStudy study = network == null ? null : getStudy(network);
-        // set before the network itself: MainController's network listener may then switch it to BUILDING
-        boolean indexed = study != null && study.getSearchIndex(network) != null;
-        searchIndexState.setValue(indexed ? NetworkSearchIndex.State.READY : NetworkSearchIndex.State.NOT_BUILT);
-        networkBusy.unbind();
-        if (study != null) {
-            networkBusy.bind(study.busyProperty());
-        } else {
-            networkBusy.set(false);
-        }
-        this.network.setValue(network);
     }
 
     /**
@@ -200,34 +160,6 @@ public class MainModel {
         return study != null && study.isBusy();
     }
 
-    /**
-     * Whether the selected network is busy (see {@link #markBusy}): the UI must not edit it meanwhile.
-     */
-    public ReadOnlyBooleanProperty networkBusyProperty() {
-        return networkBusy;
-    }
-
-    public Network getNetwork() {
-        return network.get();
-    }
-
-    public ObjectProperty<Network> networkProperty() {
-        return network;
-    }
-
-    // Only updates searchIndexState if the built network is still the one currently selected - a network can be
-    // deselected while its index is still building in the background.
-    public void setSearchIndex(Network network, NetworkSearchIndex index) {
-        getStudy(network).setSearchIndex(network, index);
-        if (network.equals(this.network.get())) {
-            searchIndexState.setValue(NetworkSearchIndex.State.READY);
-        }
-    }
-
-    public ObjectProperty<NetworkSearchIndex.State> searchIndexStateProperty() {
-        return searchIndexState;
-    }
-
     public ObjectProperty<Instant> updateProperty() {
         return update;
     }
@@ -238,7 +170,7 @@ public class MainModel {
     }
 
     // for a change confined to one voltage level (switch open/close, terminal connect/disconnect) - lets
-    // MainController.refreshSearchIndexBuses() re-index only that voltage level's buses
+    // NetworkIndexing.refreshBuses() re-index only that voltage level's buses
     public void setUpdate(VoltageLevel voltageLevel) {
         updatedVoltageLevel = Objects.requireNonNull(voltageLevel);
         update.setValue(Instant.now());
@@ -247,14 +179,26 @@ public class MainModel {
     /**
      * Fired, before the {@link #updateProperty() update} it is followed by, after network objects were created or
      * removed (see {@code NetworkEdits}): views showing the network's structure (container tree, search indexes,
-     * statistics) refresh from it; the navigation history no longer holds the removed objects.
+     * statistics) refresh from it; the tabs' navigation histories no longer hold the removed objects.
      */
+    /**
+     * The last equipment or subnetwork given another id.
+     */
+    public ReadOnlyObjectProperty<ObjectRenaming> objectRenamedProperty() {
+        return objectRenamed;
+    }
+
+    public void setObjectRenamed(ObjectRenaming renaming) {
+        objectRenamed.set(renaming);
+        // not to be equal to the next one, e.g. an id changed back and forth again
+        objectRenamed.set(null);
+    }
+
     public ReadOnlyObjectProperty<NetworkStructureChange> structureChangeProperty() {
         return structureChange;
     }
 
     public void setStructureChange(NetworkStructureChange change) {
-        navigationHistory.removeIf(event -> event.state() != null && event.state().refersTo(change.removed()));
         // through null: two changes are equal records when they hold the same objects, e.g. none
         structureChange.setValue(null);
         structureChange.setValue(change);
@@ -265,8 +209,8 @@ public class MainModel {
         return updatedVoltageLevel;
     }
 
-    public NavigationHistory getNavigationHistory() {
-        return navigationHistory;
+    public Routes getRoutes() {
+        return routes;
     }
 
     public ParametersModel getParametersModel() {
@@ -287,6 +231,7 @@ public class MainModel {
 
     public void addReport(ReportNode reportNode) {
         Objects.requireNonNull(reportNode);
+        routes.register(reportNode);
         modifiableReports.add(reportNode);
     }
 
@@ -296,41 +241,6 @@ public class MainModel {
 
     public void clearReports() {
         modifiableReports.clear();
-    }
-
-    public DoubleProperty diagramZoomProperty() {
-        return diagramZoom;
-    }
-
-    public double getDiagramZoom() {
-        return diagramZoom.get();
-    }
-
-    public void setDiagramZoom(double zoom) {
-        diagramZoom.set(zoom);
-    }
-
-    public BooleanProperty diagramFitToScreenProperty() {
-        return diagramFitToScreen;
-    }
-
-    public boolean isDiagramFitToScreen() {
-        return diagramFitToScreen.get();
-    }
-
-    public void setDiagramFitToScreen(boolean fitToScreen) {
-        diagramFitToScreen.set(fitToScreen);
-    }
-
-    public IntegerProperty diagramAreaDepthProperty() {
-        return diagramAreaDepth;
-    }
-
-    public int getDiagramAreaDepth() {
-        return diagramAreaDepth.get();
-    }
-
-    public void setDiagramAreaDepth(int depth) {
-        diagramAreaDepth.set(depth);
+        routes.unregisterReports();
     }
 }

@@ -74,9 +74,10 @@ class InjectionCreationsTest extends AbstractCreationDialogTest {
         network.newVoltageLevel().setId("ALONE").setNominalV(63).setTopologyKind(TopologyKind.BUS_BREAKER).add()
                 .getBusBreakerView().newBus().setId("ALONE_B").add();
         MainModel mainModel = new MainModel();
+        SceneModel sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
         AtomicReference<Optional<Identifiable<?>>> created = new AtomicReference<>();
-        Platform.runLater(() -> created.set(InjectionCreations.create(SceneModel.main(mainModel), stage,
+        Platform.runLater(() -> created.set(InjectionCreations.create(sceneModel, stage,
                 Injections.Kind.LOAD, network.getVoltageLevel("NORTH_VL"), null)));
         WaitForAsyncUtils.waitForFxEvents();
         DialogPane dialogPane = lookup(".dialog-pane").queryAs(DialogPane.class);
@@ -116,8 +117,9 @@ class InjectionCreationsTest extends AbstractCreationDialogTest {
             }
         }
         MainModel mainModel = new MainModel();
+        SceneModel sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        Platform.runLater(() -> InjectionCreations.create(SceneModel.main(mainModel), stage,
+        Platform.runLater(() -> InjectionCreations.create(sceneModel, stage,
                 Injections.Kind.LOAD, network.getVoltageLevel("NORTH400"), null));
         WaitForAsyncUtils.waitForFxEvents();
         DialogPane dialogPane = lookup(".dialog-pane").queryAs(DialogPane.class);
@@ -149,9 +151,10 @@ class InjectionCreationsTest extends AbstractCreationDialogTest {
         Network network = EurostagTutorialExample1Factory.create();
         VoltageLevel voltageLevel = network.getVoltageLevel("VLLOAD");
         MainModel mainModel = new MainModel();
+        SceneModel sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
         AtomicReference<Optional<Identifiable<?>>> created = new AtomicReference<>();
-        Platform.runLater(() -> created.set(InjectionCreations.create(SceneModel.main(mainModel), stage,
+        Platform.runLater(() -> created.set(InjectionCreations.create(sceneModel, stage,
                 Injections.Kind.SHUNT_COMPENSATOR, voltageLevel, null)));
         WaitForAsyncUtils.waitForFxEvents();
         DialogPane dialogPane = lookup(".dialog-pane").queryAs(DialogPane.class);

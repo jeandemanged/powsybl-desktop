@@ -11,7 +11,7 @@ import com.powsybl.iidm.network.Container;
 import com.powsybl.iidm.network.Country;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailSections;
 import com.powsybl.powsybldesktop.utils.Labels;
@@ -44,8 +44,8 @@ public class SubstationDetailController extends AbstractEquipmentDetailControlle
     }
 
     @Override
-    protected ContainerNavigationState.ContainerTab containerTab() {
-        return ContainerNavigationState.ContainerTab.SINGLE_LINE;
+    protected ContainerTab containerTab() {
+        return ContainerTab.SINGLE_LINE;
     }
 
     @Override

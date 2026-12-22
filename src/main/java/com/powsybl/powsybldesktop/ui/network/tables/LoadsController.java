@@ -13,9 +13,8 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.LoadNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
@@ -162,8 +161,8 @@ public class LoadsController extends AbstractEquipmentTableController<Load> {
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(Load load) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_LOADS, LoadNavigationState.create(load));
+    Route ownRoute(Load load) {
+        return sceneModel.routes().table(Page.NETWORK_TABLE_LOADS, load);
     }
 
     @Override

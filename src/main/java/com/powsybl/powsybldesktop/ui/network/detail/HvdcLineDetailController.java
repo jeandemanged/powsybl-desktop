@@ -10,7 +10,7 @@ package com.powsybl.powsybldesktop.ui.network.detail;
 import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.TwoSides;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailSections;
@@ -35,8 +35,8 @@ public class HvdcLineDetailController extends AbstractEquipmentDetailController<
     }
 
     @Override
-    protected ContainerNavigationState.ContainerTab containerTab() {
-        return ContainerNavigationState.ContainerTab.HVDC_LINES;
+    protected ContainerTab containerTab() {
+        return ContainerTab.HVDC_LINES;
     }
 
     @Override

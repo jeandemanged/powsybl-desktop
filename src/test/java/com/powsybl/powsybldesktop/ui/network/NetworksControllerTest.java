@@ -80,6 +80,7 @@ class NetworksControllerTest extends AbstractHeadlessApplicationTest {
 
     private NetworksController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -89,9 +90,10 @@ class NetworksControllerTest extends AbstractHeadlessApplicationTest {
         controller = loader.getController();
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(ieee14);
         mainModel.addNetwork(ieee118);
-        controller.setSceneModel(SceneModel.main(mainModel));
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root));
         stage.show();
@@ -160,7 +162,7 @@ class NetworksControllerTest extends AbstractHeadlessApplicationTest {
 
         Network created = mainModel.getNetworks().stream().filter(network -> network.getId().equals("scratch")).findFirst().orElseThrow();
         assertEquals(0, created.getSubstationCount());
-        assertEquals(created, mainModel.getNetwork());
+        assertEquals(created, sceneModel.getNetwork());
     }
 
     @Test
@@ -177,7 +179,7 @@ class NetworksControllerTest extends AbstractHeadlessApplicationTest {
     }
 
     private void selectNetwork(Network network) {
-        interact(() -> mainModel.setNetwork(network));
+        interact(() -> sceneModel.setNetwork(network));
     }
 
     @Test
@@ -192,7 +194,7 @@ class NetworksControllerTest extends AbstractHeadlessApplicationTest {
     void clickingATreeCellSelectsThatNetwork() {
         clickOn(ieee118.getNameOrId());
 
-        assertEquals(ieee118, mainModel.getNetwork());
+        assertEquals(ieee118, sceneModel.getNetwork());
     }
 
     @Test
@@ -213,7 +215,7 @@ class NetworksControllerTest extends AbstractHeadlessApplicationTest {
         clickOn(ieee14.getNameOrId());
         push(KeyCode.DOWN);
 
-        assertEquals(ieee118, mainModel.getNetwork());
+        assertEquals(ieee118, sceneModel.getNetwork());
         assertEquals(ieee118.getId(), idField().getText());
     }
 

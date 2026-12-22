@@ -54,15 +54,16 @@ class SensitivityFactorsControllerTest extends AbstractHeadlessApplicationTest {
     @Override
     public void start(Stage stage) throws Exception {
         MainModel mainModel = new MainModel();
+        SceneModel sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
+        sceneModel.setNetwork(network);
         study = mainModel.getStudy(network);
 
         FXMLLoader loader = new FXMLLoader(getClass().getResource("/com/powsybl/powsybldesktop/ui/sensitivity/sensitivity-factors-view.fxml"),
                 Messages.bundle());
         Parent root = loader.load();
         controller = loader.getController();
-        controller.setSceneModel(SceneModel.main(mainModel));
+        controller.setSceneModel(sceneModel);
         stage.setScene(new Scene(root, 1000, 600));
         stage.show();
     }

@@ -17,10 +17,9 @@ import com.powsybl.iidm.network.ReactiveLimitsHolder;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.core.MainModel;
+import com.powsybl.powsybldesktop.core.ObjectRenaming;
 import com.powsybl.powsybldesktop.limitscaling.LimitScalings;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.network.edit.Removals;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
@@ -146,7 +145,7 @@ public abstract class AbstractEquipmentDetailController<T extends Identifiable<T
     /**
      * The substations view tab listing this type, where the header's links select the equipment, or a diagram tab.
      */
-    protected abstract ContainerNavigationState.ContainerTab containerTab();
+    protected abstract ContainerTab containerTab();
 
     /**
      * Adds the type's rows to the main form, after the general section's id, name and fictitious rows.
@@ -192,7 +191,7 @@ public abstract class AbstractEquipmentDetailController<T extends Identifiable<T
         this.sceneModel = Objects.requireNonNull(sceneModel);
         mainModel = sceneModel.getMainModel();
         // not while a background job uses the network (see MainModel.markBusy)
-        editable = mainModel.networkBusyProperty().not();
+        editable = sceneModel.networkBusyProperty().not();
 
         form = register(newForm());
         form.section("detail.section.general")
@@ -235,7 +234,7 @@ public abstract class AbstractEquipmentDetailController<T extends Identifiable<T
         VBox.setVgrow(aliasesPane, Priority.ALWAYS);
         propertiesBox.getChildren().setAll(propertiesPane, aliasesPane);
 
-        ContainerNavigationState.ContainerTab tab = containerTab();
+        ContainerTab tab = containerTab();
         Container<?> previous = null;
         for (Container<?> container : linkedContainers()) {
             if (previous instanceof Substation && container instanceof VoltageLevel voltageLevel && voltageLevel.getNullableSubstation() == previous) {
@@ -245,8 +244,7 @@ public abstract class AbstractEquipmentDetailController<T extends Identifiable<T
             Hyperlink link = new Hyperlink(container.getNameOrId());
             link.getStyleClass().add("container-link");
             // a diagram tab selects no row
-            link.setOnAction(_ -> sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                    ContainerNavigationState.create(container, tab, tab == ContainerNavigationState.ContainerTab.SINGLE_LINE ? null : equipment))));
+            link.setOnAction(_ -> sceneModel.navigate(sceneModel.routes().container(container, tab, tab == ContainerTab.SINGLE_LINE ? null : equipment)));
             linksBox.getChildren().add(link);
         }
         if (Removals.supports(equipment)) {
@@ -363,13 +361,13 @@ public abstract class AbstractEquipmentDetailController<T extends Identifiable<T
     }
 
     /**
-     * IIDM checks the id is new; the separate window's tab is re-keyed to it.
+     * IIDM checks the id is new; the tabs' routes to the equipment follow.
      */
     private void setId(String id) {
         String oldId = equipment.getId();
         equipment.setId(id);
         updateSearchIndexes(oldId);
-        sceneModel.getDetailWindows().ifPresent(windows -> windows.retarget(this, EquipmentDetails.key(equipment)));
+        mainModel.setObjectRenamed(new ObjectRenaming(equipment.getNetwork(), oldId, id));
     }
 
     private void setName(String name) {

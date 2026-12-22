@@ -16,9 +16,8 @@ import com.powsybl.iidm.network.TwoWindingsTransformer;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.test.ThreeWindingsTransformerNetworkFactory;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
@@ -67,6 +66,7 @@ class TransformersControllerTest extends AbstractHeadlessApplicationTest {
 
     private TransformersController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     public void start(Stage stage) throws IOException {
@@ -76,10 +76,11 @@ class TransformersControllerTest extends AbstractHeadlessApplicationTest {
         controller = loader.getController();
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
         mainModel.addNetwork(threeWindingsNetwork);
-        mainModel.setNetwork(network);
-        controller.setSceneModel(SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root));
         stage.show();
@@ -316,7 +317,7 @@ class TransformersControllerTest extends AbstractHeadlessApplicationTest {
 
     @Test
     void loadingColumnShowsLoadingForAThreeWindingsTransformer() {
-        interact(() -> mainModel.setNetwork(threeWindingsNetwork));
+        interact(() -> sceneModel.setNetwork(threeWindingsNetwork));
         ThreeWindingsTransformer transformer = threeWindingsNetwork.getThreeWindingsTransformerStream().findFirst().orElseThrow();
         ThreeWindingsTransformer.Leg leg1 = transformer.getLeg1();
         leg1.getTerminal().getBusView().getBus().setV(100);
@@ -369,7 +370,7 @@ class TransformersControllerTest extends AbstractHeadlessApplicationTest {
     @Test
     void ratioTapChangerColumnAlignsEachFieldWithItsOwnLegForAThreeWindingsTransformer() {
         interact(() -> {
-            mainModel.setNetwork(threeWindingsNetwork);
+            sceneModel.setNetwork(threeWindingsNetwork);
             controller.ratioTapChangerColumn.setVisible(true);
             controller.phaseTapChangerColumn.setVisible(true);
         });
@@ -398,7 +399,7 @@ class TransformersControllerTest extends AbstractHeadlessApplicationTest {
     @Test
     void editingRatioTapChangerFieldUpdatesTheCorrespondingLeg() {
         interact(() -> {
-            mainModel.setNetwork(threeWindingsNetwork);
+            sceneModel.setNetwork(threeWindingsNetwork);
             controller.ratioTapChangerColumn.setVisible(true);
         });
         ThreeWindingsTransformer transformer = threeWindingsNetwork.getThreeWindingsTransformerStream().findFirst().orElseThrow();
@@ -414,7 +415,7 @@ class TransformersControllerTest extends AbstractHeadlessApplicationTest {
     @Test
     void ratioTapChangerFieldIsTheStepperAlone() {
         interact(() -> {
-            mainModel.setNetwork(threeWindingsNetwork);
+            sceneModel.setNetwork(threeWindingsNetwork);
             controller.ratioTapChangerColumn.setVisible(true);
         });
         ThreeWindingsTransformer transformer = threeWindingsNetwork.getThreeWindingsTransformerStream().findFirst().orElseThrow();
@@ -428,7 +429,7 @@ class TransformersControllerTest extends AbstractHeadlessApplicationTest {
 
     @Test
     void threeWindingsTransformerShowsThreeStackedValuesPerSide() {
-        interact(() -> mainModel.setNetwork(threeWindingsNetwork));
+        interact(() -> sceneModel.setNetwork(threeWindingsNetwork));
         ThreeWindingsTransformer transformer = threeWindingsNetwork.getThreeWindingsTransformerStream().findFirst().orElseThrow();
         int row = rowOf(transformer);
 
@@ -501,9 +502,9 @@ class TransformersControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(link::fire);
 
-        NavigationEvent event = mainModel.getNavigationHistory().currentEventProperty().getValue();
-        assertEquals(NavigationType.SUBSTATIONS, event.navigationType());
-        assertEquals(voltageLevel1, ((ContainerNavigationState) event.state()).getContainer());
+        Route route = sceneModel.getHistory().currentRouteProperty().getValue();
+        assertEquals(Page.SUBSTATIONS, mainModel.getRoutes().pageOf(route));
+        assertEquals(voltageLevel1, mainModel.getRoutes().objectOf(route));
     }
 
     @Test
@@ -514,8 +515,8 @@ class TransformersControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(link::fire);
 
-        NavigationEvent event = mainModel.getNavigationHistory().currentEventProperty().getValue();
-        assertEquals(NavigationType.SUBSTATIONS, event.navigationType());
-        assertEquals(substation, ((ContainerNavigationState) event.state()).getContainer());
+        Route route = sceneModel.getHistory().currentRouteProperty().getValue();
+        assertEquals(Page.SUBSTATIONS, mainModel.getRoutes().pageOf(route));
+        assertEquals(substation, mainModel.getRoutes().objectOf(route));
     }
 }

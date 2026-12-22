@@ -11,7 +11,7 @@ import com.powsybl.iidm.network.Area;
 import com.powsybl.iidm.network.AreaBoundary;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.form.CreationForm;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
@@ -60,8 +60,8 @@ public class AreaDetailController extends AbstractEquipmentDetailController<Area
     }
 
     @Override
-    protected ContainerNavigationState.ContainerTab containerTab() {
-        return ContainerNavigationState.ContainerTab.SINGLE_LINE;
+    protected ContainerTab containerTab() {
+        return ContainerTab.SINGLE_LINE;
     }
 
     @Override

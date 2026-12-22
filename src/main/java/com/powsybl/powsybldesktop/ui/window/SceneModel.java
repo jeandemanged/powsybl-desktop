@@ -9,144 +9,245 @@ package com.powsybl.powsybldesktop.ui.window;
 
 import com.powsybl.iidm.network.Network;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
+import com.powsybl.powsybldesktop.core.NetworkStructureChange;
+import com.powsybl.powsybldesktop.core.NetworkStudy;
+import com.powsybl.powsybldesktop.core.ObjectRenaming;
+import com.powsybl.powsybldesktop.core.Routes;
+import com.powsybl.powsybldesktop.navigation.NavigationHistory;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
+import com.powsybl.powsybldesktop.search.NetworkSearchIndex;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.IntegerProperty;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleDoubleProperty;
 import javafx.beans.property.SimpleIntegerProperty;
+import javafx.beans.value.ChangeListener;
+import javafx.collections.ListChangeListener;
 
+import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 
 /**
- * What a view controller sees of the application: the shared {@link MainModel}, plus what depends on the window
- * showing the view.
+ * What a view controller sees of the application: the shared {@link MainModel}, plus what is its tab's own, as in a web
+ * browser: the network shown, the navigation history, and the diagram display settings. Tabs don't depend on each
+ * other: each may show another network.
  * <p>
- * The main window's scene follows the selected network and records its own navigation. A separate window's scene
- * shows one view in a fixed context: its network is the one selected when it was opened - such windows are closed
- * before the selection changes to another root network, so the root network's {@link MainModel} state (busy) still
- * applies to it, while its search boxes search its own network (see {@link #getNetwork}) - or, for a view following
- * the selection (the map), the selected network; its navigation drives the main window without recording its own
- * state.
+ * A tab without network takes the first one loaded, and has none once its network is closed; what its history held of
+ * removed networks and network objects is forgotten.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public final class SceneModel {
 
     private final MainModel mainModel;
-    private final ReadOnlyObjectProperty<Network> network;
-    private final boolean separate;
-    // brings the main window to front after a navigation from a separate window
-    private final Runnable onNavigate;
-    private final DoubleProperty diagramZoom;
-    private final BooleanProperty diagramFitToScreen;
-    private final IntegerProperty diagramAreaDepth;
-    // null where views can't be opened in separate windows: separate windows themselves, tests
-    private final SeparateWindows separateWindows;
-    // where equipment detail views open, also from separate windows; null in tests
-    private final SeparateWindows detailWindows;
+    private final Navigator navigator;
+    private final NavigationHistory history = new NavigationHistory();
+    private final ReadOnlyObjectWrapper<Network> network = new ReadOnlyObjectWrapper<>();
+    private final ReadOnlyBooleanWrapper networkBusy = new ReadOnlyBooleanWrapper();
+    private final ReadOnlyObjectWrapper<NetworkSearchIndex.State> searchIndexState = new ReadOnlyObjectWrapper<>(NetworkSearchIndex.State.NOT_BUILT);
+    private final DoubleProperty diagramZoom = new SimpleDoubleProperty(1.0);
+    private final BooleanProperty diagramFitToScreen = new SimpleBooleanProperty(false);
+    private final IntegerProperty diagramAreaDepth = new SimpleIntegerProperty(1);
+    // the network, when it is a root network selected by navigation to show its own equipment rather than by the user,
+    // see inNetworkToShow
+    private Network implicitlySelectedRoot;
 
-    private SceneModel(MainModel mainModel, ReadOnlyObjectProperty<Network> network, boolean separate, Runnable onNavigate,
-                       DoubleProperty diagramZoom, BooleanProperty diagramFitToScreen, IntegerProperty diagramAreaDepth,
-                       SeparateWindows separateWindows, SeparateWindows detailWindows) {
+    private final ListChangeListener<Network> networksListener = this::onNetworksChange;
+    private final ChangeListener<Map<Network, Network>> detachedListener = (_, _, detached) -> onDetached(detached);
+    private final ChangeListener<NetworkStructureChange> structureListener = (_, _, change) -> onStructureChange(change);
+    private final ChangeListener<ObjectRenaming> renamedListener = (_, _, renaming) -> onRenamed(renaming);
+
+    /**
+     * A tab of its own, not in a window: its links all open in it.
+     */
+    public SceneModel(MainModel mainModel) {
+        this(mainModel, (source, route, _) -> source.navigate(route));
+    }
+
+    public SceneModel(MainModel mainModel, Navigator navigator) {
         this.mainModel = Objects.requireNonNull(mainModel);
-        this.separateWindows = separateWindows;
-        this.detailWindows = detailWindows;
-        this.network = network;
-        this.separate = separate;
-        this.onNavigate = onNavigate;
-        this.diagramZoom = diagramZoom;
-        this.diagramFitToScreen = diagramFitToScreen;
-        this.diagramAreaDepth = diagramAreaDepth;
-    }
-
-    public static SceneModel main(MainModel mainModel) {
-        return main(mainModel, null);
-    }
-
-    public static SceneModel main(MainModel mainModel, SeparateWindows separateWindows) {
-        return new SceneModel(mainModel, mainModel.networkProperty(), false, () -> { },
-                mainModel.diagramZoomProperty(), mainModel.diagramFitToScreenProperty(), mainModel.diagramAreaDepthProperty(),
-                separateWindows, separateWindows);
+        this.navigator = Objects.requireNonNull(navigator);
+        mainModel.getNetworks().addListener(networksListener);
+        mainModel.detachedNetworksProperty().addListener(detachedListener);
+        mainModel.structureChangeProperty().addListener(structureListener);
+        mainModel.objectRenamedProperty().addListener(renamedListener);
+        if (!mainModel.getNetworks().isEmpty()) {
+            setNetwork(mainModel.getNetworks().getFirst());
+        }
     }
 
     /**
-     * A separate window's scene, fixed on the currently selected network, its diagram state starting from the main
-     * window's.
+     * Starts from the network and diagram settings of {@code other}, the tab this one is opened from.
      */
-    public static SceneModel separate(MainModel mainModel, Runnable onNavigate) {
-        return separate(mainModel, onNavigate, null);
+    public void copySettings(SceneModel other) {
+        setNetwork(other.getNetwork());
+        diagramZoom.set(other.diagramZoom.get());
+        diagramFitToScreen.set(other.diagramFitToScreen.get());
+        diagramAreaDepth.set(other.diagramAreaDepth.get());
     }
 
-    /**
-     * @param detailWindows where the scene's views open equipment detail views
-     */
-    public static SceneModel separate(MainModel mainModel, Runnable onNavigate, SeparateWindows detailWindows) {
-        return new SceneModel(mainModel, new ReadOnlyObjectWrapper<>(mainModel.getNetwork()).getReadOnlyProperty(), true,
-                Objects.requireNonNull(onNavigate),
-                new SimpleDoubleProperty(mainModel.getDiagramZoom()), new SimpleBooleanProperty(mainModel.isDiagramFitToScreen()),
-                new SimpleIntegerProperty(mainModel.getDiagramAreaDepth()), null, detailWindows);
-    }
-
-    /**
-     * Same as {@link #separate(MainModel, Runnable, SeparateWindows)}, but following the selected network.
-     */
-    public static SceneModel separateFollowingSelection(MainModel mainModel, Runnable onNavigate, SeparateWindows detailWindows) {
-        return new SceneModel(mainModel, mainModel.networkProperty(), true, Objects.requireNonNull(onNavigate),
-                new SimpleDoubleProperty(mainModel.getDiagramZoom()), new SimpleBooleanProperty(mainModel.isDiagramFitToScreen()),
-                new SimpleIntegerProperty(mainModel.getDiagramAreaDepth()), null, detailWindows);
+    public void dispose() {
+        mainModel.getNetworks().removeListener(networksListener);
+        mainModel.detachedNetworksProperty().removeListener(detachedListener);
+        mainModel.structureChangeProperty().removeListener(structureListener);
+        mainModel.objectRenamedProperty().removeListener(renamedListener);
+        networkBusy.unbind();
+        searchIndexState.unbind();
     }
 
     public MainModel getMainModel() {
         return mainModel;
     }
 
-    public boolean isSeparate() {
-        return separate;
+    public NavigationHistory getHistory() {
+        return history;
     }
 
     /**
-     * Where this scene's views can open parts of themselves in separate windows, if they can.
+     * The network this tab shows: a root network or a subnetwork, null if none.
      */
-    public Optional<SeparateWindows> getSeparateWindows() {
-        return Optional.ofNullable(separateWindows);
-    }
-
-    /**
-     * Where this scene's views open equipment detail views, from any window.
-     */
-    public Optional<SeparateWindows> getDetailWindows() {
-        return Optional.ofNullable(detailWindows);
-    }
-
     public Network getNetwork() {
         return network.get();
     }
 
     public ReadOnlyObjectProperty<Network> networkProperty() {
-        return network;
+        return network.getReadOnlyProperty();
     }
 
-    /**
-     * Navigates the main window to {@code event}.
-     */
-    public void navigate(NavigationEvent event) {
-        mainModel.getNavigationHistory().navigate(event);
-        onNavigate.run();
-    }
-
-    /**
-     * Records {@code event} as the main window's current state without navigating, e.g. a selection made in the view
-     * itself. A no-op in a separate window, whose state isn't the main window's.
-     */
-    public void record(NavigationEvent event) {
-        if (!separate) {
-            mainModel.getNavigationHistory().navigate(event, false);
+    public void setNetwork(Network newNetwork) {
+        implicitlySelectedRoot = null;
+        NetworkStudy study = newNetwork == null ? null : mainModel.getStudy(newNetwork);
+        networkBusy.unbind();
+        searchIndexState.unbind();
+        if (study == null) {
+            networkBusy.set(false);
+            searchIndexState.set(NetworkSearchIndex.State.NOT_BUILT);
+        } else {
+            networkBusy.bind(study.busyProperty());
+            searchIndexState.bind(study.searchIndexStateProperty(newNetwork));
         }
+        network.set(newNetwork);
+    }
+
+    /**
+     * Whether the tab's network is busy (see {@link MainModel#markBusy}): the UI must not edit it meanwhile.
+     */
+    public ReadOnlyBooleanProperty networkBusyProperty() {
+        return networkBusy.getReadOnlyProperty();
+    }
+
+    public ReadOnlyObjectProperty<NetworkSearchIndex.State> searchIndexStateProperty() {
+        return searchIndexState.getReadOnlyProperty();
+    }
+
+    public Routes routes() {
+        return mainModel.getRoutes();
+    }
+
+    /**
+     * Navigates this tab to {@code route}.
+     */
+    public void navigate(Route route) {
+        history.navigate(inNetworkToShow(route));
+    }
+
+    /**
+     * Opens {@code route} in this tab, another or another window.
+     */
+    public void open(Route route, OpenTarget target) {
+        navigator.open(this, route, target);
+    }
+
+    /**
+     * Adds {@code route} to the history without navigating, for a container or inner tab selected in the view itself.
+     */
+    public void record(Route route) {
+        history.navigate(inNetworkToShow(route), false);
+    }
+
+    /**
+     * Makes {@code route} the current history entry, for a row selected in the view itself: coming back shows it.
+     */
+    public void replace(Route route) {
+        history.replaceCurrent(inNetworkToShow(route));
+    }
+
+    /**
+     * Selects the network of {@code route}, which the tab is about to show, if it has one.
+     */
+    public void selectNetworkOf(Route route) {
+        Network target = routes().networkOf(route);
+        Network previous = getNetwork();
+        if (target != null && target != previous) {
+            setNetwork(target);
+            // a root network selected to show its own equipment, from one of its subnetworks
+            boolean implicitRoot = !routes().asksForNetwork(route) && previous != null && previous.getNetwork() == target;
+            implicitlySelectedRoot = implicitRoot ? target : null;
+        }
+    }
+
+    // A route asking for a network gets it. One to an equipment or container is built with the equipment's own network:
+    // within the selected root network, the selection stays where the user put it - a root network, which shows its
+    // subnetworks' equipment too, or a subnetwork - except to show equipment held by the root network (e.g. a tie line
+    // between two subnetworks), only shown with the root network selected, or by another subnetwork. A root network
+    // selected that way, not asked by the user, is left again for the subnetwork of the next equipment navigated to.
+    private Route inNetworkToShow(Route route) {
+        Network target = routes().networkOf(route);
+        Network selected = getNetwork();
+        boolean selectedShowsIt = target != null && !routes().asksForNetwork(route)
+                && selected == target.getNetwork() && selected != implicitlySelectedRoot;
+        return selectedShowsIt ? routes().in(route, selected) : route;
+    }
+
+    private void onNetworksChange(ListChangeListener.Change<? extends Network> change) {
+        while (change.next()) {
+            // the tab's network can be a subnetwork of the removed root network
+            if (getNetwork() != null && change.getRemoved().contains(getNetwork().getNetwork())) {
+                setNetwork(null);
+            }
+            if (getNetwork() == null && !change.getAddedSubList().isEmpty()) {
+                setNetwork(change.getAddedSubList().getFirst());
+            }
+        }
+        forgetDeadRoutes();
+    }
+
+    private void onDetached(Map<Network, Network> detached) {
+        if (detached.containsKey(getNetwork())) {
+            setNetwork(detached.get(getNetwork()));
+        }
+        forgetDeadRoutes();
+    }
+
+    private void onStructureChange(NetworkStructureChange change) {
+        if (change != null && !change.removed().isEmpty()) {
+            forgetDeadRoutes();
+        }
+    }
+
+    private void onRenamed(ObjectRenaming renaming) {
+        if (renaming != null) {
+            history.update(route -> routes().renamed(route, renaming), this::home);
+        }
+    }
+
+    // a page keeps what it still shows: a table without its removed row, the networks page without its closed network
+    private void forgetDeadRoutes() {
+        history.update(route -> {
+            Route surviving = routes().surviving(route);
+            return surviving == null && routes().pageOf(route) == Page.NETWORKS ? home() : surviving;
+        }, this::home);
+    }
+
+    private Route home() {
+        return routes().page(Page.NETWORKS, getNetwork());
     }
 
     public DoubleProperty diagramZoomProperty() {

@@ -15,9 +15,8 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.BusbarSectionNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
@@ -143,8 +142,8 @@ public class BusbarSectionsController extends AbstractEquipmentTableController<B
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(BusbarSection busbarSection) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_BUSBAR_SECTIONS, BusbarSectionNavigationState.create(busbarSection));
+    Route ownRoute(BusbarSection busbarSection) {
+        return sceneModel.routes().table(Page.NETWORK_TABLE_BUSBAR_SECTIONS, busbarSection);
     }
 
     @Override

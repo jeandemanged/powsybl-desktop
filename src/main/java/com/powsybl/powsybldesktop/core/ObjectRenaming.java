@@ -5,23 +5,14 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/.
  * SPDX-License-Identifier: MPL-2.0
  */
-package com.powsybl.powsybldesktop.navigation;
+package com.powsybl.powsybldesktop.core;
 
-import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 
-import java.util.Set;
-
 /**
+ * An equipment or subnetwork of {@code rootNetwork} given another id.
+ *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-public interface NavigationState {
-    Network getSelectedNetwork();
-
-    /**
-     * Whether this state holds one of the {@code removed} network objects, so that it can no longer be restored.
-     */
-    default boolean refersTo(Set<Identifiable<?>> removed) {
-        return false;
-    }
+public record ObjectRenaming(Network rootNetwork, String oldId, String newId) {
 }

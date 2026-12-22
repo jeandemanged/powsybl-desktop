@@ -60,7 +60,7 @@ class UnexpectedErrorsTest {
     void exceptionEscapingAnFxEventIsNotifiedWithAViewLogsAction() throws Exception {
         MainModel model = new MainModel();
         AtomicBoolean logsViewed = new AtomicBoolean();
-        UnexpectedErrors.install(model, () -> logsViewed.set(true));
+        UnexpectedErrors.install(model, _ -> logsViewed.set(true));
         Platform.runLater(() -> {
             throw new NullPointerException("thrown by powsybl");
         });
@@ -77,7 +77,7 @@ class UnexpectedErrorsTest {
     @Test
     void exceptionEscapingABackgroundThreadIsNotified() throws Exception {
         MainModel model = new MainModel();
-        UnexpectedErrors.install(model, () -> { });
+        UnexpectedErrors.install(model, _ -> { });
         Thread thread = new Thread(() -> {
             throw new IllegalStateException("background");
         });
@@ -91,7 +91,7 @@ class UnexpectedErrorsTest {
     @Test
     void guardedCallbackExceptionIsNotifiedAndReplacedByTheFallback() throws Exception {
         MainModel model = new MainModel();
-        UnexpectedErrors.install(model, () -> { });
+        UnexpectedErrors.install(model, _ -> { });
         boolean result = WaitForAsyncUtils.asyncFx(() -> UnexpectedErrors.guard(() -> {
             throw new IllegalStateException("from a diagram click");
         }, true)).get();
@@ -103,7 +103,7 @@ class UnexpectedErrorsTest {
     @Test
     void repeatedExceptionIsNotifiedOnce() throws Exception {
         MainModel model = new MainModel();
-        UnexpectedErrors.install(model, () -> { });
+        UnexpectedErrors.install(model, _ -> { });
         WaitForAsyncUtils.asyncFx(() -> {
             UnexpectedErrors.report(new IllegalStateException("each layout pass"));
             UnexpectedErrors.report(new IllegalStateException("each layout pass"));

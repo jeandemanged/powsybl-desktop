@@ -10,7 +10,7 @@ package com.powsybl.powsybldesktop.ui.network.detail;
 import com.powsybl.iidm.network.BoundaryLine;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
@@ -34,8 +34,8 @@ public class BoundaryLineDetailController extends AbstractEquipmentDetailControl
     }
 
     @Override
-    protected ContainerNavigationState.ContainerTab containerTab() {
-        return ContainerNavigationState.ContainerTab.BOUNDARY_LINES;
+    protected ContainerTab containerTab() {
+        return ContainerTab.BOUNDARY_LINES;
     }
 
     @Override

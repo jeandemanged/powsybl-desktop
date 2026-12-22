@@ -59,7 +59,7 @@ public final class Labels {
         return text.substring(0, prefixLength) + "..." + text.substring(text.length() - TREE_LABEL_SUFFIX_LENGTH);
     }
 
-    // Truncated name/id plus its countries, e.g. for the navigation history menu (NavigationEvent.describe())
+    // Truncated name/id plus its countries, e.g. for the navigation history menu (Routes.describe)
     public static String networkLabel(Network network) {
         String countries = formatCountries(network.getCountries());
         return truncateForTree(network.getNameOrId()) + (countries.isEmpty() ? "" : " (" + countries + ")");

@@ -45,6 +45,7 @@ class NetworksControllerEmptyStateTest extends AbstractHeadlessApplicationTest {
 
     private NetworksController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @TempDir
     private Path directory;
@@ -57,7 +58,8 @@ class NetworksControllerEmptyStateTest extends AbstractHeadlessApplicationTest {
         controller = loader.getController();
 
         mainModel = new MainModel();
-        controller.setSceneModel(SceneModel.main(mainModel));
+        sceneModel = new SceneModel(mainModel);
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root));
         stage.show();
@@ -107,7 +109,7 @@ class NetworksControllerEmptyStateTest extends AbstractHeadlessApplicationTest {
         clickOn(treeView());
         interact(() -> { });
 
-        assertNull(mainModel.getNetwork());
+        assertNull(sceneModel.getNetwork());
     }
 
     private List<String> recentStudyLinks() {
@@ -153,7 +155,7 @@ class NetworksControllerEmptyStateTest extends AbstractHeadlessApplicationTest {
         Network ieee14 = IeeeCdfNetworkFactory.create14();
         interact(() -> mainModel.addNetwork(ieee14));
 
-        assertEquals(ieee14, mainModel.getNetwork());
+        assertEquals(ieee14, sceneModel.getNetwork());
         assertTrue(networkDetailsPane().isVisible());
         assertFalse(noNetworkSelectedPane().isVisible());
     }
@@ -165,6 +167,6 @@ class NetworksControllerEmptyStateTest extends AbstractHeadlessApplicationTest {
         interact(() -> mainModel.addNetwork(ieee14));
         interact(() -> mainModel.addNetwork(ieee118));
 
-        assertEquals(ieee14, mainModel.getNetwork());
+        assertEquals(ieee14, sceneModel.getNetwork());
     }
 }

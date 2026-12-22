@@ -14,9 +14,8 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.GeneratorNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
@@ -199,8 +198,8 @@ public class GeneratorsController extends AbstractEquipmentTableController<Gener
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(Generator generator) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_GENERATORS, GeneratorNavigationState.create(generator));
+    Route ownRoute(Generator generator) {
+        return sceneModel.routes().table(Page.NETWORK_TABLE_GENERATORS, generator);
     }
 
     @Override

@@ -9,12 +9,14 @@ package com.powsybl.powsybldesktop.core;
 
 import com.powsybl.powsybldesktop.notification.Notification;
 import com.powsybl.powsybldesktop.notification.NotificationAction;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import javafx.application.Platform;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -34,14 +36,14 @@ public final class UnexpectedErrors {
      * Reports the exceptions escaping any thread, the FX one included (JavaFX hands those thrown by event handlers to
      * the uncaught exception handler and carries on), as notifications of {@code mainModel} offering {@code viewLogs}.
      */
-    public static void install(MainModel mainModel, Runnable viewLogs) {
+    public static void install(MainModel mainModel, Consumer<OpenTarget> viewLogs) {
         // a reloaded shell's replaces the previous shell's
         Thread.UncaughtExceptionHandler current = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler(new Handler(mainModel, viewLogs, current instanceof Handler handler ? handler.next() : current));
     }
 
     // next: the handler installed before, if any (e.g. TestFX's, failing tests on exceptions), still told
-    private record Handler(MainModel mainModel, Runnable viewLogs, Thread.UncaughtExceptionHandler next) implements Thread.UncaughtExceptionHandler {
+    private record Handler(MainModel mainModel, Consumer<OpenTarget> viewLogs, Thread.UncaughtExceptionHandler next) implements Thread.UncaughtExceptionHandler {
         @Override
         public void uncaughtException(Thread thread, Throwable exception) {
             LOGGER.error(exception.toString(), exception);
@@ -92,7 +94,7 @@ public final class UnexpectedErrors {
         }
     }
 
-    private static void addNotification(MainModel mainModel, Runnable viewLogs, Throwable exception) {
+    private static void addNotification(MainModel mainModel, Consumer<OpenTarget> viewLogs, Throwable exception) {
         List<Object> messageArgs = List.of(exception.toString());
         // an exception thrown at every layout pass or map tile would otherwise flood the notifications; the logs keep each
         List<Notification> notifications = mainModel.getNotificationsModel().getNotifications();
@@ -100,7 +102,7 @@ public final class UnexpectedErrors {
                 && notifications.getLast().messageArgs().equals(messageArgs)) {
             return;
         }
-        NotificationAction viewLogsAction = new NotificationAction("main.viewLogs", _ -> viewLogs.run());
+        NotificationAction viewLogsAction = new NotificationAction("main.viewLogs", viewLogs);
         mainModel.getNotificationsModel().add(Notification.createError(Instant.now(), MESSAGE_KEY, viewLogsAction)
                 .withMessageArgs(messageArgs.toArray()));
     }

@@ -92,7 +92,6 @@ class StudyTest {
         Network ieee9 = IeeeCdfNetworkFactory.create9();
         mainModel.addNetwork(ieee14);
         mainModel.addNetwork(ieee9);
-        mainModel.setNetwork(ieee9);
         NetworkStudy study14 = mainModel.getStudy(ieee14);
         ContingencyList enabled = new DefaultContingencyList("enabled", List.of(Contingency.line("L1-2-1")));
         ContingencyList disabled = new DefaultContingencyList("disabled", List.of(Contingency.line("L1-5-1")));
@@ -123,7 +122,7 @@ class StudyTest {
         Path file = tempDir.resolve("study.psbx");
         Files.writeString(file, "previous content");
         List<Integer> steps = new ArrayList<>();
-        StudyArchive.write(Study.capture(mainModel, List.of(ieee14, ieee9), EnumSet.allOf(Study.Part.class)), file,
+        StudyArchive.write(Study.capture(mainModel, ieee9, List.of(ieee14, ieee9), EnumSet.allOf(Study.Part.class)), file,
                 (done, total, _) -> steps.add(done * 100 / total));
         assertFalse(Files.exists(tempDir.resolve("study.psbx.tmp")));
         assertEquals(steps.stream().sorted().toList(), steps);
@@ -135,7 +134,7 @@ class StudyTest {
 
         assertEquals(List.of(ieee14.getId(), ieee9.getId()), restored.getNetworks().stream().map(Network::getId).toList());
         assertEquals(ieee14.getLineCount(), restored.getNetworks().getFirst().getLineCount());
-        assertSame(restored.getNetworks().getLast(), restored.getNetwork());
+        assertSame(restored.getNetworks().getLast(), read.selectedNetwork().orElseThrow());
         NetworkStudy restored14 = restored.getStudy(restored.getNetworks().getFirst());
         assertEquals(List.of("enabled", "disabled"), restored14.getContingencyLists().stream().map(ContingencyList::getName).toList());
         assertTrue(restored14.contingencyListEnabledProperty(restored14.getContingencyLists().getFirst()).get());
@@ -174,7 +173,7 @@ class StudyTest {
         mainModel.getStudy(ieee14).getSensitivityVariableSets().add(new SensitivityVariableSet("GLSK", List.of()));
 
         Path file = tempDir.resolve("study.psbx");
-        StudyArchive.write(Study.capture(mainModel, List.of(ieee14), EnumSet.noneOf(Study.Part.class)), file, (_, _, _) -> { });
+        StudyArchive.write(Study.capture(mainModel, ieee14, List.of(ieee14), EnumSet.noneOf(Study.Part.class)), file, (_, _, _) -> { });
         Study read = StudyArchive.read(file, (_, _, _) -> { });
 
         assertNull(read.parameters());
@@ -208,7 +207,7 @@ class StudyTest {
     }
 
     private static NetworkStudy saveAndRestore(MainModel mainModel, Path file, Set<Study.Part> parts, List<String> warnings) throws Exception {
-        StudyArchive.write(Study.capture(mainModel, mainModel.getNetworks(), parts), file, (_, _, _) -> { });
+        StudyArchive.write(Study.capture(mainModel, null, mainModel.getNetworks(), parts), file, (_, _, _) -> { });
         Study read = StudyArchive.read(file, (_, _, _) -> { });
         warnings.addAll(read.warnings());
         MainModel restored = new MainModel();

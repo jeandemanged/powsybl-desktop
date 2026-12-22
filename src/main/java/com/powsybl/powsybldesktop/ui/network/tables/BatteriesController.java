@@ -14,9 +14,8 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.BatteryNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
@@ -199,8 +198,8 @@ public class BatteriesController extends AbstractEquipmentTableController<Batter
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(Battery battery) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_BATTERIES, BatteryNavigationState.create(battery));
+    Route ownRoute(Battery battery) {
+        return sceneModel.routes().table(Page.NETWORK_TABLE_BATTERIES, battery);
     }
 
     @Override

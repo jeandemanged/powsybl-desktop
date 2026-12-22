@@ -14,11 +14,9 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.LccConverterStation;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.HvdcLineNavigationState;
-import com.powsybl.powsybldesktop.navigation.LccConverterStationNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
@@ -134,11 +132,10 @@ public class LccConverterStationsController extends AbstractEquipmentTableContro
         link.getStyleClass().add("container-link");
         link.setOnAction(_ -> {
             if (isEmbedded()) {
-                sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                        ContainerNavigationState.create(item.getTerminal().getVoltageLevel(), ContainerNavigationState.ContainerTab.HVDC_LINES)));
+                sceneModel.navigate(sceneModel.routes().container(item.getTerminal().getVoltageLevel(), ContainerTab.HVDC_LINES));
             } else {
-                sceneModel.record(ownNavigationEvent(item));
-                sceneModel.navigate(NavigationEvent.create(NavigationType.NETWORK_TABLE_HVDC_LINES, HvdcLineNavigationState.create(hvdcLine)));
+                sceneModel.replace(ownRoute(item));
+                sceneModel.navigate(sceneModel.routes().table(Page.NETWORK_TABLE_HVDC_LINES, hvdcLine));
             }
         });
         return link;
@@ -194,8 +191,8 @@ public class LccConverterStationsController extends AbstractEquipmentTableContro
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(LccConverterStation station) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_LCC_CONVERTER_STATIONS, LccConverterStationNavigationState.create(station));
+    Route ownRoute(LccConverterStation station) {
+        return sceneModel.routes().table(Page.NETWORK_TABLE_LCC_CONVERTER_STATIONS, station);
     }
 
     @Override

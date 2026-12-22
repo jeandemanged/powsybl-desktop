@@ -8,7 +8,8 @@
 package com.powsybl.powsybldesktop;
 
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import javafx.stage.Stage;
@@ -28,15 +29,18 @@ class PagesTest extends AbstractHeadlessApplicationTest {
         // pages are loaded without being shown
     }
 
+    // the equipment page needs one, see BrowserTest
     @ParameterizedTest
-    @EnumSource(NavigationType.class)
-    void everyNavigationTypeHasAPageShownWithoutNetwork(NavigationType type) {
+    @EnumSource(value = Page.class, mode = EnumSource.Mode.EXCLUDE, names = "EQUIPMENT")
+    void everyPageIsShownWithoutNetwork(Page page) {
         interact(() -> {
-            Pages.LoadedPage page = Pages.load(type, SceneModel.main(new MainModel()));
-            page.show(null);
-            assertEquals(type, page.type());
-            assertNotNull(page.root());
-            page.controller().dispose();
+            SceneModel sceneModel = new SceneModel(new MainModel());
+            Route route = sceneModel.routes().page(page);
+            Pages.LoadedPage loaded = Pages.load(route, sceneModel);
+            loaded.show().accept(route);
+            assertEquals(page, loaded.page());
+            assertNotNull(loaded.view().root());
+            loaded.view().controller().dispose();
         });
     }
 }

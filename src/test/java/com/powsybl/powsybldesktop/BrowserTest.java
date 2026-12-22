@@ -1,0 +1,274 @@
+/**
+ * Copyright (c) 2026, Artelys (https://www.artelys.com)
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ * SPDX-License-Identifier: MPL-2.0
+ */
+package com.powsybl.powsybldesktop;
+
+import com.powsybl.iidm.network.Network;
+import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
+import com.powsybl.powsybldesktop.core.MainModel;
+import com.powsybl.powsybldesktop.core.NetworkChanges;
+import com.powsybl.powsybldesktop.core.Routes;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
+import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.utils.Await;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
+import javafx.geometry.Point2D;
+import javafx.scene.Node;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.stage.Stage;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Locale;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
+ */
+class BrowserTest extends AbstractHeadlessApplicationTest {
+
+    private static final Point2D OUTSIDE = new Point2D(5000, 5000);
+    private static final Point2D OVER_FIRST = new Point2D(200, 300);
+
+    private final Network network = EurostagTutorialExample1Factory.create();
+    private final Locale locale = Locale.getDefault();
+
+    private MainModel mainModel;
+    private Routes routes;
+    private Browser browser;
+
+    @Override
+    public void start(Stage stage) {
+        mainModel = new MainModel();
+        routes = mainModel.getRoutes();
+        browser = new Browser(mainModel);
+        browser.start(stage);
+        mainModel.addNetwork(network);
+    }
+
+    @AfterEach
+    void tearDown() {
+        Await.untilOnFx(() -> !mainModel.isBusy(network));
+        interact(browser::dispose);
+        Locale.setDefault(locale);
+    }
+
+    // for a second window not to cover the first, on the 1000 x 1000 headless screen
+    private void shrinkWindow() {
+        interact(() -> {
+            window().stage().setWidth(480);
+            window().stage().setHeight(480);
+        });
+    }
+
+    // the headless robot's mouse events don't tell the keys held
+    private void clickHolding(KeyCode key, String query) {
+        Node node = lookup(query).query();
+        interact(() -> List.of(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED).forEach(type ->
+                node.fireEvent(new MouseEvent(type, 1, 1, 1, 1, MouseButton.PRIMARY, 1, key == KeyCode.SHIFT, key == KeyCode.CONTROL, false, false,
+                        type == MouseEvent.MOUSE_PRESSED, false, false, false, false, true, null))));
+    }
+
+    private BrowserWindow window() {
+        return browser.activeWindow();
+    }
+
+    private void open(Route route, OpenTarget target) {
+        interact(() -> browser.activeTab().sceneModel().open(route, target));
+    }
+
+    private Page shownPage() {
+        return browser.activeTab().page().page();
+    }
+
+    private List<Page> pages(BrowserWindow window) {
+        return window.tabs().stream().map(tab -> routes.pageOf(tab.sceneModel().getHistory().getCurrent())).toList();
+    }
+
+    @Test
+    void startsOnTheNetworksPageAndClicksNavigateInTheTab() {
+        assertEquals(Page.NETWORKS, shownPage());
+
+        clickOn("#mapButton");
+
+        assertEquals(Page.MAP, shownPage());
+        assertEquals(1, window().tabs().size());
+
+        clickOn("#backwardButton");
+        assertEquals(Page.NETWORKS, shownPage());
+    }
+
+    @Test
+    void ctrlOrMiddleClickOpensABackgroundTabNextToTheCurrentOne() {
+        BrowserTab first = browser.activeTab();
+
+        clickHolding(KeyCode.CONTROL, "#mapButton");
+        clickOn("#substationsButton", MouseButton.MIDDLE);
+
+        assertSame(first, browser.activeTab());
+        assertEquals(List.of(Page.NETWORKS, Page.SUBSTATIONS, Page.MAP), pages(window()));
+        // only loaded once selected
+        assertNull(window().tabs().get(1).page());
+        interact(() -> window().select(window().tabs().get(1)));
+        assertEquals(Page.SUBSTATIONS, shownPage());
+    }
+
+    @Test
+    void shiftClickOpensANewWindow() {
+        clickHolding(KeyCode.SHIFT, "#mapButton");
+
+        assertEquals(2, browser.windows().size());
+        assertTrue(browser.windows().stream().anyMatch(window -> pages(window).equals(List.of(Page.MAP))));
+        assertTrue(browser.windows().stream().anyMatch(window -> pages(window).equals(List.of(Page.NETWORKS))));
+    }
+
+    @Test
+    void aLinkDroppedOutsideAnyWindowOpensANewOneAndOverAWindowANewTab() {
+        shrinkWindow();
+        open(routes.page(Page.LOGS), OpenTarget.dropAt(OUTSIDE.getX(), OUTSIDE.getY()));
+        assertEquals(2, browser.windows().size());
+
+        BrowserWindow first = browser.windows().stream().filter(window -> pages(window).equals(List.of(Page.NETWORKS))).findFirst().orElseThrow();
+        interact(() -> first.selectedTab().sceneModel().open(routes.page(Page.REPORTS), OpenTarget.dropAt(OVER_FIRST.getX(), OVER_FIRST.getY())));
+        assertEquals(List.of(Page.NETWORKS, Page.REPORTS), pages(first));
+    }
+
+    @Test
+    void aTabKeepsItsHistoryAndPageWhenMovedToANewWindowAndBack() {
+        shrinkWindow();
+        BrowserWindow first = window();
+        open(routes.page(Page.LOGS), OpenTarget.BACKGROUND_TAB);
+        BrowserTab moved = first.tabs().get(1);
+        interact(() -> first.select(moved));
+        Pages.LoadedPage page = moved.page();
+
+        interact(() -> browser.move(moved, OUTSIDE));
+        assertEquals(2, browser.windows().size());
+        assertEquals(List.of(Page.NETWORKS), pages(first));
+        assertSame(page, moved.page());
+
+        // the window left empty closes
+        interact(() -> browser.move(moved, OVER_FIRST));
+        assertEquals(List.of(first), browser.windows());
+        assertEquals(List.of(Page.NETWORKS, Page.LOGS), pages(first));
+        assertSame(moved, first.selectedTab());
+        assertSame(page, moved.page());
+    }
+
+    @Test
+    void draggingATabReordersIt() {
+        open(routes.page(Page.LOGS), OpenTarget.BACKGROUND_TAB);
+        open(routes.page(Page.REPORTS), OpenTarget.BACKGROUND_TAB);
+        assertEquals(List.of(Page.NETWORKS, Page.REPORTS, Page.LOGS), pages(window()));
+
+        drag(".tab-line .tab:selected").moveBy(600, 0).drop();
+
+        assertEquals(List.of(Page.REPORTS, Page.LOGS, Page.NETWORKS), pages(window()));
+        assertEquals(Page.NETWORKS, shownPage());
+    }
+
+    @Test
+    void shortcutsOpenSwitchCloseAndReopenTabs() {
+        clickOn("#mapButton");
+        press(KeyCode.CONTROL, KeyCode.T).release(KeyCode.T, KeyCode.CONTROL);
+        assertEquals(List.of(Page.MAP, Page.NETWORKS), pages(window()));
+        assertEquals(Page.NETWORKS, shownPage());
+
+        press(KeyCode.CONTROL, KeyCode.TAB).release(KeyCode.TAB, KeyCode.CONTROL);
+        assertEquals(Page.MAP, shownPage());
+
+        press(KeyCode.CONTROL, KeyCode.W).release(KeyCode.W, KeyCode.CONTROL);
+        assertEquals(List.of(Page.NETWORKS), pages(window()));
+
+        press(KeyCode.CONTROL, KeyCode.SHIFT, KeyCode.T).release(KeyCode.T, KeyCode.SHIFT, KeyCode.CONTROL);
+        assertEquals(Page.MAP, shownPage());
+        press(KeyCode.ALT, KeyCode.LEFT).release(KeyCode.LEFT, KeyCode.ALT);
+        assertEquals(Page.NETWORKS, shownPage());
+    }
+
+    @Test
+    void closingATabFromItsButtonSelectsItsNeighbour() {
+        open(routes.page(Page.LOGS), OpenTarget.BACKGROUND_TAB);
+
+        clickOn(".tab-line .tab:selected .close-button");
+
+        assertEquals(List.of(Page.LOGS), pages(window()));
+        assertEquals(Page.LOGS, shownPage());
+    }
+
+    @Test
+    void theToolbarFollowsTheSelectedTab() {
+        clickOn("#mapButton");
+        open(routes.page(Page.LOGS), OpenTarget.BACKGROUND_TAB);
+        assertTrue(!lookup("#backwardButton").query().isDisabled());
+
+        interact(() -> window().select(window().tabs().get(1)));
+
+        assertTrue(lookup("#backwardButton").query().isDisabled());
+        assertTrue(window().stage().getTitle().startsWith(routes.describe(routes.page(Page.LOGS))), window().stage().getTitle());
+    }
+
+    @Test
+    void anEquipmentsDetailsAreAPageOfTheHistory() {
+        open(routes.object(Page.EQUIPMENT, network.getGenerator("GEN")), OpenTarget.CURRENT_TAB);
+        Pages.LoadedPage generator = browser.activeTab().page();
+        open(routes.object(Page.EQUIPMENT, network.getLoad("LOAD")), OpenTarget.CURRENT_TAB);
+        assertNotSame(generator, browser.activeTab().page());
+
+        clickOn("#backwardButton");
+
+        assertSame(network.getGenerator("GEN"), browser.activeTab().page().object());
+    }
+
+    @Test
+    void removingTheEquipmentShownGoesBack() {
+        open(routes.object(Page.EQUIPMENT, network.getLoad("LOAD")), OpenTarget.CURRENT_TAB);
+        Await.untilOnFx(() -> !mainModel.isBusy(network));
+
+        interact(() -> NetworkChanges.apply(mainModel, network, n -> n.getLoad("LOAD").remove()));
+
+        assertEquals(Page.NETWORKS, shownPage());
+    }
+
+    @Test
+    void anotherLanguageReloadsEveryTabWhereItIs() {
+        open(routes.container(network.getVoltageLevel("VLGEN"), ContainerTab.GENERATORS), OpenTarget.CURRENT_TAB);
+        Pages.LoadedPage page = browser.activeTab().page();
+
+        interact(() -> {
+            Locale.setDefault(Locale.FRENCH);
+            browser.windows().forEach(BrowserWindow::reload);
+        });
+
+        assertNotSame(page, browser.activeTab().page());
+        assertEquals(Page.SUBSTATIONS, shownPage());
+        clickOn("#backwardButton");
+        assertEquals(Page.NETWORKS, shownPage());
+    }
+
+    @Test
+    void eachTabsNetworkIsIndexedForSearch() {
+        Network other = EurostagTutorialExample1Factory.create();
+        interact(() -> mainModel.addNetwork(other));
+        open(routes.page(Page.SUBSTATIONS, other), OpenTarget.BACKGROUND_TAB);
+
+        Await.untilOnFx(() -> mainModel.getStudy(network).getSearchIndex(network) != null
+                && mainModel.getStudy(other).getSearchIndex(other) != null);
+        interact(() -> assertNotNull(mainModel.getStudy(other).getSearchIndex(other)));
+    }
+}

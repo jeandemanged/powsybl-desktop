@@ -15,17 +15,15 @@ import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import com.powsybl.openloadflow.sa.OpenSecurityAnalysisParameters;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Await;
-import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.security.SecurityAnalysisParameters;
-import javafx.fxml.FXMLLoader;
-import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import java.io.IOException;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -34,30 +32,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-class MainControllerSecurityAnalysisTest extends AbstractHeadlessApplicationTest {
+class SecurityAnalysisComputationTest extends AbstractHeadlessApplicationTest {
 
     private final Network network = EurostagTutorialExample1Factory.createWithLFResults();
 
     private MainModel mainModel;
-    private MainController controller;
+    private SceneModel sceneModel;
+    private NetworkJobs networkJobs;
+    private Computations computations;
 
     @Override
-    public void start(Stage stage) throws IOException {
+    public void start(Stage stage) {
         mainModel = new MainModel();
-        controller = new MainController(mainModel);
-
-        FXMLLoader loader = new FXMLLoader(getClass().getResource(
-                "/com/powsybl/powsybldesktop/main-view.fxml"), Messages.bundle());
-        loader.setControllerFactory(_ -> controller);
-        Parent root = loader.load();
-
-        stage.setScene(new Scene(root));
+        sceneModel = new SceneModel(mainModel);
+        networkJobs = new NetworkJobs(mainModel, _ -> { });
+        computations = new Computations(sceneModel, networkJobs, stage);
+        stage.setScene(new Scene(new Pane()));
         stage.show();
     }
 
     @AfterEach
     void tearDown() {
-        interact(controller::dispose);
+        interact(networkJobs::dispose);
     }
 
     private static double readVoltages(Network network) {
@@ -72,7 +68,6 @@ class MainControllerSecurityAnalysisTest extends AbstractHeadlessApplicationTest
             parameters.addExtension(OpenSecurityAnalysisParameters.class, new OpenSecurityAnalysisParameters().setThreadCount(2));
             mainModel.getParametersModel().securityAnalysisParametersProperty().set(parameters);
             mainModel.addNetwork(network);
-            mainModel.setNetwork(network);
             mainModel.getStudy(network).getContingencyLists().add(new DefaultContingencyList("lines",
                     List.of(Contingency.line("NHV1_NHV2_1"), Contingency.line("NHV1_NHV2_2"))));
         });
@@ -80,7 +75,7 @@ class MainControllerSecurityAnalysisTest extends AbstractHeadlessApplicationTest
         Await.untilOnFx(() -> !mainModel.isBusy(network));
 
         interact(() -> {
-            controller.onSecurityAnalysis();
+            computations.runSecurityAnalysis();
 
             assertTrue(network.getVariantManager().isVariantMultiThreadAccessAllowed());
             readVoltages(network);

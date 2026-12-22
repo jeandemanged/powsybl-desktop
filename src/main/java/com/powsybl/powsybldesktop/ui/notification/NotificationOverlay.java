@@ -77,6 +77,10 @@ public class NotificationOverlay {
         popup.setAutoHide(false);
     }
 
+    public boolean shows(Notification notification) {
+        return entries.containsKey(notification);
+    }
+
     public void show(Notification notification) {
         NotificationView view = new NotificationView();
         view.getStyleClass().add("notification-overlay");

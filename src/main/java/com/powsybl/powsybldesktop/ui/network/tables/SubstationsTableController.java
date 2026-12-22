@@ -14,10 +14,7 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.SubstationNavigationState;
+import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.controls.TableAutoFitLimiter;
@@ -115,7 +112,7 @@ public class SubstationsTableController extends AbstractDisposableController imp
         this.sceneModel = Objects.requireNonNull(sceneModel);
         this.mainModel = sceneModel.getMainModel();
         // see AbstractEquipmentTableController.setSceneModel
-        substationsTableView.editableProperty().bind(mainModel.networkBusyProperty().not());
+        substationsTableView.editableProperty().bind(sceneModel.networkBusyProperty().not());
         updateSubstations();
         listenerManager.listen(sceneModel.networkProperty(), (_, _, _) -> updateSubstations());
         listenerManager.listen(this.mainModel.structureChangeProperty(), (_, _, change) -> {
@@ -150,9 +147,8 @@ public class SubstationsTableController extends AbstractDisposableController imp
         Hyperlink link = new Hyperlink(container.getNameOrId());
         link.getStyleClass().add("container-link");
         link.setOnAction(_ -> {
-            sceneModel.record(NavigationEvent.create(
-                    NavigationType.NETWORK_TABLE_SUBSTATIONS, SubstationNavigationState.create(item)));
-            sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(container)));
+            sceneModel.replace(sceneModel.routes().table(Page.NETWORK_TABLE_SUBSTATIONS, item));
+            sceneModel.navigate(sceneModel.routes().container(container));
         });
         return link;
     }

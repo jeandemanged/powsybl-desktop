@@ -10,6 +10,7 @@ package com.powsybl.powsybldesktop.ui.network;
 import com.powsybl.iidm.network.*;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.navigation.*;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
@@ -37,11 +38,9 @@ import com.powsybl.powsybldesktop.ui.network.tables.TransformersController;
 import com.powsybl.powsybldesktop.ui.network.tables.VscConverterStationsController;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
-import com.powsybl.powsybldesktop.ui.window.SeparateWindows;
 import com.powsybl.powsybldesktop.utils.Labels;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.fxml.FXML;
-import javafx.scene.Parent;
 import javafx.scene.control.*;
 
 import java.util.ArrayList;
@@ -156,11 +155,11 @@ public class SubstationsController extends AbstractDisposableController implemen
     private BusesBusBreakerViewController busesBusBreakerViewEmbeddedController;
 
     /**
-     * One embedded equipment table tab: which {@link ContainerNavigationState.ContainerTab} it is, its
+     * One embedded equipment table tab: which {@link ContainerTab} it is, its
      * {@link Tab}, its text's key (for a separate window's title to follow language changes), and its controller
      * (used to filter it to the selected container and to decide whether it currently has rows to show).
      */
-    private record EquipmentTab(ContainerNavigationState.ContainerTab kind, Tab tab, String titleKey, EmbeddableEquipmentTable controller, String fxml) {
+    private record EquipmentTab(ContainerTab kind, Tab tab, String titleKey, EmbeddableEquipmentTable controller, String fxml) {
     }
 
     private List<EquipmentTab> equipmentTabs;
@@ -232,34 +231,8 @@ public class SubstationsController extends AbstractDisposableController implemen
 
         singleLineDiagram = new ContainerDiagram(ContainerDiagram.Kind.SINGLE_LINE, sldPaneController, sceneModel);
         areaDiagram = new ContainerDiagram(ContainerDiagram.Kind.AREA, nadPaneController, sceneModel);
-        sceneModel.getSeparateWindows().ifPresent(separateWindows -> {
-            separateWindows.addOpenButton(sldPaneController.getToolBar(), () -> openDiagram(separateWindows, ContainerDiagram.Kind.SINGLE_LINE));
-            separateWindows.addOpenButton(nadPaneController.getToolBar(), () -> openDiagram(separateWindows, ContainerDiagram.Kind.AREA));
-            equipmentTabs.forEach(equipmentTab -> separateWindows.addOpenButton((Parent) equipmentTab.tab().getContent(),
-                    () -> openEquipmentTab(separateWindows, equipmentTab)));
-        });
         updateDiagramsShowing();
         update();
-    }
-
-    private void openDiagram(SeparateWindows separateWindows, ContainerDiagram.Kind kind) {
-        Container<?> container = currentContainer;
-        if (container == null) {
-            return;
-        }
-        ContainerDiagram.open(separateWindows, false, kind, container);
-    }
-
-    private void openEquipmentTab(SeparateWindows separateWindows, EquipmentTab equipmentTab) {
-        Container<?> container = currentContainer;
-        if (container == null) {
-            return;
-        }
-        separateWindows.open(equipmentTab.kind() + "/" + container.getId(), () -> Messages.get(equipmentTab.titleKey()) + " - " + container.getNameOrId(),
-                scene -> SeparateWindows.<EmbeddableEquipmentTable>load(equipmentTab.fxml(), controller -> {
-                    controller.setSceneModel(scene);
-                    controller.setContainer(container);
-                }));
     }
 
     private static GroupingMode defaultGroupingMode(Network network) {
@@ -527,39 +500,39 @@ public class SubstationsController extends AbstractDisposableController implemen
     @FXML
     private void initialize() {
         equipmentTabs = List.of(
-                new EquipmentTab(ContainerNavigationState.ContainerTab.SWITCHES, switchesTab, "desktop.common.equipment.switch.plural",
+                new EquipmentTab(ContainerTab.SWITCHES, switchesTab, "desktop.common.equipment.switch.plural",
                         switchesEmbeddedController, "ui/network/tables/switches-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.GENERATORS, generatorsTab, "desktop.common.equipment.generator.plural",
+                new EquipmentTab(ContainerTab.GENERATORS, generatorsTab, "desktop.common.equipment.generator.plural",
                         generatorsEmbeddedController, "ui/network/tables/generators-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.BATTERIES, batteriesTab, "desktop.common.equipment.battery.plural",
+                new EquipmentTab(ContainerTab.BATTERIES, batteriesTab, "desktop.common.equipment.battery.plural",
                         batteriesEmbeddedController, "ui/network/tables/batteries-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.SHUNT_COMPENSATORS, shuntCompensatorsTab, "desktop.common.equipment.shuntCompensator.plural",
+                new EquipmentTab(ContainerTab.SHUNT_COMPENSATORS, shuntCompensatorsTab, "desktop.common.equipment.shuntCompensator.plural",
                         shuntCompensatorsEmbeddedController, "ui/network/tables/shunt-compensators-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.STATIC_VAR_COMPENSATORS, staticVarCompensatorsTab, "desktop.common.equipment.staticVarCompensator.plural",
+                new EquipmentTab(ContainerTab.STATIC_VAR_COMPENSATORS, staticVarCompensatorsTab, "desktop.common.equipment.staticVarCompensator.plural",
                         staticVarCompensatorsEmbeddedController, "ui/network/tables/static-var-compensators-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.VSC_CONVERTER_STATIONS, vscConverterStationsTab, "desktop.common.equipment.vscConverterStation.plural",
+                new EquipmentTab(ContainerTab.VSC_CONVERTER_STATIONS, vscConverterStationsTab, "desktop.common.equipment.vscConverterStation.plural",
                         vscConverterStationsEmbeddedController, "ui/network/tables/vsc-converter-stations-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.LCC_CONVERTER_STATIONS, lccConverterStationsTab, "desktop.common.equipment.lccConverterStation.plural",
+                new EquipmentTab(ContainerTab.LCC_CONVERTER_STATIONS, lccConverterStationsTab, "desktop.common.equipment.lccConverterStation.plural",
                         lccConverterStationsEmbeddedController, "ui/network/tables/lcc-converter-stations-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.LOADS, loadsTab, "desktop.common.equipment.load.plural",
+                new EquipmentTab(ContainerTab.LOADS, loadsTab, "desktop.common.equipment.load.plural",
                         loadsEmbeddedController, "ui/network/tables/loads-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.LINES, linesTab, "desktop.common.equipment.line.plural",
+                new EquipmentTab(ContainerTab.LINES, linesTab, "desktop.common.equipment.line.plural",
                         linesEmbeddedController, "ui/network/tables/lines-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.TRANSFORMERS, transformersTab, "desktop.common.equipment.transformer.plural",
+                new EquipmentTab(ContainerTab.TRANSFORMERS, transformersTab, "desktop.common.equipment.transformer.plural",
                         transformersEmbeddedController, "ui/network/tables/transformers-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.TIE_LINES, tieLinesTab, "desktop.common.equipment.tieLine.plural",
+                new EquipmentTab(ContainerTab.TIE_LINES, tieLinesTab, "desktop.common.equipment.tieLine.plural",
                         tieLinesEmbeddedController, "ui/network/tables/tie-lines-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.BOUNDARY_LINES, boundaryLinesTab, "desktop.common.equipment.boundaryLine.plural",
+                new EquipmentTab(ContainerTab.BOUNDARY_LINES, boundaryLinesTab, "desktop.common.equipment.boundaryLine.plural",
                         boundaryLinesEmbeddedController, "ui/network/tables/boundary-lines-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.HVDC_LINES, hvdcLinesTab, "desktop.common.equipment.hvdcLine.plural",
+                new EquipmentTab(ContainerTab.HVDC_LINES, hvdcLinesTab, "desktop.common.equipment.hvdcLine.plural",
                         hvdcLinesEmbeddedController, "ui/network/tables/hvdc-lines-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.GROUNDS, groundsTab, "desktop.common.equipment.ground.plural",
+                new EquipmentTab(ContainerTab.GROUNDS, groundsTab, "desktop.common.equipment.ground.plural",
                         groundsEmbeddedController, "ui/network/tables/grounds-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.BUSBAR_SECTIONS, busbarSectionsTab, "desktop.common.equipment.busbarSection.plural",
+                new EquipmentTab(ContainerTab.BUSBAR_SECTIONS, busbarSectionsTab, "desktop.common.equipment.busbarSection.plural",
                         busbarSectionsEmbeddedController, "ui/network/tables/busbar-sections-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.BUSES_BUS_VIEW, busesBusViewTab, "desktop.common.equipment.busesBusBranchView",
+                new EquipmentTab(ContainerTab.BUSES_BUS_VIEW, busesBusViewTab, "desktop.common.equipment.busesBusBranchView",
                         busesBusViewEmbeddedController, "ui/network/tables/buses-bus-view.fxml"),
-                new EquipmentTab(ContainerNavigationState.ContainerTab.BUSES_BUS_BREAKER_VIEW, busesBusBreakerViewTab, "desktop.common.equipment.busesBusBreakerView",
+                new EquipmentTab(ContainerTab.BUSES_BUS_BREAKER_VIEW, busesBusBreakerViewTab, "desktop.common.equipment.busesBusBreakerView",
                         busesBusBreakerViewEmbeddedController, "ui/network/tables/buses-bus-breaker-view.fxml"));
 
         diagramTabPane.getSelectionModel().selectedItemProperty().addListener((_, _, _) -> updateDiagramsShowing());
@@ -670,8 +643,7 @@ public class SubstationsController extends AbstractDisposableController implemen
             // exist on the new one) - selectedTab() below must reflect that, not the pre-switch tab
             update();
             if (newItem != null && newItem.getValue() instanceof Container<?> container) {
-                sceneModel.record(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                        ContainerNavigationState.create(container, selectedTab())));
+                sceneModel.record(sceneModel.routes().container(container, selectedTab()));
             }
         });
         // same guard: switching tabs is itself a navigable moment, but only once a container is actually
@@ -680,24 +652,23 @@ public class SubstationsController extends AbstractDisposableController implemen
             if (programmaticSelection || currentContainer == null) {
                 return;
             }
-            sceneModel.record(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                    ContainerNavigationState.create(currentContainer, selectedTab())));
+            sceneModel.record(sceneModel.routes().container(currentContainer, selectedTab()));
         });
     }
 
-    private ContainerNavigationState.ContainerTab selectedTab() {
+    private ContainerTab selectedTab() {
         Tab selected = diagramTabPane.getSelectionModel().getSelectedItem();
         if (selected == areaDiagramTab) {
-            return ContainerNavigationState.ContainerTab.AREA;
+            return ContainerTab.AREA;
         }
         if (selected == singleLineDiagramTab) {
-            return ContainerNavigationState.ContainerTab.SINGLE_LINE;
+            return ContainerTab.SINGLE_LINE;
         }
         return equipmentTabs.stream().filter(equipmentTab -> equipmentTab.tab() == selected)
-                .map(EquipmentTab::kind).findFirst().orElse(ContainerNavigationState.ContainerTab.SINGLE_LINE);
+                .map(EquipmentTab::kind).findFirst().orElse(ContainerTab.SINGLE_LINE);
     }
 
-    private Tab tabFor(ContainerNavigationState.ContainerTab kind) {
+    private Tab tabFor(ContainerTab kind) {
         return switch (kind) {
             case SINGLE_LINE -> singleLineDiagramTab;
             case AREA -> areaDiagramTab;
@@ -708,7 +679,7 @@ public class SubstationsController extends AbstractDisposableController implemen
 
     // falls back to the single line diagram tab if the target tab isn't currently shown (e.g. restoring
     // history to a container that no longer has that equipment)
-    private void selectTab(ContainerNavigationState.ContainerTab kind) {
+    private void selectTab(ContainerTab kind) {
         Tab tab = tabFor(kind);
         diagramTabPane.getSelectionModel().select(diagramTabPane.getTabs().contains(tab) ? tab : singleLineDiagramTab);
     }
@@ -741,7 +712,7 @@ public class SubstationsController extends AbstractDisposableController implemen
     private void updateEquipmentTabs(Container<?> container) {
         equipmentTabs.forEach(equipmentTab -> equipmentTab.controller().setContainer(container));
 
-        ContainerNavigationState.ContainerTab previouslySelected = selectedTab();
+        ContainerTab previouslySelected = selectedTab();
         programmaticSelection = true;
         try {
             diagramTabPane.getTabs().setAll(Stream.concat(Stream.of(singleLineDiagramTab, areaDiagramTab),
@@ -752,14 +723,14 @@ public class SubstationsController extends AbstractDisposableController implemen
         }
     }
 
-    public void navigateTo(Container<?> container, ContainerNavigationState.ContainerTab tab) {
+    public void navigateTo(Container<?> container, ContainerTab tab) {
         navigateTo(container, tab, null);
     }
 
     /**
      * Also selects {@code equipment}'s row in the {@code tab} equipment tab, if not null.
      */
-    public void navigateTo(Container<?> container, ContainerNavigationState.ContainerTab tab, Identifiable<?> equipment) {
+    public void navigateTo(Container<?> container, ContainerTab tab, Identifiable<?> equipment) {
         navigateTo(container);
         programmaticSelection = true;
         try {

@@ -7,7 +7,7 @@
  */
 package com.powsybl.powsybldesktop.notification;
 
-import javafx.event.ActionEvent;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 
 import java.util.function.Consumer;
 
@@ -17,5 +17,5 @@ import java.util.function.Consumer;
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
-public record NotificationAction(String messageKey, Consumer<ActionEvent> handler) {
+public record NotificationAction(String messageKey, Consumer<OpenTarget> handler) {
 }

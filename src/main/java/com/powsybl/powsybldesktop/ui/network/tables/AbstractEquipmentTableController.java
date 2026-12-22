@@ -14,9 +14,7 @@ import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.limitscaling.LimitScalings;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
@@ -112,11 +110,11 @@ abstract class AbstractEquipmentTableController<T extends Identifiable<?>> exten
 
     /**
      * This table's own navigation event for {@code item}'s row, pushed (without notifying, see
-     * {@link com.powsybl.powsybldesktop.navigation.NavigationHistory#navigate(NavigationEvent, boolean)}) just before a container link
+     * {@link com.powsybl.powsybldesktop.navigation.NavigationHistory#navigate(Route, boolean)}) just before a container link
      * navigates away from it (see {@link #containerCell}) - so that navigating back restores this exact
      * row instead of the table's default (unselected) state.
      */
-    abstract NavigationEvent ownNavigationEvent(T item);
+    abstract Route ownRoute(T item);
 
     /**
      * Whether the substation/voltage level link columns render as plain text once embedded (see class
@@ -180,7 +178,7 @@ abstract class AbstractEquipmentTableController<T extends Identifiable<?>> exten
         this.mainModel = sceneModel.getMainModel();
         // a table with editable columns stops editing while a background job uses its network (see MainModel.markBusy)
         if (tableView().isEditable()) {
-            tableView().editableProperty().bind(mainModel.networkBusyProperty().not());
+            tableView().editableProperty().bind(sceneModel.networkBusyProperty().not());
         }
         refreshAll();
         listenerManager.listen(sceneModel.networkProperty(), (_, _, _) -> refreshAll());
@@ -330,9 +328,9 @@ abstract class AbstractEquipmentTableController<T extends Identifiable<?>> exten
             // table's own row selection in history is meaningless for an embedded instance, which has no
             // navigation history entry of its own to update
             if (!filtering) {
-                sceneModel.record(ownNavigationEvent(item));
+                sceneModel.replace(ownRoute(item));
             }
-            sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS, ContainerNavigationState.create(container)));
+            sceneModel.navigate(sceneModel.routes().container(container));
         });
         return link;
     }

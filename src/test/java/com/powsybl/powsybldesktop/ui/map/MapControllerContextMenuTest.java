@@ -57,6 +57,7 @@ class MapControllerContextMenuTest extends AbstractHeadlessApplicationTest {
     private TitledPane positionsPane;
     private Network network;
     private MainModel mainModel;
+    private SceneModel sceneModel;
 
     @Override
     @SuppressWarnings("unchecked")
@@ -71,10 +72,11 @@ class MapControllerContextMenuTest extends AbstractHeadlessApplicationTest {
         unplacedList = (ListView<MapNetworkData.UnplacedSubstation>) positionsPane.getContent().lookup("#unplacedListView");
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         network = IeeeCdfNetworkFactory.create14();
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
-        controller.setSceneModel(SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root, 900, 700));
         stage.show();
@@ -136,7 +138,7 @@ class MapControllerContextMenuTest extends AbstractHeadlessApplicationTest {
 
         interact(() -> {
             mainModel.addNetwork(root);
-            mainModel.setNetwork(subnetwork);
+            sceneModel.setNetwork(subnetwork);
         });
 
         Await.untilOnFx(() -> unplacedList.getItems().size() == root.getSubstationCount());

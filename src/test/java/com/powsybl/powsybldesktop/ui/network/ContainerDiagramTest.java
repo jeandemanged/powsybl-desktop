@@ -56,9 +56,10 @@ class ContainerDiagramTest extends AbstractHeadlessApplicationTest {
         Parent root = loader.load();
         pane = loader.getController();
         MainModel mainModel = new MainModel();
+        SceneModel sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
-        diagram = new ContainerDiagram(ContainerDiagram.Kind.SINGLE_LINE, pane, SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        diagram = new ContainerDiagram(ContainerDiagram.Kind.SINGLE_LINE, pane, sceneModel);
         stage.setScene(new Scene(root, 900, 700));
         stage.show();
     }

@@ -68,7 +68,7 @@ public final class TableEditActions {
         removeButton.setTooltip(new Tooltip(Messages.get("desktop.common.action.remove")));
         removeButton.disableProperty().bind(Bindings.createBooleanBinding(
                 () -> table.getSelectionModel().getSelectedItem() == null || !Removals.supports(table.getSelectionModel().getSelectedItem()),
-                table.getSelectionModel().selectedItemProperty()).or(sceneModel.getMainModel().networkBusyProperty()));
+                table.getSelectionModel().selectedItemProperty()).or(sceneModel.networkBusyProperty()));
         removeButton.setOnAction(_ -> {
             T selected = table.getSelectionModel().getSelectedItem();
             if (selected != null) {
@@ -124,7 +124,7 @@ public final class TableEditActions {
     }
 
     private static List<MenuItem> disabledIfBusy(SceneModel sceneModel, List<MenuItem> items) {
-        boolean busy = sceneModel.getMainModel().networkBusyProperty().get();
+        boolean busy = sceneModel.networkBusyProperty().get();
         if (busy) {
             items.forEach(item -> item.setDisable(true));
         }

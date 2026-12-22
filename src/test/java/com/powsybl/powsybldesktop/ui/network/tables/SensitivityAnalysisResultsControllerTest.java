@@ -53,8 +53,9 @@ class SensitivityAnalysisResultsControllerTest extends AbstractHeadlessApplicati
     public void start(Stage stage) throws Exception {
         Network network = EurostagTutorialExample1Factory.create();
         MainModel mainModel = new MainModel();
+        SceneModel sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
+        sceneModel.setNetwork(network);
         study = mainModel.getStudy(network);
         study.getSensitivityFactorMatrices().setAll(LINES, TRANSFORMER);
         // the generator's sensitivities are 0, below the threshold: its injection is compensated by itself, the only one
@@ -69,7 +70,7 @@ class SensitivityAnalysisResultsControllerTest extends AbstractHeadlessApplicati
                 "/com/powsybl/powsybldesktop/ui/network/tables/sensitivity-analysis-results-view.fxml"), Messages.bundle());
         Parent root = loader.load();
         controller = loader.getController();
-        controller.setSceneModel(SceneModel.main(mainModel));
+        controller.setSceneModel(sceneModel);
 
         stage.setScene(new Scene(root, 1000, 600));
         stage.show();

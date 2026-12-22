@@ -54,6 +54,7 @@ class ContingenciesControllerTest extends AbstractHeadlessApplicationTest {
     private final Network network = IeeeCdfNetworkFactory.create14();
     private ContingenciesController controller;
     private MainModel mainModel;
+    private SceneModel sceneModel;
     private Stage stage;
 
     @Override
@@ -65,9 +66,10 @@ class ContingenciesControllerTest extends AbstractHeadlessApplicationTest {
         controller = loader.getController();
 
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
-        mainModel.setNetwork(network);
-        controller.setSceneModel(SceneModel.main(mainModel));
+        sceneModel.setNetwork(network);
+        controller.setSceneModel(sceneModel);
 
         Scene scene = new Scene(root);
         // as the app does: it sets the tables' skin, which fits and fills their columns
@@ -113,7 +115,7 @@ class ContingenciesControllerTest extends AbstractHeadlessApplicationTest {
 
         interact(() -> {
             mainModel.addNetwork(other);
-            mainModel.setNetwork(other);
+            sceneModel.setNetwork(other);
             // its own computed off the FX thread: not yet
             assertTrue(controller.contingenciesTableView.getItems().isEmpty());
             assertFalse(controller.invalidCountLabel.isVisible());

@@ -14,11 +14,9 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.TieLine;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.BoundaryLineNavigationState;
-import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
-import com.powsybl.powsybldesktop.navigation.NavigationEvent;
-import com.powsybl.powsybldesktop.navigation.NavigationType;
-import com.powsybl.powsybldesktop.navigation.TieLineNavigationState;
+import com.powsybl.powsybldesktop.navigation.ContainerTab;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.NetworkTieLines;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
@@ -171,11 +169,10 @@ public class TieLinesController extends AbstractEquipmentTableController<TieLine
         link.getStyleClass().add("container-link");
         link.setOnAction(_ -> {
             if (isEmbedded()) {
-                sceneModel.navigate(NavigationEvent.create(NavigationType.SUBSTATIONS,
-                        ContainerNavigationState.create(boundaryLine.getTerminal().getVoltageLevel(), ContainerNavigationState.ContainerTab.BOUNDARY_LINES)));
+                sceneModel.navigate(sceneModel.routes().container(boundaryLine.getTerminal().getVoltageLevel(), ContainerTab.BOUNDARY_LINES));
             } else {
-                sceneModel.record(ownNavigationEvent(item));
-                sceneModel.navigate(NavigationEvent.create(NavigationType.NETWORK_TABLE_BOUNDARY_LINES, BoundaryLineNavigationState.create(boundaryLine)));
+                sceneModel.replace(ownRoute(item));
+                sceneModel.navigate(sceneModel.routes().table(Page.NETWORK_TABLE_BOUNDARY_LINES, boundaryLine));
             }
         });
         return link;
@@ -238,8 +235,8 @@ public class TieLinesController extends AbstractEquipmentTableController<TieLine
     }
 
     @Override
-    NavigationEvent ownNavigationEvent(TieLine tieLine) {
-        return NavigationEvent.create(NavigationType.NETWORK_TABLE_TIE_LINES, TieLineNavigationState.create(tieLine));
+    Route ownRoute(TieLine tieLine) {
+        return sceneModel.routes().table(Page.NETWORK_TABLE_TIE_LINES, tieLine);
     }
 
     @Override

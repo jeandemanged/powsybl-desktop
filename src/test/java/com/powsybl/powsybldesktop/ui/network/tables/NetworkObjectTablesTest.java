@@ -44,6 +44,7 @@ class NetworkObjectTablesTest extends AbstractHeadlessApplicationTest {
 
     private final Network network = EurostagTutorialExample1Factory.createWithTieLinesAndAreas();
     private MainModel mainModel;
+    private SceneModel sceneModel;
     private Stage stage;
     private DisposableController controller;
 
@@ -58,6 +59,7 @@ class NetworkObjectTablesTest extends AbstractHeadlessApplicationTest {
         network.newVoltageAngleLimit().setId("VAL").from(network.getLoad("LOAD").getTerminal())
                 .to(network.getGenerator("GEN").getTerminal()).setHighLimit(30).add();
         mainModel = new MainModel();
+        sceneModel = new SceneModel(mainModel);
         mainModel.addNetwork(network);
         stage.setScene(new Scene(new Pane(), 800, 500));
         stage.show();
@@ -75,7 +77,7 @@ class NetworkObjectTablesTest extends AbstractHeadlessApplicationTest {
             C loaded = loader.getController();
             interact(() -> {
                 stage.getScene().setRoot(root);
-                ((SceneView) loaded).setSceneModel(SceneModel.main(mainModel));
+                ((SceneView) loaded).setSceneModel(sceneModel);
             });
             controller = loaded;
             return loaded;

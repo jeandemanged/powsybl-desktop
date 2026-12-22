@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+  Copyright (c) 2026, Artelys (https://www.artelys.com)
+  This Source Code Form is subject to the terms of the Mozilla Public
+  License, v. 2.0. If a copy of the MPL was not distributed with this
+  file, You can obtain one at http://mozilla.org/MPL/2.0/.
+  SPDX-License-Identifier: MPL-2.0
+-->
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import org.kordamp.ikonli.javafx.*?>
+
+<ToolBar xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1">
+    <items>
+        <Button fx:id="backwardButton" mnemonicParsing="false" onAction="#onNavigateBackward">
+            <graphic>
+                <FontIcon iconLiteral="mdi2a-arrow-left" iconSize="16" />
+            </graphic>
+            <tooltip>
+                <Tooltip text="%main.toolbar.back" />
+            </tooltip>
+        </Button>
+        <Button fx:id="forwardButton" mnemonicParsing="false" onAction="#onNavigateForward">
+            <graphic>
+                <FontIcon iconLiteral="mdi2a-arrow-right" iconSize="16" />
+            </graphic>
+            <tooltip>
+                <Tooltip text="%main.toolbar.forward" />
+            </tooltip>
+        </Button>
+        <MenuButton fx:id="networkButton" maxWidth="220" mnemonicParsing="false">
+            <graphic>
+                <FontIcon iconLiteral="mdi2t-transmission-tower" iconSize="16" />
+            </graphic>
+            <tooltip>
+                <Tooltip fx:id="networkTooltip" />
+            </tooltip>
+        </MenuButton>
+        <Separator orientation="VERTICAL" />
+        <Button fx:id="networksButton" mnemonicParsing="false" text="%main.toolbar.networks">
+            <graphic>
+                <FontIcon iconLiteral="mdi2h-home" iconSize="16" />
+            </graphic>
+        </Button>
+        <Button fx:id="substationsButton" mnemonicParsing="false" text="%desktop.common.equipment.substation.plural">
+            <graphic>
+                <FontIcon iconLiteral="mdi2h-hubspot" iconSize="16" />
+            </graphic>
+        </Button>
+        <Button fx:id="mapButton" mnemonicParsing="false" text="%main.toolbar.map">
+            <graphic>
+                <FontIcon iconLiteral="mdi2e-earth" iconSize="16" />
+            </graphic>
+        </Button>
+        <Separator orientation="VERTICAL" />
+        <SplitMenuButton fx:id="inputsButton" mnemonicParsing="false" text="%main.toolbar.inputs" />
+        <MenuButton mnemonicParsing="false" text="%main.toolbar.run">
+            <graphic>
+                <FontIcon iconLiteral="mdi2p-play" iconSize="16" />
+            </graphic>
+            <items>
+                <MenuItem mnemonicParsing="false" onAction="#onLoadFlow" text="%desktop.common.loadFlow" />
+                <MenuItem mnemonicParsing="false" onAction="#onSecurityAnalysis" text="%desktop.common.securityAnalysis" />
+                <MenuItem mnemonicParsing="false" onAction="#onSensitivityAnalysis" text="%desktop.common.sensitivityAnalysis" />
+                <MenuItem mnemonicParsing="false" onAction="#onRao" text="%desktop.common.rao" />
+            </items>
+        </MenuButton>
+        <MenuButton fx:id="resultsButton" mnemonicParsing="false" text="%main.toolbar.results">
+            <graphic>
+                <FontIcon iconLiteral="mdi2c-chart-box-outline" iconSize="16" />
+            </graphic>
+        </MenuButton>
+        <Separator orientation="VERTICAL" />
+        <MenuButton fx:id="tablesButton" mnemonicParsing="false" text="%main.toolbar.tables">
+            <graphic>
+                <FontIcon iconLiteral="mdi2t-table-multiple" iconSize="16" />
+            </graphic>
+        </MenuButton>
+        <Separator orientation="VERTICAL" />
+        <SplitMenuButton fx:id="parametersButton" mnemonicParsing="false" text="%desktop.common.parameters">
+            <graphic>
+                <FontIcon iconLiteral="mdi2c-cog" iconSize="16" />
+            </graphic>
+        </SplitMenuButton>
+        <Separator orientation="VERTICAL" />
+        <SplitMenuButton fx:id="diagnosticsButton" mnemonicParsing="false" text="%main.toolbar.diagnostics" />
+        <Region HBox.hgrow="ALWAYS" />
+        <ToggleButton fx:id="notificationsButton" mnemonicParsing="false" onAction="#onNotifications">
+            <graphic>
+                <FontIcon iconLiteral="mdi2c-chat-outline" iconSize="16" />
+            </graphic>
+            <tooltip>
+                <Tooltip text="%desktop.common.notifications" />
+            </tooltip>
+        </ToggleButton>
+        <MenuButton fx:id="menuButton" mnemonicParsing="false">
+            <graphic>
+                <FontIcon iconLiteral="mdi2m-menu" iconSize="16" />
+            </graphic>
+            <tooltip>
+                <Tooltip text="%browser.menu.tooltip" />
+            </tooltip>
+            <items>
+                <MenuItem mnemonicParsing="false" onAction="#onLoadStudy" text="%main.menu.file.loadStudy" />
+                <Menu fx:id="recentStudiesMenu" mnemonicParsing="false" text="%main.menu.file.recentStudies" />
+                <MenuItem mnemonicParsing="false" onAction="#onSaveStudy" text="%main.menu.file.saveStudy" />
+                <SeparatorMenuItem mnemonicParsing="false" />
+                <Menu fx:id="languageMenu" mnemonicParsing="false" text="%main.menu.language" />
+                <Menu fx:id="themeMenu" mnemonicParsing="false" text="%main.menu.theme" />
+                <Menu fx:id="helpMenu" mnemonicParsing="false" text="%main.menu.help">
+                    <items>
+                        <MenuItem fx:id="userGuidePdfItem" mnemonicParsing="false" onAction="#onUserGuidePdf" text="%main.menu.help.userGuidePdf" />
+                        <MenuItem fx:id="userGuideHtmlItem" mnemonicParsing="false" onAction="#onUserGuideHtml" text="%main.menu.help.userGuideHtml" />
+                        <SeparatorMenuItem mnemonicParsing="false" />
+                    </items>
+                </Menu>
+                <SeparatorMenuItem mnemonicParsing="false" />
+                <MenuItem mnemonicParsing="false" onAction="#onExit" text="%main.menu.file.exit" />
+            </items>
+        </MenuButton>
+    </items>
+</ToolBar>
