@@ -43,8 +43,9 @@ final class DragGesture {
     private final Predicate<MouseEvent> starts;
     private final boolean dropsOnItself;
     private final Consumer<Point2D> dropped;
-    private final Label hint = new Label();
-    private final Popup popup = new Popup();
+    // created by the first drag: a window, too slow for each link of the cells of a table
+    private Label hint;
+    private Popup popup;
     // on the scene rather than the node: the gesture leaves it
     private final EventHandler<MouseEvent> draggedFilter = this::onDragged;
     private final EventHandler<MouseEvent> releasedFilter = this::onReleased;
@@ -57,10 +58,6 @@ final class DragGesture {
         this.starts = starts;
         this.dropsOnItself = dropsOnItself;
         this.dropped = dropped;
-        hint.getStyleClass().add("drag-to-open-hint");
-        // a Popup doesn't inherit its owner's stylesheets
-        hint.getStylesheets().add(Objects.requireNonNull(DragGesture.class.getResource("/com/powsybl/powsybldesktop/styles.css")).toExternalForm());
-        popup.getContent().add(hint);
         node.addEventHandler(MouseEvent.MOUSE_PRESSED, this::onPressed);
     }
 
@@ -77,6 +74,15 @@ final class DragGesture {
      */
     static void install(Node node, Predicate<MouseEvent> starts, boolean dropsOnItself, Consumer<Point2D> dropped) {
         new DragGesture(node, starts, dropsOnItself, dropped);
+    }
+
+    private void createPopup() {
+        hint = new Label();
+        hint.getStyleClass().add("drag-to-open-hint");
+        // a Popup doesn't inherit its owner's stylesheets
+        hint.getStylesheets().add(Objects.requireNonNull(DragGesture.class.getResource("/com/powsybl/powsybldesktop/styles.css")).toExternalForm());
+        popup = new Popup();
+        popup.getContent().add(hint);
     }
 
     private void onPressed(MouseEvent event) {
@@ -105,6 +111,9 @@ final class DragGesture {
             return;
         }
         dragging = true;
+        if (popup == null) {
+            createPopup();
+        }
         boolean overWindow = Window.getWindows().stream().anyMatch(window -> isDropWindow(window, event.getScreenX(), event.getScreenY()));
         hint.setText(Messages.get(overWindow ? "browser.link.newTab" : "browser.link.newWindow"));
         if (isOverNode(event)) {
@@ -125,7 +134,9 @@ final class DragGesture {
 
     private void onReleased(MouseEvent event) {
         stop();
-        popup.hide();
+        if (popup != null) {
+            popup.hide();
+        }
         if (dragging && (dropsOnItself || !isOverNode(event))) {
             // released away from the button, which would otherwise stay armed
             if (node instanceof ButtonBase button) {
