@@ -81,13 +81,13 @@ Maven cache may contain unrelated versions.
   `SensitivityFactorsIO` writes the app's own JSON for them, PowSyBl's factors only for import/export (read back
   grouped exactly: the functions of one kind of factor sharing the same variables make a matrix) and PowSyBl's
   format for variable sets. A single factor of a kind Open Load Flow doesn't compute fails the whole analysis:
-  `OlfSensitivityFactorSupport` mirrors its rules (Open Load Flow 3.0.1, AC and DC, variable sets), and
+  `OlfSensitivityFactorSupport` mirrors its rules (Open Load Flow 3.0.2, AC and DC, variable sets), and
   `OlfSensitivityFactorSupportTest` runs Open Load Flow on every kind of factor: update both on an upgrade.
   The matrices and variable sets live in `NetworkStudy.getSensitivityFactorMatrices()` /
   `getSensitivityVariableSets()`, edited by `ui/sensitivity/SensitivityFactorsController` (**Inputs** >
   **Sensitivity Factors** in the toolbar): elements are picked among `SensitivityElements.candidates`, and a matrix or variable set
   `SensitivityAnalysisRun.problems` finds fault with is marked and tells why. `SensitivityElements.isEligible`
-  mirrors Open Load Flow 3.0.1's lookups and PowSyBl's `SensitivityFactor.resolveBusId` (a bus voltage function's id
+  mirrors Open Load Flow 3.0.2's lookups and PowSyBl's `SensitivityFactor.resolveBusId` (a bus voltage function's id
   is a bus view bus or what `IdBasedBusRef` resolves to one); `SensitivityElementsTest` runs Open Load Flow on every
   kind of element of three networks to check it. Unknown branch parameter and pilot point variables, merely skipped
   by Open Load Flow, are refused too. `MainController.onSensitivityAnalysis` runs the matrices against the enabled
@@ -296,7 +296,7 @@ Maven cache may contain unrelated versions.
   them with the result (`setSecurityAnalysisLimitScalings`): the results view and the map compute scaled permanent
   limits from them, per contingency, and the results view tells when they differ from the current enabled ones
   (`LimitScalings.sameContent`, through the JSON form, `LimitScaling` having no `equals`).
-- Open Load Flow 3.0.1 (`LimitScalingManager.isSupported`, private) skips unsupported scalings with a log line only,
+- Open Load Flow 3.0.2 (`LimitScalingManager.isSupported`, private) skips unsupported scalings with a log line only,
   ignores the countries of `IdentifiableCriterion`s and throws on one without nominal voltage criterion.
   `…/limitscaling/OlfLimitScalingSupport` mirrors these rules (`APPLIED`, `PARTIALLY_APPLIED`, `NOT_APPLIED`, `FAILS`):
   never hide them. The editor shows them per scaling and in its toolbar, `MainController.onSecurityAnalysis` asks to
