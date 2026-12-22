@@ -134,7 +134,8 @@ tests:        read controller fields (columns, currentItems), build cells via th
 ```
 
 Testing the shell: `BrowserTest` starts a `Browser` on the test's stage. The robot's mouse events carry no keyboard
-modifiers in the headless platform: Ctrl and Shift clicks are fired as synthetic events.
+modifiers in the headless platform: Ctrl and Shift clicks are fired as synthetic events. The shortcut key is Command on
+macOS: press `BrowserTest.SHORTCUT_KEY`, not Ctrl.
 
 ### Conventions
 

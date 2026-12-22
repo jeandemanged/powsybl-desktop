@@ -28,6 +28,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TableView;
 import javafx.scene.image.PixelReader;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HeaderBar;
@@ -61,6 +62,9 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
 
     private static final Point2D OUTSIDE = new Point2D(5000, 5000);
     private static final Point2D OVER_FIRST = new Point2D(200, 300);
+    // Command on macOS, Ctrl elsewhere
+    private static final KeyCode SHORTCUT_KEY = new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.T, false, true, false, false).isShortcutDown()
+            ? KeyCode.CONTROL : KeyCode.COMMAND;
     private static final PseudoClass HOVER = PseudoClass.getPseudoClass("hover");
     private static final String CLOSE_BUTTON = "#tabLine .tab .close-button";
     // of a color component, for a background to be seen changing
@@ -101,7 +105,7 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
     private void clickHolding(KeyCode key, String query) {
         Node node = lookup(query).query();
         interact(() -> List.of(MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED, MouseEvent.MOUSE_CLICKED).forEach(type ->
-                node.fireEvent(new MouseEvent(type, 1, 1, 1, 1, MouseButton.PRIMARY, 1, key == KeyCode.SHIFT, key == KeyCode.CONTROL, false, false,
+                node.fireEvent(new MouseEvent(type, 1, 1, 1, 1, MouseButton.PRIMARY, 1, key == KeyCode.SHIFT, key == KeyCode.CONTROL, false, key == KeyCode.COMMAND,
                         type == MouseEvent.MOUSE_PRESSED, false, false, false, false, true, null))));
     }
 
@@ -138,7 +142,7 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
     void ctrlOrMiddleClickOpensABackgroundTabNextToTheCurrentOne() {
         BrowserTab first = browser.activeTab();
 
-        clickHolding(KeyCode.CONTROL, "#mapButton");
+        clickHolding(SHORTCUT_KEY, "#mapButton");
         clickOn("#substationsButton", MouseButton.MIDDLE);
 
         assertSame(first, browser.activeTab());
@@ -301,17 +305,18 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
     @Test
     void shortcutsOpenSwitchCloseAndReopenTabs() {
         clickOn("#mapButton");
-        press(KeyCode.CONTROL, KeyCode.T).release(KeyCode.T, KeyCode.CONTROL);
+        press(SHORTCUT_KEY, KeyCode.T).release(KeyCode.T, SHORTCUT_KEY);
         assertEquals(List.of(Page.MAP, Page.NETWORKS), pages(window()));
         assertEquals(Page.NETWORKS, shownPage());
 
+        // Ctrl on macOS too
         press(KeyCode.CONTROL, KeyCode.TAB).release(KeyCode.TAB, KeyCode.CONTROL);
         assertEquals(Page.MAP, shownPage());
 
-        press(KeyCode.CONTROL, KeyCode.W).release(KeyCode.W, KeyCode.CONTROL);
+        press(SHORTCUT_KEY, KeyCode.W).release(KeyCode.W, SHORTCUT_KEY);
         assertEquals(List.of(Page.NETWORKS), pages(window()));
 
-        press(KeyCode.CONTROL, KeyCode.SHIFT, KeyCode.T).release(KeyCode.T, KeyCode.SHIFT, KeyCode.CONTROL);
+        press(SHORTCUT_KEY, KeyCode.SHIFT, KeyCode.T).release(KeyCode.T, KeyCode.SHIFT, SHORTCUT_KEY);
         assertEquals(Page.MAP, shownPage());
         press(KeyCode.ALT, KeyCode.LEFT).release(KeyCode.LEFT, KeyCode.ALT);
         assertEquals(Page.NETWORKS, shownPage());
