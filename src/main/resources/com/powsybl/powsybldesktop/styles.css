@@ -474,6 +474,21 @@
     -fx-background-color: -color-bg-subtle;
 }
 
+/* The themes' own hover color is this strip's background */
+.browser-tabs .button-icon:hover,
+.browser-tabs .button-icon:showing,
+.browser-tabs .tab-line > .root-container > .tabs > .tab:hover {
+    -fx-background-color: -color-border-default;
+}
+
+.browser-tabs .tab-line > .root-container > .tabs > .tab:selected:hover {
+    -fx-background-color: -color-tab-border-selected, -color-border-default;
+}
+
+.browser-tabs .tab-line > .root-container > .tabs > .tab > .tab-box > .close-button:hover {
+    -fx-background-color: -color-bg-default;
+}
+
 /* Follows the mouse while a link or a tab is dragged, telling where it will open. */
 .drag-to-open-hint {
     -fx-background-color: -color-bg-overlay;

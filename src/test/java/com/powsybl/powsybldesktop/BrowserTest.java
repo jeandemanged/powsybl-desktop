@@ -20,23 +20,30 @@ import com.powsybl.powsybldesktop.ui.theme.AppTheme;
 import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.OpenTarget;
 import javafx.application.ColorScheme;
+import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableView;
+import javafx.scene.image.PixelReader;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HeaderBar;
 import javafx.scene.layout.HeaderDragType;
+import javafx.scene.paint.Color;
 import javafx.scene.web.WebView;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.testfx.util.WaitForAsyncUtils;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -54,6 +61,10 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
 
     private static final Point2D OUTSIDE = new Point2D(5000, 5000);
     private static final Point2D OVER_FIRST = new Point2D(200, 300);
+    private static final PseudoClass HOVER = PseudoClass.getPseudoClass("hover");
+    private static final String CLOSE_BUTTON = "#tabLine .tab .close-button";
+    // of a color component, for a background to be seen changing
+    private static final double MIN_HOVER_CHANGE = 0.04;
 
     private final Network network = EurostagTutorialExample1Factory.create();
     private final Locale locale = Locale.getDefault();
@@ -151,6 +162,62 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
         } finally {
             interact(AppTheme.DEFAULT::apply);
         }
+    }
+
+    @Test
+    void hoveringHighlightsTabsAndToolBarButtonsInEveryTheme() {
+        interact(() -> browser.newTab(window()));
+        interact(() -> window().select(window().tabs().getFirst()));
+        List<String> unseen = new ArrayList<>();
+        try {
+            for (AppTheme theme : AppTheme.values()) {
+                interact(theme::apply);
+                interact(() -> unseen.addAll(unseenHovers(theme)));
+            }
+        } finally {
+            interact(AppTheme.DEFAULT::apply);
+        }
+        assertEquals(List.of(), unseen);
+    }
+
+    private List<String> unseenHovers(AppTheme theme) {
+        List<String> unseen = new ArrayList<>();
+        Map<String, Node> nodes = new LinkedHashMap<>();
+        for (String query : List.of("#menuButton", "#newTabButton", "#tabLine .tab", CLOSE_BUTTON,
+                "#networksButton", "#mapButton", "#inputsButton")) {
+            nodes.put(query, lookup(query).queryAll().stream().filter(Node::isVisible).reduce((_, last) -> last).orElseThrow());
+        }
+        Node closeButton = nodes.get(CLOSE_BUTTON);
+        Map<String, Color> before = backgroundsOf(nodes);
+        nodes.values().stream().filter(node -> node != closeButton).forEach(node -> node.pseudoClassStateChanged(HOVER, true));
+        Map<String, Color> after = backgroundsOf(nodes);
+        // hovered with its tab
+        before.put(CLOSE_BUTTON, after.get(CLOSE_BUTTON));
+        closeButton.pseudoClassStateChanged(HOVER, true);
+        after.put(CLOSE_BUTTON, backgroundsOf(nodes).get(CLOSE_BUTTON));
+        after.forEach((query, hovered) -> {
+            double change = distance(before.get(query), hovered);
+            if (change < MIN_HOVER_CHANGE) {
+                unseen.add("%s %s %.3f".formatted(theme, query, change));
+            }
+        });
+        nodes.values().forEach(node -> node.pseudoClassStateChanged(HOVER, false));
+        return unseen;
+    }
+
+    // beside their left edge, where there is neither text nor icon
+    private static Map<String, Color> backgroundsOf(Map<String, Node> nodes) {
+        PixelReader pixels = nodes.values().iterator().next().getScene().snapshot(null).getPixelReader();
+        Map<String, Color> backgrounds = new LinkedHashMap<>();
+        nodes.forEach((query, node) -> {
+            Bounds bounds = node.localToScene(node.getLayoutBounds());
+            backgrounds.put(query, pixels.getColor((int) bounds.getMinX() + 3, (int) bounds.getCenterY()));
+        });
+        return backgrounds;
+    }
+
+    private static double distance(Color a, Color b) {
+        return Math.max(Math.abs(a.getRed() - b.getRed()), Math.max(Math.abs(a.getGreen() - b.getGreen()), Math.abs(a.getBlue() - b.getBlue())));
     }
 
     @Test
