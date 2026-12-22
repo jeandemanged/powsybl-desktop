@@ -49,14 +49,15 @@ public class NavigationHistory {
         if (!modifiablePast.isEmpty() && modifiablePast.getLast().equals(route)) {
             return;
         }
-        if (notify) {
-            dispatch(route);
-        }
+        // before it is shown: the view then replaces this entry, not the one left, e.g. for the row it selects
         modifiablePast.add(route);
         while (modifiablePast.size() > MAX_PAST_SIZE) {
             modifiablePast.removeFirst();
         }
         modifiableFuture.clear();
+        if (notify) {
+            dispatch(route);
+        }
     }
 
     public void navigate(Route route) {

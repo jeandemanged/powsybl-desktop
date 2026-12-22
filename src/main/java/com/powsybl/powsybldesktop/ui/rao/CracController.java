@@ -262,6 +262,8 @@ public class CracController extends AbstractDisposableController implements Scen
         studyListeners.dispose();
         if (network != null) {
             studyListeners.listen(study().cracRevisionProperty(), cracListener);
+            // replaced or removed, e.g. from another tab: the dialogs are about the former one
+            studyListeners.listen(study().cracProperty(), (_, _, _) -> sceneModel.dismissDialogs());
         }
         newButton.setDisable(network == null);
         importButton.setDisable(network == null);

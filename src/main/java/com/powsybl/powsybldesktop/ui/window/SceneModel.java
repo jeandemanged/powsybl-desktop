@@ -103,8 +103,8 @@ public final class SceneModel {
         mainModel.detachedNetworksProperty().removeListener(detachedListener);
         mainModel.structureChangeProperty().removeListener(structureListener);
         mainModel.objectRenamedProperty().removeListener(renamedListener);
-        networkBusy.unbind();
-        searchIndexState.unbind();
+        // no longer told of removed networks, while a notification of a computation it ran may still use it
+        setNetwork(null);
     }
 
     /**

@@ -15,6 +15,8 @@ import com.powsybl.powsybldesktop.network.NetworkMerges;
 import com.powsybl.powsybldesktop.notification.NotificationsModel;
 import com.powsybl.powsybldesktop.parameters.ParametersModel;
 import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyBooleanProperty;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
@@ -53,6 +55,7 @@ public class MainModel {
     // if the change isn't confined to one (e.g. a load flow run) - read by NetworkIndexing.refreshBuses()
     // to scope its search index refresh instead of re-indexing every bus in the network
     private VoltageLevel updatedVoltageLevel;
+    private final ReadOnlyBooleanWrapper studyInProgress = new ReadOnlyBooleanWrapper();
     private final Routes routes = new Routes();
     private final ParametersModel parametersModel = new ParametersModel();
     private final NotificationsModel notificationsModel = new NotificationsModel();
@@ -158,6 +161,18 @@ public class MainModel {
     public boolean isBusy(Network network) {
         NetworkStudy study = network == null ? null : studies.get(network.getNetwork());
         return study != null && study.isBusy();
+    }
+
+    /**
+     * Whether a study is being saved or loaded: the whole application then waits for it, not only the tab it was asked
+     * from. Whatever was done meanwhile would be lost once the study is loaded, and the file by exiting.
+     */
+    public ReadOnlyBooleanProperty studyInProgressProperty() {
+        return studyInProgress.getReadOnlyProperty();
+    }
+
+    public void setStudyInProgress(boolean inProgress) {
+        studyInProgress.set(inProgress);
     }
 
     public ObjectProperty<Instant> updateProperty() {

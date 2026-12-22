@@ -14,18 +14,27 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import com.powsybl.openloadflow.sa.OpenSecurityAnalysisParameters;
 import com.powsybl.powsybldesktop.core.MainModel;
+import com.powsybl.powsybldesktop.navigation.Page;
+import com.powsybl.powsybldesktop.navigation.Route;
+import com.powsybl.powsybldesktop.search.NetworkSearch;
+import com.powsybl.powsybldesktop.search.NetworkSearchIndex;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.DialogLayer;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Await;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import com.powsybl.security.SecurityAnalysisParameters;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -85,6 +94,51 @@ class SecurityAnalysisComputationTest extends AbstractHeadlessApplicationTest {
         interact(() -> {
             assertFalse(network.getVariantManager().isVariantMultiThreadAccessAllowed());
             readVoltages(network);
+        });
+    }
+
+    @Test
+    void viewResultsOpensTheNetworksPageOnceTheTabAndTheNetworkAreClosed() {
+        List<Route> opened = new ArrayList<>();
+        SceneModel[] tab = {null};
+        interact(() -> {
+            mainModel.addNetwork(network);
+            tab[0] = new SceneModel(mainModel, (_, route, _) -> opened.add(route));
+        });
+        Await.untilOnFx(() -> !mainModel.isBusy(network));
+        interact(() -> new Computations(tab[0], networkJobs).runSecurityAnalysis());
+        Await.untilOnFx(() -> mainModel.getStudy(network).getSecurityAnalysisResult() != null && !mainModel.isBusy(network));
+
+        interact(() -> {
+            tab[0].dispose();
+            mainModel.removeNetwork(network);
+            mainModel.getNotificationsModel().getNotifications().getFirst().actions().getFirst().handler().accept(OpenTarget.CURRENT_TAB);
+        });
+
+        assertEquals(List.of(mainModel.getRoutes().page(Page.NETWORKS)), opened);
+    }
+
+    // an update of another network, or a job reading this one, must not have the FX thread compute its buses
+    @Test
+    void theBusesOfABusyNetworkAreIndexedOnceItIsFree() {
+        interact(() -> {
+            mainModel.addNetwork(network);
+            networkJobs.ensureSearchIndex(network);
+        });
+        Await.untilOnFx(() -> !mainModel.isBusy(network) && mainModel.getStudy(network).getSearchIndex(network) != null);
+        interact(() -> {
+            NetworkSearchIndex index = mainModel.getStudy(network).getSearchIndex(network);
+            Bus bus = network.getVoltageLevel("VLGEN").getBusView().getBuses().iterator().next();
+            Set<NetworkSearch.Kind> buses = EnumSet.of(NetworkSearch.Kind.BUS);
+            Runnable release = mainModel.markBusy(network);
+            network.getGenerator("GEN").disconnect();
+            network.getTwoWindingsTransformer("NGEN_NHV1").getTerminal1().disconnect();
+
+            mainModel.setUpdate();
+            assertFalse(index.search(bus.getId(), buses).matches().isEmpty());
+
+            release.run();
+            assertTrue(index.search(bus.getId(), buses).matches().stream().noneMatch(match -> match.getId().equals(bus.getId())));
         });
     }
 }

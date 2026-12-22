@@ -52,6 +52,8 @@ final class Browser extends AbstractDisposableController implements Navigator {
     // each one's history, the most recently closed last
     private final Deque<List<Route>> closedTabs = new ArrayDeque<>();
     private TabDialog<ButtonType> exitDialog;
+    // the tab it is shown in
+    private BrowserTab exitTab;
 
     Browser(MainModel mainModel) {
         this.mainModel = Objects.requireNonNull(mainModel);
@@ -215,6 +217,10 @@ final class Browser extends AbstractDisposableController implements Navigator {
      * Closes {@code window} and its tabs; the last one exits the application, unless the user declines.
      */
     void close(BrowserWindow window) {
+        if (mainModel.studyInProgressProperty().get()) {
+            // see MainModel.studyInProgressProperty
+            return;
+        }
         if (windows.size() == 1) {
             exit();
             return;
@@ -265,8 +271,14 @@ final class Browser extends AbstractDisposableController implements Navigator {
             Platform.exit();
         } else if (exitDialog == null || !exitDialog.isShowing()) {
             activeWindow().focus();
-            exitDialog = TabDialog.question(activeTab().sceneModel(), Messages.get("main.exit.confirmMessage"), null, ButtonType.YES, ButtonType.NO)
+            exitTab = activeTab();
+            exitDialog = TabDialog.question(exitTab.sceneModel(), Messages.get("main.exit.confirmMessage"), null, ButtonType.YES, ButtonType.NO)
                     .onResult(_ -> Platform.exit()).show();
+        } else {
+            // asked already, in a tab left since
+            BrowserWindow window = windowOf(exitTab);
+            window.select(exitTab);
+            window.focus();
         }
     }
 

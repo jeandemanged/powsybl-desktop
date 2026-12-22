@@ -52,7 +52,7 @@ Click a column header to sort the rows. The decimal places of the sensitivities 
 
 The analysis runs on the selected network (the whole merged network, for a subnetwork), with the factor matrices and
 the contingencies of all the enabled lists. It is refused when no factors are defined ("No sensitivity factors are
-defined for this network"), and when Open Load Flow would fail on some factors: a dialog lists them, as "The Open Load
+defined for this network"), and when Open Load Flow would fail on some factors: an error notification lists them, as "The Open Load
 Flow AC sensitivity analysis would fail on these factors" (or DC); fix or remove them first. A notification follows
 its progress and can cancel it; at the end it offers **View results** and **View report** (the report opens in the
 [Reports](../diagnostics/reports.md) view). When the computation failed for some contingencies, the notification says

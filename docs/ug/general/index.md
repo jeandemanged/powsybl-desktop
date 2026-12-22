@@ -46,7 +46,8 @@ several tabs.
 | Ctrl+Tab, Ctrl+Shift+Tab     | Next, previous tab             |
 | Alt+Left, Alt+Right          | Back, forward                  |
 
-On macOS, the Command key replaces Ctrl, except to switch tabs with the Tab key.
+On macOS, the Command key replaces Ctrl, except to switch tabs with the Tab key. In a text field,
+Option+Left and Option+Right move by word instead of going back or forward.
 
 ### Networks and tabs
 
@@ -145,8 +146,8 @@ holds it without its CRAC. A CRAC whose network elements the network no longer h
 the study is then loaded without it, nor the optimization result computed with it, and the notification points to
 the logs, which tell why.
 
-Saving and loading can take a while for large networks: a progress bar shows each step, and the tab can't be
-used meanwhile. A notification tells the outcome. A network busy with another operation, such as a running load flow,
+Saving and loading can take a while for large networks: a progress bar shows each step, and the
+application can't be used nor closed meanwhile. A notification tells the outcome. A network busy with another operation, such as a running load flow,
 can't be saved until it is over.
 
 The application remembers the last ten studies saved or loaded, from one start to the next. **☰** > **Recent Studies** lists them, most recent first, to load one without choosing its file; the full path shows when hovering an

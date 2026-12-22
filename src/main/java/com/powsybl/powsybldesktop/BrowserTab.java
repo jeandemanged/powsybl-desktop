@@ -32,8 +32,8 @@ final class BrowserTab extends AbstractDisposableController {
     private final DialogLayer content;
     private Pages.LoadedPage page;
     private boolean selected;
-    // navigated to while not selected
-    private Route toShow;
+    // whether the history's current route is still to be shown: navigated to while not selected
+    private boolean pending;
 
     /**
      * @param onNetwork     called with each network the tab shows
@@ -54,6 +54,8 @@ final class BrowserTab extends AbstractDisposableController {
         });
         // not the current route: a view records and replaces entries without navigating
         listenerManager.listen(sceneModel.getHistory().getPast(), (ListChangeListener<Route>) _ -> onRouteChange.run());
+        // detaching subnetworks drops the search indexes of their former root network, which the tab may still show
+        listenerManager.listen(sceneModel.getMainModel().detachedNetworksProperty(), (_, _, _) -> onNetwork.accept(sceneModel.getNetwork()));
     }
 
     SceneModel sceneModel() {
@@ -76,9 +78,12 @@ final class BrowserTab extends AbstractDisposableController {
     private void navigated(Route route) {
         sceneModel.dismissDialogs();
         sceneModel.selectNetworkOf(route);
-        toShow = route;
+        pending = true;
         if (selected) {
             showPending();
+        } else {
+            // not shown again, and what it shows may have just been removed: it must not refresh meanwhile
+            disposePage();
         }
     }
 
@@ -90,11 +95,12 @@ final class BrowserTab extends AbstractDisposableController {
     }
 
     private void showPending() {
-        Route route = toShow;
-        if (route == null) {
+        if (!pending) {
             return;
         }
-        toShow = null;
+        pending = false;
+        // rather than the route navigated to, e.g. to an equipment renamed since
+        Route route = sceneModel.getHistory().getCurrent();
         if (page == null || !page.canShow(sceneModel.routes(), route)) {
             disposePage();
             page = Pages.load(route, sceneModel);
@@ -110,7 +116,7 @@ final class BrowserTab extends AbstractDisposableController {
         sceneModel.dismissDialogs();
         if (page != null) {
             disposePage();
-            toShow = sceneModel.getHistory().getCurrent();
+            pending = true;
             if (selected) {
                 showPending();
             }

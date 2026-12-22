@@ -301,11 +301,15 @@ public final class Routes {
                 .findFirst().orElse(null);
     }
 
-    // looked up in the root network, where ids are unique; the bus view's buses are computed, not network objects
+    // looked up in the root network, where ids are unique; the bus view's buses are computed, not network objects, and so
+    // are the bus/breaker view's in a node/breaker voltage level, some having the id of a bus view's one
     private Identifiable<?> find(Route route, String id) {
         Network network = networkOf(route);
         if (network == null) {
             return null;
+        }
+        if (pageOf(route) == Page.NETWORK_TABLE_BUSES_BUS_BREAKER_VIEW) {
+            return network.getNetwork().getBusBreakerView().getBus(id);
         }
         Identifiable<?> identifiable = network.getNetwork().getIdentifiable(id);
         return identifiable != null ? identifiable : network.getNetwork().getBusView().getBus(id);

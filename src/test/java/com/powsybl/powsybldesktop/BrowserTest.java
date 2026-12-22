@@ -11,11 +11,13 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.NetworkChanges;
+import com.powsybl.powsybldesktop.core.ObjectRenaming;
 import com.powsybl.powsybldesktop.core.Routes;
 import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
+import com.powsybl.powsybldesktop.ui.testutil.SubnetworksTestFactory;
 import com.powsybl.powsybldesktop.ui.theme.AppTheme;
 import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.OpenTarget;
@@ -24,8 +26,10 @@ import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.scene.image.PixelReader;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -49,6 +53,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -532,5 +537,108 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
 
         assertEquals(List.of(Page.SUBSTATIONS, Page.EQUIPMENT), pages(window()));
         assertEquals(Page.SUBSTATIONS, shownPage());
+    }
+
+    // the row the table shown selects is its own, not the one left's
+    @Test
+    void backReturnsToTheRowOfATableLeftForARowOfAnother() {
+        open(routes.table(Page.NETWORK_TABLE_LINES, network.getLine("NHV1_NHV2_2")), OpenTarget.CURRENT_TAB);
+        open(routes.table(Page.NETWORK_TABLE_GENERATORS, network.getGenerator("GEN")), OpenTarget.CURRENT_TAB);
+
+        clickOn("#backwardButton");
+
+        assertEquals(Page.NETWORK_TABLE_LINES, shownPage());
+        TableView<?> table = from(browser.activeTab().content()).lookup(".table-view").query();
+        assertSame(network.getLine("NHV1_NHV2_2"), table.getSelectionModel().getSelectedItem());
+        interact(() -> browser.activeTab().sceneModel().getHistory().navigateBackward());
+        assertEquals(routes.page(Page.NETWORKS), Route.of(browser.activeTab().sceneModel().getHistory().getCurrent().path().getLast()));
+        assertNull(browser.activeTab().sceneModel().getHistory().getCurrent().param("selected"));
+    }
+
+    @Test
+    void aBackgroundTabFollowsItsEquipmentRenamedBeforeItIsShown() {
+        open(routes.object(Page.EQUIPMENT, network.getLoad("LOAD")), OpenTarget.BACKGROUND_TAB);
+        Await.untilOnFx(() -> !mainModel.isBusy(network));
+        interact(() -> {
+            network.getLoad("LOAD").setId("L2");
+            mainModel.setObjectRenamed(new ObjectRenaming(network, "LOAD", "L2"));
+        });
+
+        interact(() -> window().select(window().tabs().getLast()));
+
+        assertSame(network.getLoad("L2"), browser.activeTab().page().object());
+    }
+
+    // its view would read the removed equipment at each update
+    @Test
+    void aBackgroundTabNoLongerHoldsTheRemovedEquipmentItShowed() {
+        open(routes.object(Page.EQUIPMENT, network.getLoad("LOAD")), OpenTarget.CURRENT_TAB);
+        BrowserTab tab = browser.activeTab();
+        interact(() -> browser.newTab(window()));
+        Await.untilOnFx(() -> !mainModel.isBusy(network));
+
+        interact(() -> NetworkChanges.apply(mainModel, network, n -> n.getLoad("LOAD").remove()));
+
+        assertNull(tab.page());
+        assertEquals(List.of(), mainModel.getNotificationsModel().getNotifications());
+        interact(() -> window().select(tab));
+        assertEquals(Page.NETWORKS, shownPage());
+    }
+
+    @Test
+    void exitingAgainShowsTheTabAskingForConfirmation() {
+        BrowserTab asking = browser.activeTab();
+        interact(browser::exit);
+        interact(() -> browser.newTab(window()));
+
+        interact(browser::exit);
+
+        assertSame(asking, browser.activeTab());
+        assertEquals(1, lookup(".tab-dialog").queryAll().size());
+    }
+
+    // whatever is done meanwhile would be lost, and the study being written too by exiting
+    @Test
+    void everyWindowWaitsForAStudySavedOrLoaded() {
+        interact(() -> mainModel.setStudyInProgress(true));
+
+        clickOn("#mapButton");
+        press(SHORTCUT_KEY, KeyCode.T).release(KeyCode.T, SHORTCUT_KEY);
+        interact(() -> browser.close(window()));
+        assertEquals(List.of(Page.NETWORKS), pages(window()));
+        assertEquals(0, lookup(".tab-dialog").queryAll().size());
+
+        interact(() -> mainModel.setStudyInProgress(false));
+        clickOn("#mapButton");
+        assertEquals(Page.MAP, shownPage());
+    }
+
+    @Test
+    void aTabStillShowingANetworkWhoseSubnetworkIsDetachedStaysSearchable() {
+        Network root = SubnetworksTestFactory.create();
+        interact(() -> mainModel.addNetwork(root));
+        open(routes.page(Page.SUBSTATIONS, root), OpenTarget.CURRENT_TAB);
+        Await.untilOnFx(() -> !mainModel.isBusy(root) && mainModel.getStudy(root).getSearchIndex(root) != null);
+
+        interact(() -> mainModel.detachSubnetworks(List.of(root.getSubnetwork(SubnetworksTestFactory.BUS_BREAKER))));
+
+        assertSame(root, browser.activeTab().sceneModel().getNetwork());
+        Await.untilOnFx(() -> mainModel.getStudy(root).getSearchIndex(root) != null);
+    }
+
+    // on macOS, the key of Back and Forward moves by word in a text
+    @Test
+    void altArrowsAreTheTextFieldsWhenFocused() {
+        KeyEvent altLeft = new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.LEFT, false, false, true, false);
+        KeyEvent altUp = new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.UP, false, false, true, false);
+        interact(() -> {
+            ComboBox<String> editable = new ComboBox<>();
+            editable.setEditable(true);
+            assertTrue(BrowserWindow.movesByWord(altLeft, new TextField()));
+            assertTrue(BrowserWindow.movesByWord(altLeft, editable));
+            assertFalse(BrowserWindow.movesByWord(altLeft, new ComboBox<>()));
+            assertFalse(BrowserWindow.movesByWord(altLeft, null));
+            assertFalse(BrowserWindow.movesByWord(altUp, new TextField()));
+        });
     }
 }

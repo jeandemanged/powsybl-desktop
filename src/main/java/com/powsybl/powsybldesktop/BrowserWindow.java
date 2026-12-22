@@ -20,14 +20,20 @@ import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.application.ColorScheme;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Point2D;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBoxBase;
+import javafx.scene.control.Spinner;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
+import javafx.scene.input.InputEvent;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
 import javafx.scene.input.KeyCombination;
@@ -57,6 +63,7 @@ import java.util.Objects;
  */
 final class BrowserWindow extends AbstractDisposableController {
 
+    private static final boolean MAC_OS = System.getProperty("os.name").startsWith("Mac");
     private static final double DEFAULT_WIDTH = 1000;
     private static final double DEFAULT_HEIGHT = 700;
 
@@ -94,6 +101,7 @@ final class BrowserWindow extends AbstractDisposableController {
         // else the system's: its light buttons don't show on the title bar of a light theme
         updateTitleBarButtons();
         listenerManager.listen(AppTheme.currentProperty(), (_, _, _) -> updateTitleBarButtons());
+        waitForStudies();
         stage.setOnCloseRequest(event -> {
             // closed by the browser, or not at all
             event.consume();
@@ -137,6 +145,17 @@ final class BrowserWindow extends AbstractDisposableController {
         return new HeaderBar(null, tabs, null);
     }
 
+    // neither clicks nor keys, the shortcuts' included, while a study is saved or loaded
+    private void waitForStudies() {
+        ReadOnlyBooleanProperty studyInProgress = browser.mainModel().studyInProgressProperty();
+        stage.addEventFilter(InputEvent.ANY, event -> {
+            if (studyInProgress.get()) {
+                event.consume();
+            }
+        });
+        listenerManager.listen(studyInProgress, (_, _, inProgress) -> stage.getScene().setCursor(inProgress ? Cursor.WAIT : null));
+    }
+
     private void updateTitleBarButtons() {
         AppTheme theme = AppTheme.current();
         HeaderBar.setSystemColorScheme(stage, theme != null && theme.isDark() ? ColorScheme.DARK : ColorScheme.LIGHT);
@@ -168,7 +187,7 @@ final class BrowserWindow extends AbstractDisposableController {
                 new KeyCodeCombination(KeyCode.RIGHT, KeyCombination.ALT_DOWN), () -> selectedTab.sceneModel().getHistory().navigateForward());
         // a filter: Ctrl+Tab would move the focus otherwise
         scene.addEventFilter(KeyEvent.KEY_PRESSED, event -> shortcuts.entrySet().stream()
-                .filter(shortcut -> shortcut.getKey().match(event))
+                .filter(shortcut -> shortcut.getKey().match(event) && !(MAC_OS && movesByWord(event, scene.getFocusOwner())))
                 .findFirst()
                 .ifPresent(shortcut -> {
                     event.consume();
@@ -181,6 +200,16 @@ final class BrowserWindow extends AbstractDisposableController {
                 selectedTab.sceneModel().getHistory().navigateForward();
             }
         });
+    }
+
+    /**
+     * Whether {@code event} moves the caret of the text field focused on macOS, where the key of Back and Forward does.
+     */
+    static boolean movesByWord(KeyEvent event, Node focused) {
+        boolean text = focused instanceof TextInputControl
+                || focused instanceof ComboBoxBase<?> comboBox && comboBox.isEditable()
+                || focused instanceof Spinner<?> spinner && spinner.isEditable();
+        return text && event.isAltDown() && (event.getCode() == KeyCode.LEFT || event.getCode() == KeyCode.RIGHT);
     }
 
     Stage stage() {

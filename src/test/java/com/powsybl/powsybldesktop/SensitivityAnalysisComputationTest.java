@@ -112,4 +112,26 @@ class SensitivityAnalysisComputationTest extends AbstractHeadlessApplicationTest
             assertEquals("main.sensitivityAnalysis.completed", outcome.messageKey());
         });
     }
+
+    // the tab it was run from may be closed since
+    @Test
+    void aNotificationTellsWhyFactorsAreRefused() {
+        interact(() -> {
+            mainModel.getParametersModel().sensitivityAnalysisModeProperty().set(SensitivityAnalysisMode.DC);
+            mainModel.addNetwork(network);
+            mainModel.getStudy(network).getSensitivityFactorMatrices().add(new SensitivityFactorMatrix("voltages", SensitivityFunctionType.BUS_VOLTAGE,
+                    List.of("NLOAD"), SensitivityVariableType.BUS_TARGET_VOLTAGE, List.of("GEN"), false, ContingencyContext.all()));
+        });
+        Await.untilOnFx(() -> !mainModel.isBusy(network));
+
+        interact(() -> {
+            computations.runSensitivityAnalysis();
+            sceneModel.dispose();
+        });
+
+        Await.untilOnFx(() -> mainModel.getNotificationsModel().getNotifications().stream().anyMatch(notification -> notification.status() == NotificationStatus.ERROR));
+        Notification refusal = mainModel.getNotificationsModel().getNotifications().getFirst();
+        assertEquals("main.sensitivityAnalysis.unsupportedDc", refusal.messageKey());
+        assertTrue(refusal.message().contains("voltages"), refusal.message());
+    }
 }

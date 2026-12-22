@@ -303,7 +303,7 @@ final class Computations {
         List<SensitivityVariableSet> variableSets = List.copyOf(study.getSensitivityVariableSets());
         ContingencyList contingencyList = enabledContingencies(network);
         if (matrices.isEmpty()) {
-            showSensitivityRefusal(Messages.get("main.sensitivityAnalysis.noFactors", Messages.get("main.toolbar.sensitivityFactors")));
+            TabDialog.error(sceneModel, Messages.get("main.sensitivityAnalysis.noFactors", Messages.get("main.toolbar.sensitivityFactors")));
             return;
         }
 
@@ -334,10 +334,13 @@ final class Computations {
         sensitivityAnalysisService.setOnFailed(event -> {
             run.restoreVariantAccess();
             Throwable exception = event.getSource().getException();
+            // a single factor Open Load Flow doesn't support fails the whole analysis: refused, with every reason (see
+            // SensitivityAnalysisRun.compute)
             if (exception instanceof SensitivityAnalysisRun.UnsupportedFactorsException unsupported) {
-                mainModel.getNotificationsModel().remove(runningNotification);
-                showSensitivityRefusal(Messages.get(dc ? "main.sensitivityAnalysis.unsupportedDc" : "main.sensitivityAnalysis.unsupportedAc",
-                        String.join("\n", unsupported.problems())));
+                // not in the tab, maybe closed or showing something else since
+                mainModel.getNotificationsModel().replace(runningNotification, Notification.createError(runningNotification.startTimestamp(),
+                        dc ? "main.sensitivityAnalysis.unsupportedDc" : "main.sensitivityAnalysis.unsupportedAc")
+                        .withMessageArgs(String.join("\n", unsupported.problems())));
                 return;
             }
             LOGGER.error(exception.toString(), exception);
@@ -357,12 +360,6 @@ final class Computations {
         });
         study.trackComputation(sensitivityAnalysisService);
         sensitivityAnalysisService.start();
-    }
-
-    // a single factor Open Load Flow doesn't support fails the whole analysis: refused, with every reason (see
-    // SensitivityAnalysisRun.compute)
-    private void showSensitivityRefusal(String message) {
-        TabDialog.error(sceneModel, message);
     }
 
     // a failed base case throws (the run fails); a failed contingency has no values

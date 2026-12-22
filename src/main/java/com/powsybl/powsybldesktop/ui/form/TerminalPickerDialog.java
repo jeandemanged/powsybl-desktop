@@ -83,7 +83,7 @@ public final class TerminalPickerDialog {
         dialog.getDialogPane().setContent(new VBox(8, new Label(Messages.get("detail.terminalPicker.header")), searchBox, equipmentLabel, terminalChoiceBox));
         dialog.getDialogPane().getButtonTypes().setAll(ButtonType.OK, ButtonType.CANCEL);
         Node okButton = dialog.getDialogPane().lookupButton(ButtonType.OK);
-        okButton.disableProperty().bind(terminalChoiceBox.valueProperty().isNull());
+        okButton.disableProperty().bind(terminalChoiceBox.valueProperty().isNull().or(sceneModel.networkBusyProperty()));
         dialog.setResultConverter(button -> button == ButtonType.OK ? terminalChoiceBox.getValue() : null);
         dialog.setOnHidden(searchBoxController::dispose);
         return dialog.show();

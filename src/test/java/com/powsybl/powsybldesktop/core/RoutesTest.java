@@ -8,8 +8,10 @@
 package com.powsybl.powsybldesktop.core;
 
 import com.powsybl.commons.report.ReportNode;
+import com.powsybl.iidm.network.Bus;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.test.EurostagTutorialExample1Factory;
+import com.powsybl.iidm.network.test.FourSubstationsNodeBreakerFactory;
 import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.navigation.Route;
@@ -55,6 +57,17 @@ class RoutesTest {
         assertSame(network.getVoltageLevel("VLGEN"), routes.objectOf(route));
         assertSame(network.getGenerator("GEN"), routes.selectedOf(route));
         assertEquals(ContainerTab.AREA, routes.tabOf(route));
+    }
+
+    // computed in a node/breaker voltage level, and maybe with the id of a bus view's one
+    @Test
+    void resolvesTheBusesOfEachView() {
+        Network nodeBreaker = FourSubstationsNodeBreakerFactory.create();
+        mainModel.addNetwork(nodeBreaker);
+        Bus breakerBus = nodeBreaker.getBusBreakerView().getBuses().iterator().next();
+        Bus bus = nodeBreaker.getBusView().getBuses().iterator().next();
+        assertSame(breakerBus, routes.selectedOf(routes.table(Page.NETWORK_TABLE_BUSES_BUS_BREAKER_VIEW, breakerBus)));
+        assertSame(bus, routes.selectedOf(routes.table(Page.NETWORK_TABLE_BUSES_BUS_VIEW, bus)));
     }
 
     @Test

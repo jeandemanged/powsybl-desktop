@@ -36,6 +36,7 @@ import com.powsybl.powsybldesktop.rao.UsageRuleEdits;
 import com.powsybl.powsybldesktop.rao.UsageRuleEdits.UsageRuleSpec;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
+import com.powsybl.powsybldesktop.ui.window.TabDialog;
 import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.event.ActionEvent;
@@ -777,5 +778,19 @@ class CracControllerTest extends AbstractHeadlessApplicationTest {
         // the outage instant has none
         interact(() -> controller.instantsListView.getSelectionModel().select(1));
         assertNull(controller.instantForm.maxRaField.getParent());
+    }
+
+    // e.g. from another tab, only the dialog's own one waiting for it
+    @Test
+    void replacingTheCracClosesTheDialogsAboutTheFormerOne() {
+        interact(() -> study.setCrac(RaoTestCases.crac(network), List.of()));
+        TabDialog<String> dialog = new TabDialog<>(sceneModel, "title");
+        interact(dialog::show);
+        interact(study::cracEdited);
+        assertTrue(dialog.isShowing());
+
+        interact(() -> study.setCrac(null, List.of()));
+
+        assertFalse(dialog.isShowing());
     }
 }

@@ -29,6 +29,7 @@ import javafx.concurrent.Service;
 import javafx.concurrent.Task;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -49,6 +50,8 @@ final class NetworkJobs extends AbstractDisposableController {
     private final Consumer<OpenTarget> viewLogs;
     // networks whose violations are to be computed once they are no longer busy
     private final Set<Network> pendingViolations = new HashSet<>();
+    // networks whose buses are to be indexed again once they are no longer busy
+    private final Set<Network> pendingBuses = new HashSet<>();
 
     /**
      * @param viewLogs opens the logs page, from a failure's notification
@@ -130,18 +133,7 @@ final class NetworkJobs extends AbstractDisposableController {
         }
         NetworkStudy study = mainModel.getStudy(network);
         if (study.isBusy()) {
-            if (pendingViolations.add(network)) {
-                study.busyProperty().addListener(new ChangeListener<>() {
-                    @Override
-                    public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean busy) {
-                        if (!busy) {
-                            observable.removeListener(this);
-                            pendingViolations.remove(network);
-                            computeViolations(network);
-                        }
-                    }
-                });
-            }
+            onceFree(network, pendingViolations, () -> computeViolations(network));
             return;
         }
         List<LimitScaling> limitScalings = study.getEnabledLimitScalings();
@@ -167,25 +159,55 @@ final class NetworkJobs extends AbstractDisposableController {
         violationsService.start();
     }
 
+    // several requests while the network is busy make a single run
+    private void onceFree(Network network, Set<Network> pending, Runnable action) {
+        if (!pending.add(network)) {
+            return;
+        }
+        mainModel.getStudy(network).busyProperty().addListener(new ChangeListener<>() {
+            @Override
+            public void changed(ObservableValue<? extends Boolean> observable, Boolean oldValue, Boolean busy) {
+                if (!busy) {
+                    observable.removeListener(this);
+                    pending.remove(network);
+                    action.run();
+                }
+            }
+        });
+    }
+
     // Bus-view merged buses are recalculated on every topology change (switch open/close, terminal
     // connect/disconnect) - both of which route through mainModel.setUpdate() - so the cached indexes' BUS entries
     // need refreshing too, unlike every other equipment kind (see NetworkSearchIndex's class javadoc). Cheap
     // enough (proportional to bus count, not the whole network) to run synchronously, unlike the initial build. Scoped
     // to just the voltage level the change was confined to when known, cheaper still than the whole-network fallback
-    // used when it isn't (e.g. after a load flow run).
+    // used when it isn't (e.g. after a load flow run). The networks used by a background job meanwhile, maybe not the one
+    // changed, wait for it to end: computing their buses here would race with it.
     private void refreshSearchIndexBuses() {
         VoltageLevel voltageLevel = mainModel.getUpdatedVoltageLevel();
         for (Network rootNetwork : mainModel.getNetworks()) {
             if (voltageLevel != null && voltageLevel.getNetwork() != rootNetwork) {
                 continue;
             }
+            if (mainModel.isBusy(rootNetwork)) {
+                onceFree(rootNetwork, pendingBuses, () -> refreshSearchIndexBuses(rootNetwork));
+                continue;
+            }
+            if (voltageLevel == null) {
+                refreshSearchIndexBuses(rootNetwork);
+                continue;
+            }
             mainModel.getStudy(rootNetwork).getSearchIndexes().forEach((network, index) -> {
-                if (voltageLevel == null) {
-                    index.refreshBuses(network);
-                } else if (network == rootNetwork || network == voltageLevel.getParentNetwork()) {
+                if (network == rootNetwork || network == voltageLevel.getParentNetwork()) {
                     index.refreshBuses(voltageLevel);
                 }
             });
+        }
+    }
+
+    private void refreshSearchIndexBuses(Network rootNetwork) {
+        if (mainModel.getNetworks().contains(rootNetwork)) {
+            mainModel.getStudy(rootNetwork).getSearchIndexes().forEach((network, index) -> index.refreshBuses(network));
         }
     }
 }

@@ -252,7 +252,7 @@ Maven cache may contain unrelated versions.
   contingencies on their own first, then adds the invalid ones: deduplicating them all together would rename a valid
   contingency whose id an invalid one took first, unlike the analysis (given the valid ones only).
 - The sensitivity analysis refuses factors Open Load Flow would fail on (`SensitivityAnalysisRun.problems`) in its
-  task, before running (`SensitivityAnalysisRun.UnsupportedFactorsException`, shown in a dialog by
+  task, before running (`SensitivityAnalysisRun.UnsupportedFactorsException`, notified by
   `Computations.runSensitivityAnalysis`), not on the FX thread before starting it: the check needs the contingencies,
   seconds to evaluate on a large network.
 - Explicit lists pick elements from the network with `ElementPickerDialog` over `ContingencyElements.candidates`, as
@@ -428,7 +428,8 @@ listed explicitly in the packaging scripts since jdeps can't see it), so these s
   `parameters.json`.
 - Restored logs are renumbered below 0 so that they stay ordered before the session's own (`LogsModel.restoreLogs`).
 - `…/ui/study/StudyCommands.java` drives both: `SaveStudyDialog` (Data and Networks check boxes with All/None), file
-  choice, then a `Service` behind an application-modal progress dialog fed by the archive's per-step `Progress`.
+  choice, then a `Service` behind a progress dialog fed by the archive's per-step `Progress`, the whole application
+  waiting for it (`MainModel.studyInProgressProperty`).
   Saving marks the saved networks busy (refused if one already is); loading is a plain `Task` (networks not loaded
   yet), asks to confirm replacing loaded networks and offers to save them in a study first.
 - `…/core/RecentStudies.java` (`MainModel.getRecentStudies()`) is the observable list of the last 10 studies saved or

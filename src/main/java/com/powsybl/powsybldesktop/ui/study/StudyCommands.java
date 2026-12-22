@@ -173,7 +173,7 @@ public final class StudyCommands {
             }
         };
         service.setOnSucceeded(event -> {
-            // the other tabs, usable meanwhile, may have started computations on the networks to replace
+            // a computation of their violations may have started meanwhile, e.g. after one that ended
             if (refuseIfBusy(mainModel, mainModel.getNetworks())) {
                 return;
             }
@@ -239,9 +239,11 @@ public final class StudyCommands {
         dialog.getDialogPane().setContent(content);
         service.stateProperty().addListener((_, _, state) -> {
             if (state == Worker.State.SUCCEEDED || state == Worker.State.FAILED || state == Worker.State.CANCELLED) {
+                sceneModel.getMainModel().setStudyInProgress(false);
                 dialog.close(null);
             }
         });
+        sceneModel.getMainModel().setStudyInProgress(true);
         dialog.show();
         service.start();
     }

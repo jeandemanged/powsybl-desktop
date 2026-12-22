@@ -57,7 +57,8 @@ view by itself, it only gives the address of a page to `SceneModel`.
   (`BrowserWindow.updateTitles`), or the history entry has another one.
 - A new tab copies the network and diagram settings of the one it is opened from. A tab without network takes the first
   one loaded.
-- A tab loads its view when first selected, and keeps it while in the background: its memory is only freed when closed.
+- A tab loads its view when first selected, and keeps it while in the background: its memory is only freed when closed, or
+  when what it shows is removed. It then shows its history's current route, up to date with what was renamed or removed.
 - Moving a tab to another window keeps its view and history. The same page may be open several times.
 - The last tab closed closes its window; the last window exits, after confirmation.
 
@@ -79,6 +80,12 @@ system's.
 - Nothing waits for a dialog: pass what to do with its result to `onResult`, called unless the user cancels.
 - `TabDialog.confirm`, `question` and `error` cover the simple ones.
 - Navigating, reloading or closing the tab dismisses its dialogs, and so does closing its network.
+- The other tabs stay usable: once answered, what the dialog is about may have changed. One leading to a network edit
+  binds its button to `SceneModel.networkBusyProperty()` or goes through `NetworkChanges`; the CRAC page dismisses its
+  dialogs when the CRAC is replaced.
+- Saving or loading a study is the exception: every window ignores clicks and keys meanwhile, and none closes
+  (`MainModel.studyInProgressProperty`), or the study written, or what was done meanwhile, would be lost.
+- What a background job tells is a notification, not a dialog: its tab may be closed.
 - To refuse the answer, consume the button's `ACTION` event in a filter: the dialog stays open.
 - `ArchitectureTest` forbids JavaFX's `Dialog` and `Alert`, which open windows.
 - A test shows them by putting a `DialogLayer` in its scene (see `TabDialogTest`).
