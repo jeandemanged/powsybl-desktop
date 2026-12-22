@@ -11,9 +11,12 @@ import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import javafx.event.ActionEvent;
 import javafx.geometry.Bounds;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.DialogPane;
+import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.input.KeyCode;
@@ -27,6 +30,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -150,6 +154,21 @@ class TabDialogTest extends AbstractHeadlessApplicationTest {
         type(KeyCode.ESCAPE);
 
         assertEquals(0, sceneModel.getDialogs().size());
+    }
+
+    @Test
+    void theIconIsBesideTheWholeTextAndCenteredOnIt() {
+        for (String message : List.of("failed", "a text long enough to wrap ".repeat(12) + "\nand another")) {
+            interact(() -> TabDialog.error(sceneModel, message));
+            DialogPane pane = lookup(".dialog-pane").query();
+            Node icon = pane.getGraphic();
+            Label text = (Label) pane.getContent();
+            assertNotNull(icon);
+            assertTrue(icon.getBoundsInParent().getMaxX() <= text.getBoundsInParent().getMinX());
+            assertEquals(icon.getBoundsInParent().getCenterY(), text.getBoundsInParent().getCenterY(), 1);
+            assertTrue(text.getHeight() >= text.prefHeight(text.getWidth()), "text cut");
+            interact(sceneModel::dismissDialogs);
+        }
     }
 
     @Test

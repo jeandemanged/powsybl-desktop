@@ -8,6 +8,7 @@
 package com.powsybl.powsybldesktop.ui.window;
 
 import javafx.event.ActionEvent;
+import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBar;
@@ -21,6 +22,7 @@ import javafx.scene.layout.VBox;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -219,26 +221,66 @@ public class TabDialog<R> {
     }
 
     /**
-     * A dialog pane of the size its parent gives it, showing its content over its buttons: JavaFX's own resizes itself
+     * A dialog pane of the size its parent gives it, showing its content, after the theme's icon if any, over its buttons: JavaFX's own resizes itself
      * at each layout for the window it expects around it, without which it switches between its preferred and minimum
-     * heights. No header, graphic nor expandable content.
+     * heights. No header nor expandable content.
      */
     private static final class Pane extends DialogPane {
+
+        private static final double ICON_MARGIN = 14;
+
+        // a text wraps: its height depends on the width it gets
+        @Override
+        public Orientation getContentBias() {
+            return Orientation.HORIZONTAL;
+        }
+
+        // the theme's icon, for a confirmation or an error
+        private double iconWidth() {
+            return getGraphic() == null ? 0 : ICON_MARGIN + snapSizeX(getGraphic().prefWidth(-1));
+        }
+
+        private double iconHeight() {
+            return getGraphic() == null ? 0 : snapSizeY(getGraphic().prefHeight(-1)) + 2 * ICON_MARGIN;
+        }
+
+        private double buttonBarHeight(double width) {
+            return buttonBar().map(bar -> snapSizeY(bar.prefHeight(width))).orElse(0.0);
+        }
+
+        private Optional<Node> buttonBar() {
+            return getChildren().stream().filter(ButtonBar.class::isInstance).findFirst();
+        }
+
+        @Override
+        protected double computePrefWidth(double height) {
+            double content = getContent() == null ? 0 : snapSizeX(getContent().prefWidth(-1));
+            double buttons = buttonBar().map(bar -> snapSizeX(bar.prefWidth(-1))).orElse(0.0);
+            return snappedLeftInset() + Math.max(iconWidth() + content, buttons) + snappedRightInset();
+        }
+
+        @Override
+        protected double computePrefHeight(double width) {
+            double inner = (width < 0 ? prefWidth(-1) : width) - snappedLeftInset() - snappedRightInset();
+            double content = getContent() == null ? 0 : snapSizeY(getContent().prefHeight(inner - iconWidth()));
+            return snappedTopInset() + Math.max(iconHeight(), content) + buttonBarHeight(inner) + snappedBottomInset();
+        }
 
         @Override
         protected void layoutChildren() {
             double x = snappedLeftInset();
             double y = snappedTopInset();
             double width = getWidth() - x - snappedRightInset();
-            Node buttonBar = getChildren().stream().filter(ButtonBar.class::isInstance).findFirst().orElse(null);
-            double buttonBarHeight = buttonBar == null ? 0 : snapSizeY(buttonBar.prefHeight(width));
+            double buttonBarHeight = buttonBarHeight(width);
             double contentHeight = Math.max(0, getHeight() - y - snappedBottomInset() - buttonBarHeight);
+            if (getGraphic() != null) {
+                getGraphic().autosize();
+                getGraphic().relocate(x + ICON_MARGIN, y + snapPositionY((contentHeight - getGraphic().prefHeight(-1)) / 2));
+            }
             if (getContent() != null) {
-                getContent().resizeRelocate(x, y, width, contentHeight);
+                getContent().resizeRelocate(x + iconWidth(), y, width - iconWidth(), contentHeight);
             }
-            if (buttonBar != null) {
-                buttonBar.resizeRelocate(x, y + contentHeight, width, buttonBarHeight);
-            }
+            buttonBar().ifPresent(bar -> bar.resizeRelocate(x, y + contentHeight, width, buttonBarHeight));
         }
     }
 }

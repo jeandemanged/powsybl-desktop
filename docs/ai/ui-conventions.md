@@ -81,8 +81,8 @@ resources package. Tables, editors and detail views: [editing.md](editing.md); d
 - A form is a `final` class with a static `show(SceneModel sceneModel, ...)` returning the dialog shown, for its caller
   to add `onResult` (`…/ui/network/DropImportDialog.java`; `CreateDialog` for creations), or a `TabDialog` subclass when
   its test reaches its controls (`…/ui/form/ElementPickerDialog.java`).
-- Only the content and buttons of its `DialogPane` are shown: the title is the `TabDialog`'s, and there is no header,
-  graphic nor expandable content.
+- Only the content, the theme's icon (confirmations and errors) and the buttons of its `DialogPane` are shown: the title
+  is the `TabDialog`'s, and there is no header nor expandable content.
 - Inline forms inside a view (contingency list forms) are FXML sub-controllers swapped in by the parent controller
   (`ui/contingency/CriterionListFormController`, `DefaultContingencyListFormController`).
 

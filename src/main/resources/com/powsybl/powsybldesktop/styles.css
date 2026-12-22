@@ -716,3 +716,9 @@
 .tab-dialog > .dialog-pane {
     -fx-background-color: transparent;
 }
+
+/* A confirmation's or an error's text, centered on the theme's icon */
+.tab-dialog > .alert.dialog-pane > .content {
+    -fx-alignment: center-left;
+    -fx-padding: 14px;
+}
