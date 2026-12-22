@@ -201,6 +201,11 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
             assertEquals(HeaderDragType.DRAGGABLE, HeaderBar.getDragType(bar));
             assertTrue(newTab.localToScene(newTab.getLayoutBounds()).getMaxX() <= barEnd - 40, "no room left");
             assertNull(HeaderBar.getDragType(lookup("#tabLine").query()));
+            // the menu keeps its place, left of them
+            Node menu = lookup("#menuButton").query();
+            assertTrue(menu.localToScene(menu.getLayoutBounds()).getMinX() >= 0);
+            assertTrue(menu.localToScene(menu.getLayoutBounds()).getMaxX() <= lookup("#tabLine").query().localToScene(0, 0).getX());
+            assertTrue(menu.getLayoutBounds().getWidth() >= menu.prefWidth(-1));
             interact(() -> {
                 for (int j = 0; j < 8; j++) {
                     browser.newTab(window);
@@ -335,6 +340,7 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
         });
 
         assertNotSame(page, browser.activeTab().page());
+        assertEquals(1, lookup("#menuButton").queryAll().size());
         assertEquals(Page.SUBSTATIONS, shownPage());
         clickOn("#backwardButton");
         assertEquals(Page.NETWORKS, shownPage());

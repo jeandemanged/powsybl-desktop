@@ -445,6 +445,13 @@ public class WindowToolBarController extends AbstractDisposableController {
         }
     }
 
+    /**
+     * The application's menu, shown by the window left of its tabs.
+     */
+    Node menu() {
+        return menuButton;
+    }
+
     @Override
     public void dispose() {
         super.dispose();

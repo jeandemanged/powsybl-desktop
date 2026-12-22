@@ -8,7 +8,7 @@ This section describes the application's windows, tabs, toolbar and menu. The vi
 PowSyBl Desktop works like a web browser: a window holds tabs, and each tab shows one view, with its own history and its
 own network. A window has, from top to bottom:
 
-- its **tabs**;
+- the **☰** button, opening the [menu](#menu), and its **tabs**;
 - the **main toolbar**, giving access to every view and computation, for the tab shown;
 - the **view** of that tab. Most views have their own toolbar at their top.
 
@@ -78,19 +78,20 @@ From left to right:
 | **Tables**                                                   | Open an [equipment table](../views/equipment/tables/index.md).                                                 |
 | **Parameters**                                               | Open the [Parameters](../views/parameters/index.md) view; its small arrow opens it at a given tab.             |
 | **Diagnostics**                                              | Open the [Reports](../views/diagnostics/reports.md) or the [Logs](../views/diagnostics/logs.md). Like **Inputs**, the button opens the last one used, the Reports at first; its small arrow lists both. |
-| Speech bubble                                                | Show or hide the [notifications panel](#notifications).                                                        |
-| **☰**, at the right end                                      | Open the [menu](#menu).                                                                                        |
+| Speech bubble, at the right end                              | Show or hide the [notifications panel](#notifications).                                                        |
 
 ## Menu
 
-The **☰** button opens the application's menu:
+The **☰** button, left of the tabs, opens the application's menu:
 
-| Entry        | Items                                                                                              |
+| Entry        | What it does                                                                                              |
 |--------------|----------------------------------------------------------------------------------------------------|
-| **File**     | **Load Study…** and **Save Study…** load and save a [study](#studies), **Recent Studies** loads one of the last ten saved or loaded. **Exit** closes the application, with all its windows. With networks loaded, it first asks for confirmation, as their unsaved changes are lost. Turn this off with **Confirm before exiting** in the parameters' **User Interface** tab. |
+| **Load Study…**, **Save Study…** | Load and save a [study](#studies). |
+| **Recent Studies** | Loads one of the last ten studies saved or loaded. |
 | **Language** | **English** or **Français**. See [Language](#language).                                            |
 | **Theme**    | The look of the application, light or dark. See [Theme](#theme).                                  |
 | **Help**     | **User's Guide (PDF)** and **User's Guide (HTML)** open this guide with the system's PDF viewer or web browser, **Memory** shows the [memory used](#memory), **About** shows links to PowSyBl, the versions of the PowSyBl modules, of Java, of the JVM and of the OS, and the third-party licenses. |
+| **Exit** | Closes the application, with all its windows. With networks loaded, it first asks for confirmation, as their unsaved changes are lost. Turn this off with **Confirm before exiting** in the parameters' **User Interface** tab. |
 
 ## Navigation history
 
@@ -121,7 +122,7 @@ toolbar opens the notifications panel, which keeps all of them; **Clear all** em
 ## Studies
 
 A study saves the application's work in a single `.psbx` file, to resume it later or hand it to someone else:
-**File** > **Save Study…** writes it, **File** > **Load Study…** reads it back, in the **☰** menu.
+**☰** > **Save Study…** writes it, **☰** > **Load Study…** reads it back.
 
 Saving first asks what the study holds, in two groups of check boxes, each with **All** and **None** buttons:
 
@@ -146,8 +147,7 @@ Saving and loading can take a while for large networks: a progress bar shows eac
 used meanwhile. A notification tells the outcome. A network busy with another operation, such as a running load flow,
 can't be saved until it is over.
 
-The application remembers the last ten studies saved or loaded, from one start to the next. **File** > **Recent
-Studies** lists them, most recent first, to load one without choosing its file; the full path shows when hovering an
+The application remembers the last ten studies saved or loaded, from one start to the next. **☰** > **Recent Studies** lists them, most recent first, to load one without choosing its file; the full path shows when hovering an
 entry, and **Clear Recent Studies** empties the list. When no network is loaded, the [networks
 view](../views/network/networks.md) lists them as links too. A study whose file no longer exists is removed from the
 list when chosen. Loading a recent study asks for confirmation as **Load Study…** does.
@@ -169,5 +169,5 @@ choice is remembered for the next start.
 
 ## Memory
 
-**Help** > **Memory** shows how much memory the application uses, out of its maximum. In the packaged
+**☰** > **Help** > **Memory** shows how much memory the application uses, out of its maximum. In the packaged
 application, the maximum can be changed there; it applies at the next start. A larger network needs more memory.

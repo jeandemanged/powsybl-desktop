@@ -67,7 +67,7 @@ used, so tests of `core` start the toolkit with `Platform.startup`.
 | `ui/report` | Report viewer (`ReportsController`, `ReportNodeViewController`, `ReportNodeTreeCell`) |
 | `ui/logs`, `ui/memory`, `ui/about` | Logs, memory and About pages |
 | `ui/theme` | `AppTheme`: the AtlantaFX themes of the Theme menu, applied as the user agent stylesheet and persisted with the Java Preferences API |
-| `ui/study` | File > Save Study / Load Study / Recent Studies: `StudyCommands`, `SaveStudyDialog` |
+| `ui/study` | ☰ > Save Study / Load Study / Recent Studies: `StudyCommands`, `SaveStudyDialog` |
 
 `src/main/java-templates/…/util/PowsyblDesktopVersion.java` is filled in at build time by the
 `templating-maven-plugin` (declared in `pom.xml`, configured by `powsybl-parent`).
@@ -109,7 +109,7 @@ root's `styles.css` and logo), and the window title is `MainModel.APP_TITLE`.
 - `…/MainApplication.java#start`: applies the persisted language, creates the single `MainModel`, restores the
   parameters config file, shows `SplashScreen`, then starts the `Browser` on the primary stage.
 - `…/Browser.java` owns the windows and tabs, `…/Pages.java` the view of each page: see [windows.md](windows.md).
-- `…/WindowToolBarController.java` is each window's toolbar and ☰ menu; its **Run** actions are in `…/Computations.java`,
+- `…/WindowToolBarController.java` is each window's toolbar and its ☰ menu, shown left of the tabs; its **Run** actions are in `…/Computations.java`,
   saving and loading studies in `ui/study/StudyCommands`.
 - A language change reloads every window and tab, with the same `MainModel`
   (see [windows.md](windows.md#language-reload)).

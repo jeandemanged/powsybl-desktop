@@ -399,7 +399,7 @@ between runs, except in study files.
 
 ## Studies
 
-File > Save Study / Load Study write and read the app's state as one zip file, `.psbx`
+☰ > Save Study / Load Study write and read the app's state as one zip file, `.psbx`
 (`…/study/StudyArchive.java`, layout in its javadoc): a `manifest.json` (format version, app version, networks in order with the
 selected one, their contingency lists' and limit scalings' enabled flags and whether their sensitivity analysis
 result is DC, report count, `null` when reports are not saved), then one file per part, each written by an existing
@@ -434,7 +434,7 @@ listed explicitly in the packaging scripts since jdeps can't see it), so these s
 - `…/core/RecentStudies.java` (`MainModel.getRecentStudies()`) is the observable list of the last 10 studies saved or
   loaded successfully, most recent first, by normalized absolute path. Only the instance `MainApplication` creates
   (`RecentStudies.persisted()`) reads and writes the Java Preferences; `new MainModel()` gets an in-memory one, so that
-  tests neither show nor change the developer's list. File > Recent Studies (`WindowToolBarController`)
+  tests neither show nor change the developer's list. ☰ > Recent Studies (`WindowToolBarController`)
   and the links of the networks view's empty state (`NetworksController.updateRecentStudies`) call
   `StudyCommands.loadRecent`: the load flow above without the file chooser, a file that no longer exists being removed
   from the list with an error notification. The empty state pane is `pickOnBounds="false"` rather than mouse

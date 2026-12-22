@@ -36,6 +36,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.HeaderBar;
 import javafx.scene.layout.HeaderDragType;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
@@ -64,6 +65,8 @@ final class BrowserWindow extends AbstractDisposableController {
     private final BorderPane root = new BorderPane();
     // the selected tab's page
     private final StackPane pageHost = new StackPane();
+    // the application's menu, left of the tabs, always visible
+    private final StackPane menuHost = new StackPane();
     // of the selected tab
     private final ListenerManager tabListeners = new ListenerManager();
     private WindowToolBarController toolBar;
@@ -116,7 +119,8 @@ final class BrowserWindow extends AbstractDisposableController {
         newTab.getStyleClass().addAll("button-icon", "flat");
         newTab.setTooltip(newTabTooltip);
         newTab.setOnAction(_ -> browser.newTab(this));
-        HBox tabs = new HBox(tabLine, newTab);
+        menuHost.setMinWidth(Region.USE_PREF_SIZE);
+        HBox tabs = new HBox(menuHost, tabLine, newTab);
         tabs.getStyleClass().add("browser-tabs");
         // it covers the title bar, whose background moves the window: so does what is left around the tabs, never nothing
         // (its padding, see styles.css)
@@ -139,6 +143,7 @@ final class BrowserWindow extends AbstractDisposableController {
             throw new UncheckedIOException(e);
         }
         ((BorderPane) root.getCenter()).setTop(view);
+        menuHost.getChildren().setAll(toolBar.menu());
         newTabTooltip.setText(Messages.get("browser.tab.new"));
     }
 

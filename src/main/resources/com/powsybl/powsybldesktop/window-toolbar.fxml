@@ -13,6 +13,34 @@
 <?import org.kordamp.ikonli.javafx.*?>
 
 <ToolBar xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1">
+    <!-- the application's menu, left of the tabs -->
+    <fx:define>
+        <MenuButton fx:id="menuButton" minWidth="-Infinity" mnemonicParsing="false" styleClass="button-icon, flat, no-arrow">
+            <graphic>
+                <FontIcon iconLiteral="mdi2m-menu" iconSize="16" />
+            </graphic>
+            <tooltip>
+                <Tooltip text="%browser.menu.tooltip" />
+            </tooltip>
+            <items>
+                <MenuItem mnemonicParsing="false" onAction="#onLoadStudy" text="%main.menu.file.loadStudy" />
+                <Menu fx:id="recentStudiesMenu" mnemonicParsing="false" text="%main.menu.file.recentStudies" />
+                <MenuItem mnemonicParsing="false" onAction="#onSaveStudy" text="%main.menu.file.saveStudy" />
+                <SeparatorMenuItem mnemonicParsing="false" />
+                <Menu fx:id="languageMenu" mnemonicParsing="false" text="%main.menu.language" />
+                <Menu fx:id="themeMenu" mnemonicParsing="false" text="%main.menu.theme" />
+                <Menu fx:id="helpMenu" mnemonicParsing="false" text="%main.menu.help">
+                    <items>
+                        <MenuItem fx:id="userGuidePdfItem" mnemonicParsing="false" onAction="#onUserGuidePdf" text="%main.menu.help.userGuidePdf" />
+                        <MenuItem fx:id="userGuideHtmlItem" mnemonicParsing="false" onAction="#onUserGuideHtml" text="%main.menu.help.userGuideHtml" />
+                        <SeparatorMenuItem mnemonicParsing="false" />
+                    </items>
+                </Menu>
+                <SeparatorMenuItem mnemonicParsing="false" />
+                <MenuItem mnemonicParsing="false" onAction="#onExit" text="%main.menu.file.exit" />
+            </items>
+        </MenuButton>
+    </fx:define>
     <items>
         <Button fx:id="backwardButton" mnemonicParsing="false" onAction="#onNavigateBackward">
             <graphic>
@@ -95,30 +123,5 @@
                 <Tooltip text="%desktop.common.notifications" />
             </tooltip>
         </ToggleButton>
-        <MenuButton fx:id="menuButton" mnemonicParsing="false">
-            <graphic>
-                <FontIcon iconLiteral="mdi2m-menu" iconSize="16" />
-            </graphic>
-            <tooltip>
-                <Tooltip text="%browser.menu.tooltip" />
-            </tooltip>
-            <items>
-                <MenuItem mnemonicParsing="false" onAction="#onLoadStudy" text="%main.menu.file.loadStudy" />
-                <Menu fx:id="recentStudiesMenu" mnemonicParsing="false" text="%main.menu.file.recentStudies" />
-                <MenuItem mnemonicParsing="false" onAction="#onSaveStudy" text="%main.menu.file.saveStudy" />
-                <SeparatorMenuItem mnemonicParsing="false" />
-                <Menu fx:id="languageMenu" mnemonicParsing="false" text="%main.menu.language" />
-                <Menu fx:id="themeMenu" mnemonicParsing="false" text="%main.menu.theme" />
-                <Menu fx:id="helpMenu" mnemonicParsing="false" text="%main.menu.help">
-                    <items>
-                        <MenuItem fx:id="userGuidePdfItem" mnemonicParsing="false" onAction="#onUserGuidePdf" text="%main.menu.help.userGuidePdf" />
-                        <MenuItem fx:id="userGuideHtmlItem" mnemonicParsing="false" onAction="#onUserGuideHtml" text="%main.menu.help.userGuideHtml" />
-                        <SeparatorMenuItem mnemonicParsing="false" />
-                    </items>
-                </Menu>
-                <SeparatorMenuItem mnemonicParsing="false" />
-                <MenuItem mnemonicParsing="false" onAction="#onExit" text="%main.menu.file.exit" />
-            </items>
-        </MenuButton>
     </items>
 </ToolBar>
