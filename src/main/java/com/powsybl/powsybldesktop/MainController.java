@@ -50,51 +50,14 @@ import com.powsybl.powsybldesktop.sensitivity.SensitivityAnalysisRun;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityFactorMatrix;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityResultRows;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
-import com.powsybl.powsybldesktop.ui.DisposableController;
-import com.powsybl.powsybldesktop.ui.contingency.ContingenciesController;
 import com.powsybl.powsybldesktop.ui.controls.FullRowMenuItems;
-import com.powsybl.powsybldesktop.ui.limitscaling.LimitScalingsController;
-import com.powsybl.powsybldesktop.ui.logs.LogsViewController;
-import com.powsybl.powsybldesktop.ui.map.MapController;
 import com.powsybl.powsybldesktop.ui.memory.MemoryController;
-import com.powsybl.powsybldesktop.ui.network.NetworksController;
-import com.powsybl.powsybldesktop.ui.network.SubstationsController;
-import com.powsybl.powsybldesktop.ui.network.tables.AreasController;
-import com.powsybl.powsybldesktop.ui.network.tables.BatteriesController;
-import com.powsybl.powsybldesktop.ui.network.tables.BoundaryLinesController;
-import com.powsybl.powsybldesktop.ui.network.tables.BusbarSectionsController;
-import com.powsybl.powsybldesktop.ui.network.tables.BusesBusBreakerViewController;
-import com.powsybl.powsybldesktop.ui.network.tables.BusesBusViewController;
-import com.powsybl.powsybldesktop.ui.network.tables.ComponentsController;
-import com.powsybl.powsybldesktop.ui.network.tables.GeneratorsController;
-import com.powsybl.powsybldesktop.ui.network.tables.GroundsController;
-import com.powsybl.powsybldesktop.ui.network.tables.HvdcLinesController;
-import com.powsybl.powsybldesktop.ui.network.tables.LccConverterStationsController;
-import com.powsybl.powsybldesktop.ui.network.tables.LinesController;
-import com.powsybl.powsybldesktop.ui.network.tables.LoadsController;
-import com.powsybl.powsybldesktop.ui.network.tables.OverloadManagementSystemsController;
-import com.powsybl.powsybldesktop.ui.network.tables.RaoResultsController;
-import com.powsybl.powsybldesktop.ui.network.tables.SecurityAnalysisResultsController;
-import com.powsybl.powsybldesktop.ui.network.tables.SensitivityAnalysisResultsController;
-import com.powsybl.powsybldesktop.ui.network.tables.ShuntCompensatorsController;
-import com.powsybl.powsybldesktop.ui.network.tables.StaticVarCompensatorsController;
-import com.powsybl.powsybldesktop.ui.network.tables.SubstationsTableController;
-import com.powsybl.powsybldesktop.ui.network.tables.TieLinesController;
-import com.powsybl.powsybldesktop.ui.network.tables.TransformersController;
-import com.powsybl.powsybldesktop.ui.network.tables.ViolationsController;
-import com.powsybl.powsybldesktop.ui.network.tables.VoltageAngleLimitsController;
-import com.powsybl.powsybldesktop.ui.network.tables.VoltageLevelsController;
-import com.powsybl.powsybldesktop.ui.network.tables.VscConverterStationsController;
 import com.powsybl.powsybldesktop.ui.notification.NotificationOverlay;
 import com.powsybl.powsybldesktop.ui.notification.NotificationsController;
 import com.powsybl.powsybldesktop.ui.parameters.ParametersController;
-import com.powsybl.powsybldesktop.ui.rao.CracController;
-import com.powsybl.powsybldesktop.ui.report.ReportsController;
-import com.powsybl.powsybldesktop.ui.sensitivity.SensitivityFactorsController;
 import com.powsybl.powsybldesktop.ui.study.StudyCommands;
 import com.powsybl.powsybldesktop.ui.theme.AppTheme;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
-import com.powsybl.powsybldesktop.ui.window.SceneView;
 import com.powsybl.powsybldesktop.ui.window.SeparateWindows;
 import com.powsybl.powsybldesktop.utils.LanguagePreferences;
 import com.powsybl.powsybldesktop.utils.Messages;
@@ -140,7 +103,6 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
 import javafx.stage.Window;
-import javafx.util.Pair;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -151,13 +113,11 @@ import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -169,9 +129,6 @@ import java.util.function.Function;
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
 public class MainController extends AbstractDisposableController {
-    private static final Set<NavigationType> NETWORK_OBJECT_TABLES = EnumSet.of(NavigationType.NETWORK_TABLE_GROUNDS,
-            NavigationType.NETWORK_TABLE_AREAS, NavigationType.NETWORK_TABLE_OVERLOAD_MANAGEMENT_SYSTEMS, NavigationType.NETWORK_TABLE_VOLTAGE_ANGLE_LIMITS);
-
     private static final Logger LOGGER = LoggerFactory.getLogger(MainController.class);
 
     @FXML
@@ -208,11 +165,6 @@ public class MainController extends AbstractDisposableController {
     private static final String LOGS_WINDOW = "logs";
     private static final String REPORTS_WINDOW = "reports";
     private static final String PARAMETERS_WINDOW = "parameters";
-    private static final String MAP_FXML = "ui/map/map-view.fxml";
-    private static final String CONTINGENCIES_FXML = "ui/contingency/contingencies-view.fxml";
-    private static final String LIMIT_SCALINGS_FXML = "ui/limitscaling/limit-scalings-view.fxml";
-    private static final String SENSITIVITY_FACTORS_FXML = "ui/sensitivity/sensitivity-factors-view.fxml";
-    private static final String CRAC_FXML = "ui/rao/crac-view.fxml";
 
     private final MainModel mainModel;
     private final SeparateWindows separateWindows;
@@ -221,7 +173,7 @@ public class MainController extends AbstractDisposableController {
     private Network implicitlySelectedRoot;
     private final SceneModel sceneModel;
 
-    private DisposableController currentController;
+    private Pages.LoadedPage currentPage;
 
     private Parent notificationsView;
 
@@ -410,7 +362,7 @@ public class MainController extends AbstractDisposableController {
     }
 
     private void disposeShell() {
-        disposeCurrentController();
+        disposeCurrentPage();
         if (notificationsController != null) {
             notificationsController.dispose();
         }
@@ -984,51 +936,19 @@ public class MainController extends AbstractDisposableController {
         }
     }
 
-    private <T extends DisposableController> Pair<Parent, T> loadView(String fxml) {
-        FXMLLoader loader = new FXMLLoader(getClass().getResource(fxml), Messages.bundle());
-        try {
-            Parent view = loader.load();
-            T controller = loader.getController();
-            return new Pair<>(view, controller);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
-    // Swaps the border pane's center to fxml's view/controller only when it isn't already showing, so repeated
-    // navigation events for the same NavigationType (e.g. selecting a different row) don't reload the view.
-    private <T extends DisposableController> T ensureController(Class<T> controllerClass, String fxml, Consumer<T> setup) {
-        return ensureController(controllerClass, fxml, setup, _ -> { });
-    }
-
-    // decorate: called with a newly loaded view's root, e.g. to add an open in new window button
-    private <T extends DisposableController> T ensureController(Class<T> controllerClass, String fxml, Consumer<T> setup, Consumer<Parent> decorate) {
-        if (!controllerClass.isInstance(currentController)) {
-            disposeCurrentController();
-            Pair<Parent, T> viewAndController = loadView(fxml);
-            T controller = viewAndController.getValue();
-            currentController = controller;
-            setup.accept(controller);
-            decorate.accept(viewAndController.getKey());
-            borderPane.setCenter(viewAndController.getKey());
-        }
-        return controllerClass.cast(currentController);
-    }
-
-    // a view that can also be opened in a separate window, on the selected network - in a single one, since it shows the
-    // whole network
-    private <T extends SceneView> T ensureSceneView(Class<T> controllerClass, String fxml, NavigationType type) {
-        return ensureController(controllerClass, fxml, c -> c.setSceneModel(sceneModel),
-                root -> separateWindows.addOpenButton(root, () -> detachSceneView(fxml, type)));
-    }
-
-    private void detachSceneView(String fxml, NavigationType type) {
-        Function<SceneModel, SeparateWindows.View> viewFactory = scene -> SeparateWindows.<SceneView>load(fxml, c -> c.setSceneModel(scene));
+    private void detachSceneView(NavigationType type) {
         if (type == NavigationType.MAP) {
-            separateWindows.openFollowingSelection(type.name(), () -> viewTitle(type), viewFactory);
+            separateWindows.openFollowingSelection(type.name(), () -> viewTitle(type), pageFactory(type));
         } else {
-            separateWindows.open(type.name(), () -> viewTitle(type), viewFactory);
+            separateWindows.open(type.name(), () -> viewTitle(type), pageFactory(type));
         }
+    }
+
+    private static Function<SceneModel, SeparateWindows.View> pageFactory(NavigationType type) {
+        return scene -> {
+            Pages.LoadedPage page = Pages.load(type, scene);
+            return new SeparateWindows.View(page.root(), page.controller());
+        };
     }
 
     private String viewTitle(NavigationType type) {
@@ -1086,16 +1006,16 @@ public class MainController extends AbstractDisposableController {
         // also on showing: windows' names and tabs change without changing the list
         windowsMenu.setOnShowing(_ -> updateWindowsMenu());
         updateWindowsMenu();
-        separateWindows.addDragToOpen(mapButton, NavigationType.MAP.name(), () -> detachSceneView(MAP_FXML, NavigationType.MAP));
+        separateWindows.addDragToOpen(mapButton, NavigationType.MAP.name(), () -> detachSceneView(NavigationType.MAP));
         initLastUsedViewButton(inputsButton, List.of(
                 new MenuView(NavigationType.CONTINGENCIES, "main.toolbar.contingencies", "mdi2f-flash-off", NavigationType.CONTINGENCIES.name(),
-                        this::onContingencies, () -> detachSceneView(CONTINGENCIES_FXML, NavigationType.CONTINGENCIES)),
+                        this::onContingencies, () -> detachSceneView(NavigationType.CONTINGENCIES)),
                 new MenuView(NavigationType.LIMIT_SCALINGS, "main.toolbar.limitScalings", "mdi2t-tune-vertical", NavigationType.LIMIT_SCALINGS.name(),
-                        this::onLimitScalings, () -> detachSceneView(LIMIT_SCALINGS_FXML, NavigationType.LIMIT_SCALINGS)),
+                        this::onLimitScalings, () -> detachSceneView(NavigationType.LIMIT_SCALINGS)),
                 new MenuView(NavigationType.SENSITIVITY_FACTORS, "main.toolbar.sensitivityFactors", "mdi2m-matrix", NavigationType.SENSITIVITY_FACTORS.name(),
-                        this::onSensitivityFactors, () -> detachSceneView(SENSITIVITY_FACTORS_FXML, NavigationType.SENSITIVITY_FACTORS)),
+                        this::onSensitivityFactors, () -> detachSceneView(NavigationType.SENSITIVITY_FACTORS)),
                 new MenuView(NavigationType.CRAC, "main.toolbar.crac", "mdi2s-shield-alert-outline", NavigationType.CRAC.name(),
-                        this::onCrac, () -> detachSceneView(CRAC_FXML, NavigationType.CRAC))));
+                        this::onCrac, () -> detachSceneView(NavigationType.CRAC))));
         separateWindows.addDragToOpen(parametersButton, PARAMETERS_WINDOW, this::detachParameters);
         initParametersMenu();
         initLastUsedViewButton(diagnosticsButton, List.of(
@@ -1276,189 +1196,23 @@ public class MainController extends AbstractDisposableController {
                     && previous != null && previous != target && previous.getNetwork() == target;
             implicitlySelectedRoot = implicitRoot ? target : null;
         }
-        if (newValue.navigationType() == NavigationType.LOGS) {
-            ensureController(LogsViewController.class, "ui/logs/logs-view.fxml", c -> c.setModels(mainModel.getLogsModel(), mainModel.getParametersModel()),
-                    root -> separateWindows.addOpenButton(root, this::detachLogs));
-        } else if (newValue.navigationType() == NavigationType.NETWORKS) {
-            NetworksController controller = ensureController(NetworksController.class, "ui/network/networks-view.fxml", c -> c.setSceneModel(sceneModel));
-            if (newValue.state() instanceof NetworkNavigationState state) {
-                controller.navigateTo(state.getSelectedNetwork());
-            } else if (newValue.state() == null) {
-                controller.navigateTo(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.SUBSTATIONS) {
-            SubstationsController controller = ensureController(SubstationsController.class, "ui/network/substations-view.fxml", c -> c.setSceneModel(sceneModel));
-            if (newValue.state() instanceof ContainerNavigationState state) {
-                controller.navigateTo(state.getContainer(), state.getTab(), state.getEquipment());
-            } else if (newValue.state() == null) {
-                controller.navigateTo(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.MAP) {
-            ensureSceneView(MapController.class, MAP_FXML, NavigationType.MAP);
-        } else if (newValue.navigationType() == NavigationType.CONTINGENCIES) {
-            ensureSceneView(ContingenciesController.class, CONTINGENCIES_FXML, NavigationType.CONTINGENCIES);
-        } else if (newValue.navigationType() == NavigationType.LIMIT_SCALINGS) {
-            ensureSceneView(LimitScalingsController.class, LIMIT_SCALINGS_FXML, NavigationType.LIMIT_SCALINGS);
-        } else if (newValue.navigationType() == NavigationType.SENSITIVITY_FACTORS) {
-            ensureSceneView(SensitivityFactorsController.class, SENSITIVITY_FACTORS_FXML, NavigationType.SENSITIVITY_FACTORS);
-        } else if (newValue.navigationType() == NavigationType.CRAC) {
-            ensureSceneView(CracController.class, CRAC_FXML, NavigationType.CRAC);
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_SUBSTATIONS) {
-            SubstationsTableController controller = ensureSceneView(SubstationsTableController.class,
-                    "ui/network/tables/substations-view.fxml", NavigationType.NETWORK_TABLE_SUBSTATIONS);
-            if (newValue.state() instanceof SubstationNavigationState state) {
-                controller.goToSubstation(state.getSubstation());
-            } else if (newValue.state() == null) {
-                controller.goToSubstation(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_VOLTAGE_LEVELS) {
-            VoltageLevelsController controller = ensureSceneView(VoltageLevelsController.class,
-                    "ui/network/tables/voltage-levels-view.fxml", NavigationType.NETWORK_TABLE_VOLTAGE_LEVELS);
-            if (newValue.state() instanceof VoltageLevelNavigationState state) {
-                controller.goToVoltageLevel(state.getVoltageLevel());
-            } else if (newValue.state() == null) {
-                controller.goToVoltageLevel(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_BUSBAR_SECTIONS) {
-            BusbarSectionsController controller = ensureSceneView(BusbarSectionsController.class,
-                    "ui/network/tables/busbar-sections-view.fxml", NavigationType.NETWORK_TABLE_BUSBAR_SECTIONS);
-            if (newValue.state() instanceof BusbarSectionNavigationState state) {
-                controller.goToBusbarSection(state.getBusbarSection());
-            } else if (newValue.state() == null) {
-                controller.goToBusbarSection(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_BUSES_BUS_VIEW) {
-            BusesBusViewController controller = ensureSceneView(BusesBusViewController.class,
-                    "ui/network/tables/buses-bus-view.fxml", NavigationType.NETWORK_TABLE_BUSES_BUS_VIEW);
-            if (newValue.state() instanceof BusNavigationState state) {
-                controller.goToBus(state.getBus());
-            } else if (newValue.state() == null) {
-                controller.goToBus(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_BUSES_BUS_BREAKER_VIEW) {
-            BusesBusBreakerViewController controller = ensureSceneView(BusesBusBreakerViewController.class,
-                    "ui/network/tables/buses-bus-breaker-view.fxml", NavigationType.NETWORK_TABLE_BUSES_BUS_BREAKER_VIEW);
-            if (newValue.state() instanceof BusNavigationState state) {
-                controller.goToBus(state.getBus());
-            } else if (newValue.state() == null) {
-                controller.goToBus(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_GENERATORS) {
-            GeneratorsController controller = ensureSceneView(GeneratorsController.class,
-                    "ui/network/tables/generators-view.fxml", NavigationType.NETWORK_TABLE_GENERATORS);
-            if (newValue.state() instanceof GeneratorNavigationState state) {
-                controller.goToGenerator(state.getGenerator());
-            } else if (newValue.state() == null) {
-                controller.goToGenerator(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_BATTERIES) {
-            BatteriesController controller = ensureSceneView(BatteriesController.class,
-                    "ui/network/tables/batteries-view.fxml", NavigationType.NETWORK_TABLE_BATTERIES);
-            if (newValue.state() instanceof BatteryNavigationState state) {
-                controller.goToBattery(state.getBattery());
-            } else if (newValue.state() == null) {
-                controller.goToBattery(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_SHUNT_COMPENSATORS) {
-            ShuntCompensatorsController controller = ensureSceneView(ShuntCompensatorsController.class,
-                    "ui/network/tables/shunt-compensators-view.fxml", NavigationType.NETWORK_TABLE_SHUNT_COMPENSATORS);
-            if (newValue.state() instanceof ShuntCompensatorNavigationState state) {
-                controller.goToShuntCompensator(state.getShuntCompensator());
-            } else if (newValue.state() == null) {
-                controller.goToShuntCompensator(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_STATIC_VAR_COMPENSATORS) {
-            StaticVarCompensatorsController controller = ensureSceneView(StaticVarCompensatorsController.class,
-                    "ui/network/tables/static-var-compensators-view.fxml", NavigationType.NETWORK_TABLE_STATIC_VAR_COMPENSATORS);
-            if (newValue.state() instanceof StaticVarCompensatorNavigationState state) {
-                controller.goToStaticVarCompensator(state.getStaticVarCompensator());
-            } else if (newValue.state() == null) {
-                controller.goToStaticVarCompensator(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_VSC_CONVERTER_STATIONS) {
-            VscConverterStationsController controller = ensureSceneView(VscConverterStationsController.class,
-                    "ui/network/tables/vsc-converter-stations-view.fxml", NavigationType.NETWORK_TABLE_VSC_CONVERTER_STATIONS);
-            if (newValue.state() instanceof VscConverterStationNavigationState state) {
-                controller.goToVscConverterStation(state.getVscConverterStation());
-            } else if (newValue.state() == null) {
-                controller.goToVscConverterStation(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_LCC_CONVERTER_STATIONS) {
-            LccConverterStationsController controller = ensureSceneView(LccConverterStationsController.class,
-                    "ui/network/tables/lcc-converter-stations-view.fxml", NavigationType.NETWORK_TABLE_LCC_CONVERTER_STATIONS);
-            if (newValue.state() instanceof LccConverterStationNavigationState state) {
-                controller.goToLccConverterStation(state.getLccConverterStation());
-            } else if (newValue.state() == null) {
-                controller.goToLccConverterStation(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_LOADS) {
-            LoadsController controller = ensureSceneView(LoadsController.class, "ui/network/tables/loads-view.fxml", NavigationType.NETWORK_TABLE_LOADS);
-            if (newValue.state() instanceof LoadNavigationState state) {
-                controller.goToLoad(state.getLoad());
-            } else if (newValue.state() == null) {
-                controller.goToLoad(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_LINES) {
-            LinesController controller = ensureSceneView(LinesController.class, "ui/network/tables/lines-view.fxml", NavigationType.NETWORK_TABLE_LINES);
-            if (newValue.state() instanceof LineNavigationState state) {
-                controller.goToLine(state.getLine());
-            } else if (newValue.state() == null) {
-                controller.goToLine(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_TRANSFORMERS) {
-            TransformersController controller = ensureSceneView(TransformersController.class,
-                    "ui/network/tables/transformers-view.fxml", NavigationType.NETWORK_TABLE_TRANSFORMERS);
-            if (newValue.state() instanceof TransformerNavigationState state) {
-                controller.goToTransformer(state.getTransformer());
-            } else if (newValue.state() == null) {
-                controller.goToTransformer(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_TIE_LINES) {
-            TieLinesController controller = ensureSceneView(TieLinesController.class, "ui/network/tables/tie-lines-view.fxml", NavigationType.NETWORK_TABLE_TIE_LINES);
-            if (newValue.state() instanceof TieLineNavigationState state) {
-                controller.goToTieLine(state.getTieLine());
-            } else if (newValue.state() == null) {
-                controller.goToTieLine(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_BOUNDARY_LINES) {
-            BoundaryLinesController controller = ensureSceneView(BoundaryLinesController.class,
-                    "ui/network/tables/boundary-lines-view.fxml", NavigationType.NETWORK_TABLE_BOUNDARY_LINES);
-            if (newValue.state() instanceof BoundaryLineNavigationState state) {
-                controller.goToBoundaryLine(state.getBoundaryLine());
-            } else if (newValue.state() == null) {
-                controller.goToBoundaryLine(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_HVDC_LINES) {
-            HvdcLinesController controller = ensureSceneView(HvdcLinesController.class, "ui/network/tables/hvdc-lines-view.fxml", NavigationType.NETWORK_TABLE_HVDC_LINES);
-            if (newValue.state() instanceof HvdcLineNavigationState state) {
-                controller.goToHvdcLine(state.getHvdcLine());
-            } else if (newValue.state() == null) {
-                controller.goToHvdcLine(null);
-            }
-        } else if (NETWORK_OBJECT_TABLES.contains(newValue.navigationType())) {
-            onNetworkObjectTableEvent(newValue);
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_COMPONENTS) {
-            ensureSceneView(ComponentsController.class, "ui/network/tables/components-view.fxml", NavigationType.NETWORK_TABLE_COMPONENTS);
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_SECURITY_ANALYSIS_RESULTS) {
-            ensureSceneView(SecurityAnalysisResultsController.class,
-                    "ui/network/tables/security-analysis-results-view.fxml", NavigationType.NETWORK_TABLE_SECURITY_ANALYSIS_RESULTS);
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_SENSITIVITY_ANALYSIS_RESULTS) {
-            ensureSceneView(SensitivityAnalysisResultsController.class,
-                    "ui/network/tables/sensitivity-analysis-results-view.fxml", NavigationType.NETWORK_TABLE_SENSITIVITY_ANALYSIS_RESULTS);
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_RAO_RESULTS) {
-            ensureSceneView(RaoResultsController.class, "ui/network/tables/rao-results-view.fxml", NavigationType.NETWORK_TABLE_RAO_RESULTS);
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_VIOLATIONS) {
-            ensureSceneView(ViolationsController.class,
-                    "ui/network/tables/violations-view.fxml", NavigationType.NETWORK_TABLE_VIOLATIONS);
-        } else if (newValue.navigationType() == NavigationType.PARAMETERS) {
-            ensureController(ParametersController.class, "ui/parameters/parameters-view.fxml", c -> c.setMainModel(mainModel),
-                    root -> separateWindows.addOpenButton(root, this::detachParameters));
-        } else if (newValue.navigationType() == NavigationType.REPORTS) {
-            ReportsController controller = ensureController(ReportsController.class, "ui/report/reports-view.fxml", c -> c.setSceneModel(sceneModel),
-                    root -> separateWindows.addOpenButton(root, this::detachReports));
-            if (newValue.state() instanceof ReportNavigationState state) {
-                controller.selectReport(state.getReportNode());
-            }
+        if (currentPage == null || currentPage.type() != newValue.navigationType()) {
+            disposeCurrentPage();
+            currentPage = Pages.load(newValue.navigationType(), sceneModel);
+            addOpenButton(currentPage);
+            borderPane.setCenter(currentPage.root());
+        }
+        currentPage.show(newValue.state());
+    }
+
+    // networks and substations views have none, or their own
+    private void addOpenButton(Pages.LoadedPage page) {
+        switch (page.type()) {
+            case NETWORKS, SUBSTATIONS -> { }
+            case LOGS -> separateWindows.addOpenButton(page.root(), this::detachLogs);
+            case REPORTS -> separateWindows.addOpenButton(page.root(), this::detachReports);
+            case PARAMETERS -> separateWindows.addOpenButton(page.root(), this::detachParameters);
+            default -> separateWindows.addOpenButton(page.root(), () -> detachSceneView(page.type()));
         }
     }
 
@@ -1488,9 +1242,9 @@ public class MainController extends AbstractDisposableController {
         return notificationOverlay;
     }
 
-    private void disposeCurrentController() {
-        if (Objects.nonNull(currentController)) {
-            currentController.dispose();
+    private void disposeCurrentPage() {
+        if (currentPage != null) {
+            currentPage.controller().dispose();
         }
     }
 
@@ -1544,7 +1298,7 @@ public class MainController extends AbstractDisposableController {
         Label label = FullRowMenuItems.label(item);
         item.setOnAction(_ -> {
             onParameters();
-            if (currentController instanceof ParametersController parameters) {
+            if (currentPage.controller() instanceof ParametersController parameters) {
                 parameters.selectTab(index);
             }
         });
@@ -1597,21 +1351,20 @@ public class MainController extends AbstractDisposableController {
     }
 
     private void detachParameters() {
-        separateWindows.openSingleInstance(PARAMETERS_WINDOW, () -> Messages.get("desktop.common.parameters"), _ -> {
-            SeparateWindows.View view = SeparateWindows.<ParametersController>load("ui/parameters/parameters-view.fxml", c -> c.setMainModel(mainModel));
+        separateWindows.openSingleInstance(PARAMETERS_WINDOW, () -> Messages.get("desktop.common.parameters"), scene -> {
+            SeparateWindows.View view = pageFactory(NavigationType.PARAMETERS).apply(scene);
             return new SeparateWindows.View(view.root(), view.controller(), 1000, 700);
         });
     }
 
     private void detachLogs() {
         separateWindows.openSingleInstance(LOGS_WINDOW, () -> NavigationEvent.create(NavigationType.LOGS).describe(),
-                _ -> SeparateWindows.<LogsViewController>load("ui/logs/logs-view.fxml",
-                        c -> c.setModels(mainModel.getLogsModel(), mainModel.getParametersModel())));
+                pageFactory(NavigationType.LOGS));
     }
 
     private void detachReports() {
         separateWindows.openSingleInstance(REPORTS_WINDOW, () -> NavigationEvent.create(NavigationType.REPORTS).describe(),
-                scene -> SeparateWindows.<ReportsController>load("ui/report/reports-view.fxml", c -> c.setSceneModel(scene)));
+                pageFactory(NavigationType.REPORTS));
     }
 
     public void onLogs() {
@@ -1689,32 +1442,6 @@ public class MainController extends AbstractDisposableController {
 
     public void onHvdcLines() {
         mainModel.getNavigationHistory().navigate(NavigationEvent.create(NavigationType.NETWORK_TABLE_HVDC_LINES, HvdcLineNavigationState.createNoHvdcLine(mainModel.getNetwork())));
-    }
-
-    // kept out of onNavigationEvent, whose length checkstyle limits
-    private void onNetworkObjectTableEvent(NavigationEvent newValue) {
-        if (newValue.navigationType() == NavigationType.NETWORK_TABLE_GROUNDS) {
-            GroundsController controller = ensureSceneView(GroundsController.class, "ui/network/tables/grounds-view.fxml", NavigationType.NETWORK_TABLE_GROUNDS);
-            if (newValue.state() instanceof GroundNavigationState state) {
-                controller.goToGround(state.getGround());
-            } else if (newValue.state() == null) {
-                controller.goToGround(null);
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_AREAS) {
-            AreasController controller = ensureSceneView(AreasController.class, "ui/network/tables/areas-view.fxml", NavigationType.NETWORK_TABLE_AREAS);
-            if (newValue.state() instanceof AreaNavigationState state) {
-                controller.goToArea(state.getArea());
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_OVERLOAD_MANAGEMENT_SYSTEMS) {
-            OverloadManagementSystemsController controller = ensureSceneView(OverloadManagementSystemsController.class,
-                    "ui/network/tables/overload-management-systems-view.fxml", NavigationType.NETWORK_TABLE_OVERLOAD_MANAGEMENT_SYSTEMS);
-            if (newValue.state() instanceof OverloadManagementSystemNavigationState state) {
-                controller.goToOverloadManagementSystem(state.getOverloadManagementSystem());
-            }
-        } else if (newValue.navigationType() == NavigationType.NETWORK_TABLE_VOLTAGE_ANGLE_LIMITS) {
-            ensureSceneView(VoltageAngleLimitsController.class, "ui/network/tables/voltage-angle-limits-view.fxml",
-                    NavigationType.NETWORK_TABLE_VOLTAGE_ANGLE_LIMITS);
-        }
     }
 
     public void onGrounds() {
