@@ -13,8 +13,6 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Load;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.Page;
-import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
@@ -82,7 +80,7 @@ public class LoadsController extends AbstractEquipmentTableController<Load> {
         TableColumnSupport.configureContainerColumn(voltageLevelColumn,
                 load -> Optional.of(load.getTerminal().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         TableColumnSupport.configureConnectedColumn(connectedColumn, Load::getTerminal, terminal -> mainModel.setUpdate(terminal.getVoltageLevel()));
         TableColumnSupport.configureComponentColumn(connectedComponentColumn,
                 load -> load.getTerminal().getBusView().getBus(), Bus::getConnectedComponent);
@@ -158,11 +156,6 @@ public class LoadsController extends AbstractEquipmentTableController<Load> {
 
     public void goToLoad(Load load) {
         goToItem(load);
-    }
-
-    @Override
-    Route ownRoute(Load load) {
-        return sceneModel.routes().table(Page.NETWORK_TABLE_LOADS, load);
     }
 
     @Override

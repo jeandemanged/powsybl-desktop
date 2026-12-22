@@ -73,7 +73,7 @@ public class SwitchesController extends AbstractDisposableController implements 
         TableColumnSupport.onEditApplied(switchesTableView, aSwitch -> mainModel.setUpdate(aSwitch.getVoltageLevel()));
 
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         kindColumn.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue().getKind()));
         TableColumnSupport.configureEditableBooleanColumn(openColumn, Switch::isOpen, Switch::setOpen);
         // retain status only means anything in a node/breaker voltage level (see Switch::setRetained) -

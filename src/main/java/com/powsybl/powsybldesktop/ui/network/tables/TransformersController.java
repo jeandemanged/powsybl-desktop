@@ -20,8 +20,6 @@ import com.powsybl.iidm.network.ThreeWindingsTransformer;
 import com.powsybl.iidm.network.TwoWindingsTransformer;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.Page;
-import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
@@ -157,7 +155,7 @@ public class TransformersController extends AbstractEquipmentTableController<Ide
 
         TableColumnSupport.configureContainerColumn(substationColumn, TransformersController::substationOf, this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
 
         TableColumnSupport.configureMultiSidedContainerColumn(voltageLevelColumn,
                 transformer -> terminalsOf(transformer).stream().<Container<?>>map(Terminal::getVoltageLevel).toList(), this::containerCell);
@@ -491,11 +489,6 @@ public class TransformersController extends AbstractEquipmentTableController<Ide
 
     public void goToTransformer(Identifiable<?> transformer) {
         goToItem(transformer);
-    }
-
-    @Override
-    Route ownRoute(Identifiable<?> transformer) {
-        return sceneModel.routes().table(Page.NETWORK_TABLE_TRANSFORMERS, transformer);
     }
 
     @Override

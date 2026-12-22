@@ -60,6 +60,7 @@ import com.powsybl.powsybldesktop.ui.network.tables.VoltageLevelsController;
 import com.powsybl.powsybldesktop.ui.network.tables.VscConverterStationsController;
 import com.powsybl.powsybldesktop.ui.parameters.ParametersController;
 import com.powsybl.powsybldesktop.ui.report.ReportsController;
+import com.powsybl.powsybldesktop.ui.window.InnerTabs;
 import com.powsybl.powsybldesktop.ui.window.LoadedView;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
@@ -70,7 +71,9 @@ import javafx.scene.Parent;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -82,6 +85,8 @@ import java.util.function.Consumer;
 final class Pages {
 
     private static final Map<Page, View<?>> VIEWS = new EnumMap<>(Page.class);
+    // the substations page's depend on its container, the networks page's are those of a panel
+    private static final Set<Page> OWN_TABS = EnumSet.of(Page.SUBSTATIONS, Page.NETWORKS);
 
     static {
         register(Page.NETWORKS, "ui/network/networks-view.fxml", NetworksController::setSceneModel,
@@ -102,7 +107,7 @@ final class Pages {
             }
         });
         register(Page.PARAMETERS, "ui/parameters/parameters-view.fxml", (ParametersController controller, SceneModel sceneModel) ->
-                controller.setMainModel(sceneModel.getMainModel()), (controller, routes, route) -> controller.selectTab(routes.parametersTabOf(route)));
+                controller.setMainModel(sceneModel.getMainModel()), (_, _, _) -> { });
         register(Page.MEMORY, "ui/memory/memory-view.fxml", (MemoryController _, SceneModel _) -> { }, (_, _, _) -> { });
         register(Page.ABOUT, "ui/about/about-view.fxml", (AboutController _, SceneModel _) -> { }, (_, _, _) -> { });
         registerView(Page.MAP, "ui/map/map-view.fxml");
@@ -202,11 +207,22 @@ final class Pages {
      */
     static LoadedPage load(Route route, SceneModel sceneModel) {
         Page page = sceneModel.routes().pageOf(route);
+        LoadedPage loaded;
         if (page == Page.EQUIPMENT) {
             Identifiable<?> equipment = sceneModel.routes().objectOf(route);
-            return new LoadedPage(page, equipment, EquipmentDetails.load(equipment, sceneModel), _ -> { });
+            loaded = new LoadedPage(page, equipment, EquipmentDetails.load(equipment, sceneModel), _ -> { });
+        } else {
+            loaded = VIEWS.get(page).load(page, sceneModel);
         }
-        return VIEWS.get(page).load(page, sceneModel);
+        return OWN_TABS.contains(page) ? loaded : withInnerTabs(loaded, sceneModel);
+    }
+
+    private static LoadedPage withInnerTabs(LoadedPage loaded, SceneModel sceneModel) {
+        return InnerTabs.of(loaded.view().root(), sceneModel)
+                .map(tabs -> new LoadedPage(loaded.page(), loaded.object(), loaded.view(), route -> {
+                    tabs.select(sceneModel.routes().innerTabOf(route));
+                    loaded.show().accept(route);
+                })).orElse(loaded);
     }
 
     private static <T extends DisposableController> void register(Page page, String fxml, BiConsumer<T, SceneModel> setUp, Show<T> show) {

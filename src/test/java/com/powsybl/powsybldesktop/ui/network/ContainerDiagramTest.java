@@ -107,7 +107,8 @@ class ContainerDiagramTest extends AbstractHeadlessApplicationTest {
                 .map(ContextMenu.class::cast)
                 .findFirst().orElseThrow(() -> new AssertionError("No context menu"));
         // then, after a separator, its topology edits and its removal
-        assertEquals(Arrays.asList(Messages.get("detail.open.tooltip"), Messages.get("substations.diagram.equipment.showInTable"), null,
+        assertEquals(Arrays.asList(Messages.get("detail.open.tooltip"), Messages.get("substations.diagram.equipment.showInTable"),
+                        Messages.get("browser.link.openInNewTab"), Messages.get("browser.link.openInNewWindow"), null,
                         Messages.get("edit.menu.topology"), null, Messages.get("edit.menu.remove", "Generator \"B1-G\"")),
                 menu.getItems().stream().map(MenuItem::getText).toList());
     }

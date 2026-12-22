@@ -567,7 +567,7 @@ public class SecurityAnalysisResultsController extends AbstractDisposableControl
             return new Label(subjectName);
         }
         Container<?> target = container;
-        return Links.create(subjectName, scene, () -> scene.routes().container(target));
+        return Links.create(subjectName, openTarget -> scene.open(scene.routes().container(target), openTarget));
     }
 
     static String subjectName(Network network, LimitViolation violation) {

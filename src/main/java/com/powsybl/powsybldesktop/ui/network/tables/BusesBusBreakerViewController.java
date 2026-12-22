@@ -15,13 +15,12 @@ import com.powsybl.iidm.network.TopologyKind;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.navigation.Page;
-import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
-import javafx.scene.control.Hyperlink;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
@@ -61,19 +60,9 @@ public class BusesBusBreakerViewController extends AbstractBusesController {
     }
 
     private Node busInBusViewNode(Bus bus) {
-        return busViewBusOf(bus).<Node>map(busViewBus -> {
-            Hyperlink link = new Hyperlink(busViewBus.getNameOrId());
-            link.getStyleClass().add("container-link");
-            link.setOnAction(_ -> {
-                if (isEmbedded()) {
-                    sceneModel.navigate(sceneModel.routes().container(busViewBus.getVoltageLevel(), ContainerTab.BUSES_BUS_VIEW));
-                } else {
-                    sceneModel.replace(ownRoute(bus));
-                    sceneModel.navigate(sceneModel.routes().table(Page.NETWORK_TABLE_BUSES_BUS_VIEW, busViewBus));
-                }
-            });
-            return link;
-        }).orElse(null);
+        return busViewBusOf(bus).<Node>map(busViewBus -> Links.create(busViewBus.getNameOrId(), target -> sceneModel.openFromRow(bus, isEmbedded()
+                ? sceneModel.routes().container(busViewBus.getVoltageLevel(), ContainerTab.BUSES_BUS_VIEW)
+                : sceneModel.routes().table(Page.NETWORK_TABLE_BUSES_BUS_VIEW, busViewBus), target))).orElse(null);
     }
 
     /**
@@ -146,11 +135,6 @@ public class BusesBusBreakerViewController extends AbstractBusesController {
 
     public void goToBus(Bus bus) {
         goToItem(bus);
-    }
-
-    @Override
-    Route ownRoute(Bus bus) {
-        return sceneModel.routes().table(Page.NETWORK_TABLE_BUSES_BUS_BREAKER_VIEW, bus);
     }
 
     @Override

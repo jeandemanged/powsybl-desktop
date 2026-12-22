@@ -15,6 +15,7 @@ import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.controls.TableAutoFitLimiter;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
 import com.powsybl.powsybldesktop.utils.Messages;
@@ -26,7 +27,6 @@ import javafx.collections.transformation.SortedList;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
@@ -206,11 +206,7 @@ public class ComponentsController extends AbstractDisposableController implement
         if (bus == null) {
             return new Label(busId);
         }
-        Hyperlink link = new Hyperlink(busId);
-        link.getStyleClass().add("container-link");
-        link.setOnAction(_ -> sceneModel.navigate(
-                sceneModel.routes().container(bus.getVoltageLevel())));
-        return link;
+        return Links.create(busId, target -> sceneModel.open(sceneModel.routes().container(bus.getVoltageLevel()), target));
     }
 
     @Override

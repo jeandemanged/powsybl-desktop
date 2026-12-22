@@ -56,7 +56,7 @@ public class AreasController extends AbstractNetworkObjectTableController<Area> 
     private void initialize() {
         initializeTable();
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         areaTypeColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getAreaType()));
         TableColumnSupport.configureNullableEditableDoubleColumn(interchangeTargetColumn,
                 area -> area.getInterchangeTarget().isPresent() ? area.getInterchangeTarget().getAsDouble() : null,

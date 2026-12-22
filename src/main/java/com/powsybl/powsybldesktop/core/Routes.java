@@ -130,13 +130,27 @@ public final class Routes {
      * The parameters page on its tab at {@code tabIndex}.
      */
     public Route parameters(int tabIndex) {
-        return page(Page.PARAMETERS).with(TAB, String.valueOf(tabIndex));
+        return innerTab(page(Page.PARAMETERS), tabIndex);
     }
 
     /**
-     * The tab of the parameters page, the first one unless told otherwise.
+     * {@code route} on the page's tab at {@code index}. The substations page's are {@link ContainerTab}s instead.
      */
-    public int parametersTabOf(Route route) {
+    public Route innerTab(Route route, int index) {
+        return route.with(TAB, String.valueOf(index));
+    }
+
+    /**
+     * {@code route}, a table's, with the row of {@code object} selected.
+     */
+    public Route selecting(Route route, Identifiable<?> object) {
+        return route.with(SELECTED, object.getId());
+    }
+
+    /**
+     * The page's tab, the first one unless told otherwise.
+     */
+    public int innerTabOf(Route route) {
         return route.param(TAB) == null ? 0 : Integer.parseInt(route.param(TAB));
     }
 

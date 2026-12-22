@@ -20,15 +20,20 @@ import com.powsybl.powsybldesktop.utils.Await;
 import com.powsybl.powsybldesktop.utils.OpenTarget;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
+import javafx.scene.control.TabPane;
+import javafx.scene.control.TableView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.web.WebView;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -270,5 +275,72 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
         Await.untilOnFx(() -> mainModel.getStudy(network).getSearchIndex(network) != null
                 && mainModel.getStudy(other).getSearchIndex(other) != null);
         interact(() -> assertNotNull(mainModel.getStudy(other).getSearchIndex(other)));
+    }
+
+    // a row selected isn't an entry of its own, a page's tab is
+    @Test
+    void backReturnsToTheRowAndTheInnerTabLeft() {
+        open(routes.page(Page.NETWORK_TABLE_LINES, network), OpenTarget.CURRENT_TAB);
+        int entries = browser.activeTab().sceneModel().getHistory().getPast().size();
+        TableView<?> table = from(browser.activeTab().content()).lookup(".table-view").query();
+        interact(() -> table.getSelectionModel().select(1));
+        assertEquals(entries, browser.activeTab().sceneModel().getHistory().getPast().size());
+        Object line = table.getItems().get(1);
+
+        open(routes.object(Page.EQUIPMENT, network.getLine("NHV1_NHV2_1")), OpenTarget.CURRENT_TAB);
+        interact(() -> innerTabs().getSelectionModel().select(1));
+        open(routes.page(Page.LOGS), OpenTarget.CURRENT_TAB);
+
+        clickOn("#backwardButton");
+        assertEquals(Page.EQUIPMENT, shownPage());
+        assertEquals(1, innerTabs().getSelectionModel().getSelectedIndex());
+        clickOn("#backwardButton");
+        assertEquals(0, innerTabs().getSelectionModel().getSelectedIndex());
+        clickOn("#backwardButton");
+        assertEquals(Page.NETWORK_TABLE_LINES, shownPage());
+        TableView<?> restored = from(browser.activeTab().content()).lookup(".table-view").query();
+        assertSame(line, restored.getSelectionModel().getSelectedItem());
+    }
+
+    private TabPane innerTabs() {
+        return from(browser.activeTab().content()).lookup(".tab-pane").query();
+    }
+
+    @Test
+    void theSubstationsTreeIsHiddenWhenOpenedOnAContainerUntilShown() {
+        open(routes.container(network.getVoltageLevel("VLGEN")), OpenTarget.CURRENT_TAB);
+        assertTrue(from(browser.activeTab().content()).lookup(".tree-view").queryAll().isEmpty());
+
+        clickOn("#treeButton");
+        assertEquals(1, from(browser.activeTab().content()).lookup(".tree-view").queryAll().size());
+
+        open(routes.page(Page.LOGS), OpenTarget.CURRENT_TAB);
+        clickOn("#backwardButton");
+        assertEquals(1, from(browser.activeTab().content()).lookup(".tree-view").queryAll().size());
+    }
+
+    // through the page's scripts, as a mouse click on the generator's symbol
+    @Test
+    void middleClickInADiagramOpensABackgroundTab() throws Exception {
+        open(routes.container(network.getVoltageLevel("VLGEN")), OpenTarget.CURRENT_TAB);
+        String place = "(function () { var node = document.querySelector('.sld-generator path, .sld-generator circle');"
+                + " if (!node) { return null; } var box = node.getBoundingClientRect();"
+                + " return (box.left + box.width / 2) + ';' + (box.top + box.height / 2); })()";
+        // the area diagram, in the other inner tab, has a web view too
+        Supplier<Optional<WebView>> singleLineDiagram = () -> from(browser.activeTab().content()).lookup(".web-view").queryAllAs(WebView.class).stream()
+                .filter(view -> view.getEngine().executeScript(place) instanceof String).findFirst();
+        Await.untilOnFx(() -> singleLineDiagram.get().isPresent());
+
+        interact(() -> {
+            WebView webView = singleLineDiagram.get().orElseThrow();
+            String[] center = ((String) webView.getEngine().executeScript(place)).split(";");
+            // the event's coordinates are the scene's
+            Point2D point = webView.localToScene(Double.parseDouble(center[0]) * webView.getZoom(), Double.parseDouble(center[1]) * webView.getZoom());
+            webView.fireEvent(new MouseEvent(MouseEvent.MOUSE_RELEASED, point.getX(), point.getY(), point.getX(), point.getY(), MouseButton.MIDDLE, 1, false, false, false, false,
+                    false, false, false, false, false, true, null));
+        });
+
+        assertEquals(List.of(Page.SUBSTATIONS, Page.EQUIPMENT), pages(window()));
+        assertEquals(Page.SUBSTATIONS, shownPage());
     }
 }

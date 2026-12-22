@@ -36,12 +36,19 @@ import com.powsybl.powsybldesktop.ui.network.tables.SwitchesController;
 import com.powsybl.powsybldesktop.ui.network.tables.TieLinesController;
 import com.powsybl.powsybldesktop.ui.network.tables.TransformersController;
 import com.powsybl.powsybldesktop.ui.network.tables.VscConverterStationsController;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
 import com.powsybl.powsybldesktop.utils.Labels;
 import com.powsybl.powsybldesktop.utils.Messages;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.SplitPane;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.VBox;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -159,7 +166,16 @@ public class SubstationsController extends AbstractDisposableController implemen
      * {@link Tab}, its text's key (for a separate window's title to follow language changes), and its controller
      * (used to filter it to the selected container and to decide whether it currently has rows to show).
      */
-    private record EquipmentTab(ContainerTab kind, Tab tab, String titleKey, EmbeddableEquipmentTable controller, String fxml) {
+    private static final double TREE_WIDTH_RATIO = 0.35;
+
+    @FXML
+    private SplitPane splitPane;
+    @FXML
+    private VBox treePane;
+    @FXML
+    private ToggleButton treeButton;
+
+    private record EquipmentTab(ContainerTab kind, Tab tab, EmbeddableEquipmentTable controller) {
     }
 
     private List<EquipmentTab> equipmentTabs;
@@ -500,40 +516,23 @@ public class SubstationsController extends AbstractDisposableController implemen
     @FXML
     private void initialize() {
         equipmentTabs = List.of(
-                new EquipmentTab(ContainerTab.SWITCHES, switchesTab, "desktop.common.equipment.switch.plural",
-                        switchesEmbeddedController, "ui/network/tables/switches-view.fxml"),
-                new EquipmentTab(ContainerTab.GENERATORS, generatorsTab, "desktop.common.equipment.generator.plural",
-                        generatorsEmbeddedController, "ui/network/tables/generators-view.fxml"),
-                new EquipmentTab(ContainerTab.BATTERIES, batteriesTab, "desktop.common.equipment.battery.plural",
-                        batteriesEmbeddedController, "ui/network/tables/batteries-view.fxml"),
-                new EquipmentTab(ContainerTab.SHUNT_COMPENSATORS, shuntCompensatorsTab, "desktop.common.equipment.shuntCompensator.plural",
-                        shuntCompensatorsEmbeddedController, "ui/network/tables/shunt-compensators-view.fxml"),
-                new EquipmentTab(ContainerTab.STATIC_VAR_COMPENSATORS, staticVarCompensatorsTab, "desktop.common.equipment.staticVarCompensator.plural",
-                        staticVarCompensatorsEmbeddedController, "ui/network/tables/static-var-compensators-view.fxml"),
-                new EquipmentTab(ContainerTab.VSC_CONVERTER_STATIONS, vscConverterStationsTab, "desktop.common.equipment.vscConverterStation.plural",
-                        vscConverterStationsEmbeddedController, "ui/network/tables/vsc-converter-stations-view.fxml"),
-                new EquipmentTab(ContainerTab.LCC_CONVERTER_STATIONS, lccConverterStationsTab, "desktop.common.equipment.lccConverterStation.plural",
-                        lccConverterStationsEmbeddedController, "ui/network/tables/lcc-converter-stations-view.fxml"),
-                new EquipmentTab(ContainerTab.LOADS, loadsTab, "desktop.common.equipment.load.plural",
-                        loadsEmbeddedController, "ui/network/tables/loads-view.fxml"),
-                new EquipmentTab(ContainerTab.LINES, linesTab, "desktop.common.equipment.line.plural",
-                        linesEmbeddedController, "ui/network/tables/lines-view.fxml"),
-                new EquipmentTab(ContainerTab.TRANSFORMERS, transformersTab, "desktop.common.equipment.transformer.plural",
-                        transformersEmbeddedController, "ui/network/tables/transformers-view.fxml"),
-                new EquipmentTab(ContainerTab.TIE_LINES, tieLinesTab, "desktop.common.equipment.tieLine.plural",
-                        tieLinesEmbeddedController, "ui/network/tables/tie-lines-view.fxml"),
-                new EquipmentTab(ContainerTab.BOUNDARY_LINES, boundaryLinesTab, "desktop.common.equipment.boundaryLine.plural",
-                        boundaryLinesEmbeddedController, "ui/network/tables/boundary-lines-view.fxml"),
-                new EquipmentTab(ContainerTab.HVDC_LINES, hvdcLinesTab, "desktop.common.equipment.hvdcLine.plural",
-                        hvdcLinesEmbeddedController, "ui/network/tables/hvdc-lines-view.fxml"),
-                new EquipmentTab(ContainerTab.GROUNDS, groundsTab, "desktop.common.equipment.ground.plural",
-                        groundsEmbeddedController, "ui/network/tables/grounds-view.fxml"),
-                new EquipmentTab(ContainerTab.BUSBAR_SECTIONS, busbarSectionsTab, "desktop.common.equipment.busbarSection.plural",
-                        busbarSectionsEmbeddedController, "ui/network/tables/busbar-sections-view.fxml"),
-                new EquipmentTab(ContainerTab.BUSES_BUS_VIEW, busesBusViewTab, "desktop.common.equipment.busesBusBranchView",
-                        busesBusViewEmbeddedController, "ui/network/tables/buses-bus-view.fxml"),
-                new EquipmentTab(ContainerTab.BUSES_BUS_BREAKER_VIEW, busesBusBreakerViewTab, "desktop.common.equipment.busesBusBreakerView",
-                        busesBusBreakerViewEmbeddedController, "ui/network/tables/buses-bus-breaker-view.fxml"));
+                new EquipmentTab(ContainerTab.SWITCHES, switchesTab, switchesEmbeddedController),
+                new EquipmentTab(ContainerTab.GENERATORS, generatorsTab, generatorsEmbeddedController),
+                new EquipmentTab(ContainerTab.BATTERIES, batteriesTab, batteriesEmbeddedController),
+                new EquipmentTab(ContainerTab.SHUNT_COMPENSATORS, shuntCompensatorsTab, shuntCompensatorsEmbeddedController),
+                new EquipmentTab(ContainerTab.STATIC_VAR_COMPENSATORS, staticVarCompensatorsTab, staticVarCompensatorsEmbeddedController),
+                new EquipmentTab(ContainerTab.VSC_CONVERTER_STATIONS, vscConverterStationsTab, vscConverterStationsEmbeddedController),
+                new EquipmentTab(ContainerTab.LCC_CONVERTER_STATIONS, lccConverterStationsTab, lccConverterStationsEmbeddedController),
+                new EquipmentTab(ContainerTab.LOADS, loadsTab, loadsEmbeddedController),
+                new EquipmentTab(ContainerTab.LINES, linesTab, linesEmbeddedController),
+                new EquipmentTab(ContainerTab.TRANSFORMERS, transformersTab, transformersEmbeddedController),
+                new EquipmentTab(ContainerTab.TIE_LINES, tieLinesTab, tieLinesEmbeddedController),
+                new EquipmentTab(ContainerTab.BOUNDARY_LINES, boundaryLinesTab, boundaryLinesEmbeddedController),
+                new EquipmentTab(ContainerTab.HVDC_LINES, hvdcLinesTab, hvdcLinesEmbeddedController),
+                new EquipmentTab(ContainerTab.GROUNDS, groundsTab, groundsEmbeddedController),
+                new EquipmentTab(ContainerTab.BUSBAR_SECTIONS, busbarSectionsTab, busbarSectionsEmbeddedController),
+                new EquipmentTab(ContainerTab.BUSES_BUS_VIEW, busesBusViewTab, busesBusViewEmbeddedController),
+                new EquipmentTab(ContainerTab.BUSES_BUS_BREAKER_VIEW, busesBusBreakerViewTab, busesBusBreakerViewEmbeddedController));
 
         diagramTabPane.getSelectionModel().selectedItemProperty().addListener((_, _, _) -> updateDiagramsShowing());
 
@@ -583,17 +582,52 @@ public class SubstationsController extends AbstractDisposableController implemen
     private void onSearchMatch(Identifiable<?> match) {
         Container<?> container = NetworkSearch.containerOf(match);
         selectContainerInTree(container);
+        if (currentContainer != null) {
+            sceneModel.record(sceneModel.routes().container(currentContainer, selectedTab()));
+        }
         if (match != container) {
             singleLineDiagram.highlight(container, match);
         }
     }
 
+    @FXML
+    private void onToggleTree() {
+        sceneModel.setTreeShown(treeButton.isSelected());
+        showTree(treeButton.isSelected());
+    }
+
+    // hidden when the page is opened on a container from elsewhere, until the user wants it
+    private void showTree(boolean shown) {
+        treeButton.setSelected(shown);
+        boolean isShown = splitPane.getItems().contains(treePane);
+        if (shown && !isShown) {
+            splitPane.getItems().addFirst(treePane);
+            splitPane.setDividerPositions(TREE_WIDTH_RATIO);
+        } else if (!shown) {
+            splitPane.getItems().remove(treePane);
+        }
+        if (shown) {
+            sceneModel.setTreeShown(true);
+        }
+    }
+
     private void initializeTreeViews() {
         // for the then selected item, which a right-click selects
-        EditMenus.installContextMenu(substationsTreeView, this::editMenuItems);
+        EditMenus.installContextMenu(substationsTreeView, this::contextMenuItems);
         editMenuButton.setOnShowing(_ -> editMenuButton.getItems().setAll(editMenuItems()));
 
         substationsTreeView.setCellFactory(_ -> new TreeCell<>() {
+            {
+                // the click selecting the container, unless it opens it elsewhere
+                addEventFilter(MouseEvent.MOUSE_PRESSED, event -> {
+                    OpenTarget target = Links.targetOf(event);
+                    if (target != null && !target.equals(OpenTarget.CURRENT_TAB) && getItem() instanceof Container<?> container) {
+                        openContainer(container, target);
+                        event.consume();
+                    }
+                });
+            }
+
             @Override
             public void updateItem(Object item, boolean empty) {
                 super.updateItem(item, empty);
@@ -606,6 +640,24 @@ public class SubstationsController extends AbstractDisposableController implemen
         TreeItem<Object> selected = substationsTreeView.getSelectionModel().getSelectedItem();
         Object context = selected == null || selected.getValue() instanceof GroupKey ? null : selected.getValue();
         return EditMenus.items(sceneModel, () -> substationsTreeView.getScene().getWindow(), sceneModel.getNetwork(), context);
+    }
+
+    private void openContainer(Container<?> container, OpenTarget target) {
+        sceneModel.open(sceneModel.routes().container(container, selectedTab()), target);
+    }
+
+    private List<MenuItem> contextMenuItems() {
+        List<MenuItem> items = new ArrayList<>();
+        TreeItem<Object> selected = substationsTreeView.getSelectionModel().getSelectedItem();
+        if (selected != null && (selected.getValue() instanceof Substation || selected.getValue() instanceof VoltageLevel)) {
+            items.addAll(Links.menuItems(target -> openContainer((Container<?>) selected.getValue(), target)));
+        }
+        List<MenuItem> edits = editMenuItems();
+        if (!items.isEmpty() && !edits.isEmpty()) {
+            items.add(new SeparatorMenuItem());
+        }
+        items.addAll(edits);
+        return items;
     }
 
     private void updateSubstationTreeCell(TreeCell<Object> cell, Object item, boolean empty) {
@@ -745,6 +797,9 @@ public class SubstationsController extends AbstractDisposableController implemen
     }
 
     public void navigateTo(Container<?> container) {
+        if (treePane != null) {
+            showTree(container == null || sceneModel.isTreeShown());
+        }
         if (Objects.isNull(container)) {
             programmaticSelection = true;
             try {

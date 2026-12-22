@@ -15,8 +15,6 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.Page;
-import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
@@ -78,7 +76,7 @@ public class BusbarSectionsController extends AbstractEquipmentTableController<B
         TableColumnSupport.configureContainerColumn(voltageLevelColumn,
                 busbarSection -> Optional.of(busbarSection.getTerminal().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         TableColumnSupport.configureNullableDoubleColumn(vColumn, BusbarSection::getV, format(GuiParameters.Quantity.VOLTAGE));
         TableColumnSupport.configureNullableDoubleColumn(angleColumn, BusbarSection::getAngle, format(GuiParameters.Quantity.ANGLE));
         TableColumnSupport.configureVoltageRangeColumn(voltageRangeColumn, busbarSection -> {
@@ -139,11 +137,6 @@ public class BusbarSectionsController extends AbstractEquipmentTableController<B
 
     public void goToBusbarSection(BusbarSection busbarSection) {
         goToItem(busbarSection);
-    }
-
-    @Override
-    Route ownRoute(BusbarSection busbarSection) {
-        return sceneModel.routes().table(Page.NETWORK_TABLE_BUSBAR_SECTIONS, busbarSection);
     }
 
     @Override

@@ -14,8 +14,6 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.ShuntCompensator;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.Page;
-import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
@@ -99,7 +97,7 @@ public class ShuntCompensatorsController extends AbstractEquipmentTableControlle
         TableColumnSupport.configureContainerColumn(voltageLevelColumn,
                 shuntCompensator -> Optional.of(shuntCompensator.getTerminal().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         TableColumnSupport.configureConnectedColumn(connectedColumn, ShuntCompensator::getTerminal, terminal -> mainModel.setUpdate(terminal.getVoltageLevel()));
         TableColumnSupport.configureComponentColumn(connectedComponentColumn,
                 shuntCompensator -> shuntCompensator.getTerminal().getBusView().getBus(), Bus::getConnectedComponent);
@@ -193,11 +191,6 @@ public class ShuntCompensatorsController extends AbstractEquipmentTableControlle
 
     public void goToShuntCompensator(ShuntCompensator shuntCompensator) {
         goToItem(shuntCompensator);
-    }
-
-    @Override
-    Route ownRoute(ShuntCompensator shuntCompensator) {
-        return sceneModel.routes().table(Page.NETWORK_TABLE_SHUNT_COMPENSATORS, shuntCompensator);
     }
 
     @Override

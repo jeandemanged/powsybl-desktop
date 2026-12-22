@@ -14,8 +14,6 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.Page;
-import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
@@ -96,7 +94,7 @@ public class GeneratorsController extends AbstractEquipmentTableController<Gener
         TableColumnSupport.configureContainerColumn(voltageLevelColumn,
                 generator -> Optional.of(generator.getTerminal().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, generator -> EquipmentDetails.open(sceneModel, generator));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         TableColumnSupport.configureConnectedColumn(connectedColumn, Generator::getTerminal, terminal -> mainModel.setUpdate(terminal.getVoltageLevel()));
         TableColumnSupport.configureComponentColumn(connectedComponentColumn,
                 generator -> generator.getTerminal().getBusView().getBus(), Bus::getConnectedComponent);
@@ -195,11 +193,6 @@ public class GeneratorsController extends AbstractEquipmentTableController<Gener
 
     public void goToGenerator(Generator generator) {
         goToItem(generator);
-    }
-
-    @Override
-    Route ownRoute(Generator generator) {
-        return sceneModel.routes().table(Page.NETWORK_TABLE_GENERATORS, generator);
     }
 
     @Override

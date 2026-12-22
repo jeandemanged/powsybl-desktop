@@ -43,9 +43,12 @@ import com.powsybl.powsybldesktop.ui.network.edit.ContainerCreations;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
 import com.powsybl.powsybldesktop.ui.network.search.SearchBoxController;
 import com.powsybl.powsybldesktop.ui.theme.AppTheme;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
+import com.powsybl.powsybldesktop.ui.window.WebClicks;
 import com.powsybl.powsybldesktop.utils.Messages;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import com.powsybl.powsybldesktop.violations.FlowViolation;
 import com.powsybl.powsybldesktop.violations.NetworkViolations;
 import com.powsybl.powsybldesktop.violations.ViolationTexts;
@@ -238,6 +241,7 @@ public class MapController extends AbstractDisposableController implements Scene
     private WebView webView;
     private final ContextMenu contextMenu = new ContextMenu();
     private double contextMenuX;
+    private WebClicks clicks;
     private double contextMenuY;
 
     @FXML
@@ -363,6 +367,7 @@ public class MapController extends AbstractDisposableController implements Scene
     @FXML
     private void initialize() {
         webView.setContextMenuEnabled(false);
+        clicks = new WebClicks(webView);
         webView.addEventFilter(MouseEvent.MOUSE_PRESSED, _ -> contextMenu.hide());
         webView.addEventHandler(ContextMenuEvent.CONTEXT_MENU_REQUESTED, this::onContextMenuRequested);
         basemapComboBox.getItems().setAll(Basemap.values());
@@ -836,12 +841,16 @@ public class MapController extends AbstractDisposableController implements Scene
                 return;
             }
             Identifiable<?> identifiable = network.getIdentifiable(hit.id());
-            if (identifiable instanceof Substation substation) {
-                sceneModel.navigate(sceneModel.routes().container(substation));
-            } else {
-                EquipmentDetails.open(sceneModel, identifiable);
-            }
+            open(identifiable, clicks.target());
         });
+    }
+
+    private void open(Identifiable<?> identifiable, OpenTarget target) {
+        if (identifiable instanceof Substation substation) {
+            sceneModel.open(sceneModel.routes().container(substation), target);
+        } else {
+            EquipmentDetails.open(sceneModel, identifiable, target);
+        }
     }
 
     // the clicked substation's and its voltage levels' diagrams, then creation in it, or of a substation at the clicked place
@@ -864,6 +873,11 @@ public class MapController extends AbstractDisposableController implements Scene
                     .sorted(Comparator.comparingDouble(VoltageLevel::getNominalV).reversed())
                     .forEach(voltageLevel -> items.add(diagramItem(voltageLevel, voltageLevel.getNameOrId() + " ("
                             + gui().format(GuiParameters.Quantity.VOLTAGE, voltageLevel.getNominalV()) + " kV)")));
+        } else if (EquipmentDetails.supports(identifiable)) {
+            items.add(Links.menuItem(Messages.get("detail.open.tooltip"), target -> open(identifiable, target)));
+        }
+        if (!items.isEmpty()) {
+            items.addAll(Links.menuItems(target -> open(identifiable, target)));
             items.add(new SeparatorMenuItem());
         }
         MenuItem newSubstation = new MenuItem(Messages.get("edit.menu.newSubstationHere"), new FontIcon("mdi2p-plus"));
@@ -889,10 +903,8 @@ public class MapController extends AbstractDisposableController implements Scene
     }
 
     private MenuItem diagramItem(Container<?> container, String text) {
-        MenuItem item = new MenuItem(Messages.get("map.contextMenu.singleLineDiagram", text));
-        item.setMnemonicParsing(false);
-        item.setOnAction(_ -> sceneModel.navigate(sceneModel.routes().container(container)));
-        return item;
+        return Links.menuItem(Messages.get("map.contextMenu.singleLineDiagram", text),
+                target -> sceneModel.open(sceneModel.routes().container(container), target));
     }
 
     // the WebView, its own context menu disabled, doesn't dispatch contextmenu events to the page: map.js finds the

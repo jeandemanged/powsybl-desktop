@@ -14,8 +14,6 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.StaticVarCompensator;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.regulation.RegulationMode;
-import com.powsybl.powsybldesktop.navigation.Page;
-import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
@@ -88,7 +86,7 @@ public class StaticVarCompensatorsController extends AbstractEquipmentTableContr
         TableColumnSupport.configureContainerColumn(voltageLevelColumn,
                 staticVarCompensator -> Optional.of(staticVarCompensator.getTerminal().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         TableColumnSupport.configureConnectedColumn(connectedColumn, StaticVarCompensator::getTerminal, terminal -> mainModel.setUpdate(terminal.getVoltageLevel()));
         TableColumnSupport.configureComponentColumn(connectedComponentColumn,
                 staticVarCompensator -> staticVarCompensator.getTerminal().getBusView().getBus(), Bus::getConnectedComponent);
@@ -173,11 +171,6 @@ public class StaticVarCompensatorsController extends AbstractEquipmentTableContr
 
     public void goToStaticVarCompensator(StaticVarCompensator staticVarCompensator) {
         goToItem(staticVarCompensator);
-    }
-
-    @Override
-    Route ownRoute(StaticVarCompensator staticVarCompensator) {
-        return sceneModel.routes().table(Page.NETWORK_TABLE_STATIC_VAR_COMPENSATORS, staticVarCompensator);
     }
 
     @Override

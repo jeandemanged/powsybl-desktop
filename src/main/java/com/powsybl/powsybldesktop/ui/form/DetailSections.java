@@ -16,6 +16,7 @@ import com.powsybl.iidm.network.regulation.VoltageRegulation;
 import com.powsybl.iidm.network.regulation.VoltageRegulationHolder;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.geometry.Pos;
@@ -189,12 +190,10 @@ public final class DetailSections {
     public static void terminalRow(DetailForm form, String labelKey, SceneModel sceneModel, Supplier<Terminal> getter,
                                    Consumer<Terminal> setter) {
         Label localLabel = new Label(Messages.get("detail.voltageRegulation.local"));
-        Hyperlink link = new Hyperlink();
-        link.getStyleClass().add("container-link");
-        link.setOnAction(_ -> {
+        Hyperlink link = Links.create(null, target -> {
             Terminal terminal = getter.get();
             if (terminal != null) {
-                sceneModel.navigate(sceneModel.routes().container(terminal.getVoltageLevel()));
+                sceneModel.open(sceneModel.routes().container(terminal.getVoltageLevel()), target);
             }
         });
         Button pickButton = iconButton("mdi2p-pencil", "detail.voltageRegulation.pickTerminal");

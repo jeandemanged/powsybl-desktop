@@ -7,7 +7,7 @@
  */
 package com.powsybl.powsybldesktop.ui.window;
 
-import com.powsybl.powsybldesktop.navigation.Route;
+import com.powsybl.powsybldesktop.ui.controls.FullRowMenuItems;
 import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.powsybldesktop.utils.OpenTarget;
 import javafx.scene.Node;
@@ -22,7 +22,6 @@ import javafx.scene.input.MouseEvent;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
  * Makes everything leading to a page behave as a web browser's links: a click opens it in the current tab, a Ctrl or
@@ -38,13 +37,11 @@ public final class Links {
 
     /**
      * A link in a table, a form or a text.
-     *
-     * @param route read when the link is used, the network possibly having changed since it was made
      */
-    public static Hyperlink create(String text, SceneModel sceneModel, Supplier<Route> route) {
+    public static Hyperlink create(String text, Consumer<OpenTarget> open) {
         Hyperlink link = new Hyperlink(text);
         link.getStyleClass().add("container-link");
-        install(link, target -> sceneModel.open(route.get(), target));
+        install(link, open);
         return link;
     }
 
@@ -105,6 +102,26 @@ public final class Links {
         installContextMenu(content, hideThenOpen);
         installDrag(content, hideThenOpen);
         return item;
+    }
+
+    /**
+     * An entry of a context menu or of a submenu leading to a page.
+     */
+    public static MenuItem menuItem(String text, Consumer<OpenTarget> open) {
+        CustomMenuItem item = FullRowMenuItems.create(text, null);
+        // its content is what is shown
+        item.setText(text);
+        return menuItem(item, () -> hideMenuOf(item), open);
+    }
+
+    private static void hideMenuOf(MenuItem item) {
+        MenuItem topLevel = item;
+        while (topLevel.getParentMenu() != null) {
+            topLevel = topLevel.getParentMenu();
+        }
+        if (topLevel.getParentPopup() != null) {
+            topLevel.getParentPopup().hide();
+        }
     }
 
     /**

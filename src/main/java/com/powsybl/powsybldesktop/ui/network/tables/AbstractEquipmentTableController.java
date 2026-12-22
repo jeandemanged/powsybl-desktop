@@ -14,13 +14,13 @@ import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.limitscaling.LimitScalings;
-import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.controls.TableAutoFitLimiter;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.network.search.SearchBoxController;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.violations.Loading;
 import com.powsybl.powsybldesktop.violations.NetworkViolations;
@@ -28,7 +28,6 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import javafx.collections.transformation.SortedList;
 import javafx.scene.Node;
-import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TableColumn;
@@ -107,14 +106,6 @@ abstract class AbstractEquipmentTableController<T extends Identifiable<?>> exten
     abstract TableColumn<T, ?> substationColumn();
 
     abstract TableColumn<T, ?> voltageLevelColumn();
-
-    /**
-     * This table's own navigation event for {@code item}'s row, pushed (without notifying, see
-     * {@link com.powsybl.powsybldesktop.navigation.NavigationHistory#navigate(Route, boolean)}) just before a container link
-     * navigates away from it (see {@link #containerCell}) - so that navigating back restores this exact
-     * row instead of the table's default (unselected) state.
-     */
-    abstract Route ownRoute(T item);
 
     /**
      * Whether the substation/voltage level link columns render as plain text once embedded (see class
@@ -321,18 +312,7 @@ abstract class AbstractEquipmentTableController<T extends Identifiable<?>> exten
         if (filtering && disableContainerLinks()) {
             return new Label(container.getNameOrId());
         }
-        Hyperlink link = new Hyperlink(container.getNameOrId());
-        link.getStyleClass().add("container-link");
-        link.setOnAction(_ -> {
-            // only when standalone (not embedded in SubstationsController, see class doc): leaving this
-            // table's own row selection in history is meaningless for an embedded instance, which has no
-            // navigation history entry of its own to update
-            if (!filtering) {
-                sceneModel.replace(ownRoute(item));
-            }
-            sceneModel.navigate(sceneModel.routes().container(container));
-        });
-        return link;
+        return Links.create(container.getNameOrId(), target -> sceneModel.openFromRow(item, sceneModel.routes().container(container), target));
     }
 
     private void onSearchMatch(Identifiable<?> match) {

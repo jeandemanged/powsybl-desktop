@@ -7,6 +7,7 @@
  */
 package com.powsybl.powsybldesktop.ui.window;
 
+import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.NetworkStructureChange;
@@ -55,6 +56,7 @@ public final class SceneModel {
     private final DoubleProperty diagramZoom = new SimpleDoubleProperty(1.0);
     private final BooleanProperty diagramFitToScreen = new SimpleBooleanProperty(false);
     private final IntegerProperty diagramAreaDepth = new SimpleIntegerProperty(1);
+    private boolean treeShown;
     // the network, when it is a root network selected by navigation to show its own equipment rather than by the user,
     // see inNetworkToShow
     private Network implicitlySelectedRoot;
@@ -173,10 +175,28 @@ public final class SceneModel {
     }
 
     /**
-     * Makes {@code route} the current history entry, for a row selected in the view itself: coming back shows it.
+     * Remembers the row of {@code object} selected in the current page's table: coming back shows it.
      */
-    public void replace(Route route) {
-        history.replaceCurrent(inNetworkToShow(route));
+    public void selectRow(Identifiable<?> object) {
+        Route current = history.getCurrent();
+        if (current != null && object.getNetwork() == rootNetworkOf(current)) {
+            history.replaceCurrent(routes().selecting(current, object));
+        }
+    }
+
+    private Network rootNetworkOf(Route route) {
+        Network shown = routes().networkOf(route);
+        return shown == null ? null : shown.getNetwork();
+    }
+
+    /**
+     * Opens {@code route} from the row of {@code object}, which clicking a link doesn't select.
+     */
+    public void openFromRow(Identifiable<?> object, Route route, OpenTarget target) {
+        if (target.equals(OpenTarget.CURRENT_TAB)) {
+            selectRow(object);
+        }
+        open(route, target);
     }
 
     /**
@@ -256,6 +276,17 @@ public final class SceneModel {
 
     public BooleanProperty diagramFitToScreenProperty() {
         return diagramFitToScreen;
+    }
+
+    /**
+     * Whether the substations page, opened on a container, shows its tree: not until this tab did.
+     */
+    public boolean isTreeShown() {
+        return treeShown;
+    }
+
+    public void setTreeShown(boolean treeShown) {
+        this.treeShown = treeShown;
     }
 
     public IntegerProperty diagramAreaDepthProperty() {

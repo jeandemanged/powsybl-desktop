@@ -13,8 +13,10 @@ import com.powsybl.powsybldesktop.network.edit.Removals;
 import com.powsybl.powsybldesktop.ui.form.RemovalDialog;
 import com.powsybl.powsybldesktop.ui.network.detail.EquipmentDetails;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import javafx.beans.binding.Bindings;
 import javafx.geometry.Orientation;
 import javafx.scene.Node;
@@ -33,6 +35,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -51,6 +54,11 @@ public final class TableEditActions {
      */
     public static <T extends Identifiable<?>> void install(TableView<T> table, SceneModel sceneModel, Supplier<List<MenuItem>> creations) {
         Supplier<Window> owner = () -> table.getScene().getWindow();
+        table.getSelectionModel().selectedItemProperty().addListener((_, _, selected) -> {
+            if (selected != null) {
+                sceneModel.selectRow(selected);
+            }
+        });
         EditMenus.installContextMenu(table, () -> rowItems(table, sceneModel, owner, creations));
 
         ToolBar toolBar = toolBar(table);
@@ -99,9 +107,9 @@ public final class TableEditActions {
         List<MenuItem> items = new ArrayList<>();
         T selected = table.getSelectionModel().getSelectedItem();
         if (selected != null && EquipmentDetails.supports(selected)) {
-            MenuItem details = new MenuItem(Messages.get("detail.open.tooltip"));
-            details.setOnAction(_ -> EquipmentDetails.open(sceneModel, selected));
-            items.add(details);
+            Consumer<OpenTarget> open = target -> EquipmentDetails.openFromRow(sceneModel, selected, target);
+            items.add(Links.menuItem(Messages.get("detail.open.tooltip"), open));
+            items.addAll(Links.menuItems(open));
         }
         List<MenuItem> created = disabledIfBusy(sceneModel, creations.get());
         // named by kind, as in a "New" submenu: loose here, they say what they do

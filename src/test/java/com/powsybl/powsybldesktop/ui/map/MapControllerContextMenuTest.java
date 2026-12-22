@@ -125,7 +125,9 @@ class MapControllerContextMenuTest extends AbstractHeadlessApplicationTest {
         // its diagram and its voltage levels' come first
         Substation substation = network.getSubstation(first);
         assertEquals(Messages.get("map.contextMenu.singleLineDiagram", substation.getNameOrId()), items.getFirst());
-        assertEquals(substation.getVoltageLevelStream().count(), items.subList(1, items.indexOf(null)).size());
+        List<String> links = items.subList(1, items.indexOf(null));
+        assertEquals(List.of(Messages.get("browser.link.openInNewTab"), Messages.get("browser.link.openInNewWindow")), links.subList(links.size() - 2, links.size()));
+        assertEquals(substation.getVoltageLevelStream().count(), links.size() - 2);
     }
 
     // none of these substations has a position: the unplaced ones are all of the network shown

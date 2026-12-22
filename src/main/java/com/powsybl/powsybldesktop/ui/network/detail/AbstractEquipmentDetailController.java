@@ -27,6 +27,7 @@ import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailPart;
 import com.powsybl.powsybldesktop.ui.form.RemovalDialog;
 import com.powsybl.powsybldesktop.ui.network.limits.OperationalLimitsPane;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
 import com.powsybl.powsybldesktop.utils.Labels;
@@ -36,7 +37,6 @@ import javafx.fxml.FXML;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SplitPane;
@@ -241,11 +241,9 @@ public abstract class AbstractEquipmentDetailController<T extends Identifiable<T
                 linksBox.getChildren().add(new Label("›"));
             }
             previous = container;
-            Hyperlink link = new Hyperlink(container.getNameOrId());
-            link.getStyleClass().add("container-link");
             // a diagram tab selects no row
-            link.setOnAction(_ -> sceneModel.navigate(sceneModel.routes().container(container, tab, tab == ContainerTab.SINGLE_LINE ? null : equipment)));
-            linksBox.getChildren().add(link);
+            linksBox.getChildren().add(Links.create(container.getNameOrId(), target -> sceneModel.open(
+                    sceneModel.routes().container(container, tab, tab == ContainerTab.SINGLE_LINE ? null : equipment), target)));
         }
         if (Removals.supports(equipment)) {
             Region spacer = new Region();

@@ -13,8 +13,6 @@ import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Line;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.Page;
-import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
@@ -95,7 +93,7 @@ public class LinesController extends AbstractEquipmentTableController<Line> {
                 line -> Optional.of(line.getTerminal1().getVoltageLevel()),
                 line -> Optional.of(line.getTerminal2().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
 
         TableColumnSupport.configureTwoSidedConnectedColumn(connectedColumn,
                 Line::getTerminal1, Line::getTerminal2, terminal -> mainModel.setUpdate(terminal.getVoltageLevel()));
@@ -190,11 +188,6 @@ public class LinesController extends AbstractEquipmentTableController<Line> {
 
     public void goToLine(Line line) {
         goToItem(line);
-    }
-
-    @Override
-    Route ownRoute(Line line) {
-        return sceneModel.routes().table(Page.NETWORK_TABLE_LINES, line);
     }
 
     @Override

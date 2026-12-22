@@ -89,12 +89,8 @@ public final class EquipmentDetails {
     }
 
     /**
-     * Opens {@code equipment}'s page in the current tab, unless it has none.
+     * Opens {@code equipment}'s page, unless it has none.
      */
-    public static void open(SceneModel sceneModel, Identifiable<?> equipment) {
-        open(sceneModel, equipment, OpenTarget.CURRENT_TAB);
-    }
-
     public static void open(SceneModel sceneModel, Identifiable<?> equipment, OpenTarget target) {
         if (supports(equipment)) {
             sceneModel.open(sceneModel.routes().object(Page.EQUIPMENT, equipment), target);
@@ -102,12 +98,19 @@ public final class EquipmentDetails {
     }
 
     /**
+     * Opens {@code equipment}'s page from its row in a table.
+     */
+    public static void openFromRow(SceneModel sceneModel, Identifiable<?> equipment, OpenTarget target) {
+        if (supports(equipment)) {
+            sceneModel.openFromRow(equipment, sceneModel.routes().object(Page.EQUIPMENT, equipment), target);
+        }
+    }
+
+    /**
      * A link opening another equipment's detail view, e.g. a converter station's HVDC line.
      */
     public static void equipmentLink(DetailForm form, String labelKey, SceneModel sceneModel, Supplier<? extends Identifiable<?>> target) {
-        Hyperlink link = new Hyperlink();
-        link.getStyleClass().add("container-link");
-        Links.install(link, openTarget -> open(sceneModel, target.get(), openTarget));
+        Hyperlink link = Links.create(null, openTarget -> open(sceneModel, target.get(), openTarget));
         form.node(labelKey, link, null, () -> {
             Identifiable<?> identifiable = target.get();
             link.setText(identifiable == null ? "-" : identifiable.getNameOrId());

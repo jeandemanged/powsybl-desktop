@@ -14,7 +14,6 @@ import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.Substation;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.core.MainModel;
-import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.controls.TableAutoFitLimiter;
@@ -22,6 +21,7 @@ import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.network.detail.EquipmentDetails;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
 import com.powsybl.powsybldesktop.ui.network.search.SearchBoxController;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
 import com.powsybl.powsybldesktop.utils.Labels;
@@ -91,7 +91,7 @@ public class SubstationsTableController extends AbstractDisposableController imp
         TableColumnSupport.onEditApplied(substationsTableView, _ -> mainModel.setUpdate());
 
         TableColumnSupport.configureContainerColumn(nameColumn, substation -> Optional.of(substation),
-                (container, item) -> TableColumnSupport.withDetailAndCopyButtons(containerLink(container, item), item, () -> EquipmentDetails.open(sceneModel, item)));
+                (container, item) -> TableColumnSupport.withDetailAndCopyButtons(containerLink(container, item), item, target -> EquipmentDetails.openFromRow(sceneModel, item, target)));
 
         TableColumnSupport.configureSearchableChoiceColumn(countryColumn, Substation::getNullableCountry, Substation::setCountry, COUNTRY_CHOICES,
                 Labels.countryFormat());
@@ -144,13 +144,7 @@ public class SubstationsTableController extends AbstractDisposableController imp
     // this table is always standalone (never embedded elsewhere), so its own row selection is always
     // worth recording in history before navigating away - unlike AbstractEquipmentTableController.containerCell
     private Hyperlink containerLink(Container<?> container, Substation item) {
-        Hyperlink link = new Hyperlink(container.getNameOrId());
-        link.getStyleClass().add("container-link");
-        link.setOnAction(_ -> {
-            sceneModel.replace(sceneModel.routes().table(Page.NETWORK_TABLE_SUBSTATIONS, item));
-            sceneModel.navigate(sceneModel.routes().container(container));
-        });
-        return link;
+        return Links.create(container.getNameOrId(), target -> sceneModel.openFromRow(item, sceneModel.routes().container(container), target));
     }
 
     // Any match (a substation itself, or any equipment/container found inside one) is revealed here as its

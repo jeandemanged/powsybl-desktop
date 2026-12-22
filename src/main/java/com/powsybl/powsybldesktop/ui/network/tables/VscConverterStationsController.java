@@ -17,7 +17,6 @@ import com.powsybl.iidm.network.VscConverterStation;
 import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.navigation.Page;
-import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
@@ -26,6 +25,7 @@ import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.network.detail.EquipmentDetails;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
 import com.powsybl.powsybldesktop.ui.network.search.SearchBoxController;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
@@ -98,7 +98,7 @@ public class VscConverterStationsController extends AbstractEquipmentTableContro
         TableColumnSupport.configureContainerColumn(voltageLevelColumn,
                 station -> Optional.of(station.getTerminal().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
 
         hvdcLineColumn.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue()));
         hvdcLineColumn.setCellFactory(_ -> new TableCell<VscConverterStation, VscConverterStation>() {
@@ -153,17 +153,9 @@ public class VscConverterStationsController extends AbstractEquipmentTableContro
     }
 
     private Hyperlink hvdcLineLink(HvdcLine hvdcLine, VscConverterStation item) {
-        Hyperlink link = new Hyperlink(hvdcLine.getNameOrId());
-        link.getStyleClass().add("container-link");
-        link.setOnAction(_ -> {
-            if (isEmbedded()) {
-                sceneModel.navigate(sceneModel.routes().container(item.getTerminal().getVoltageLevel(), ContainerTab.HVDC_LINES));
-            } else {
-                sceneModel.replace(ownRoute(item));
-                sceneModel.navigate(sceneModel.routes().table(Page.NETWORK_TABLE_HVDC_LINES, hvdcLine));
-            }
-        });
-        return link;
+        return Links.create(hvdcLine.getNameOrId(), target -> sceneModel.openFromRow(item, isEmbedded()
+                ? sceneModel.routes().container(item.getTerminal().getVoltageLevel(), ContainerTab.HVDC_LINES)
+                : sceneModel.routes().table(Page.NETWORK_TABLE_HVDC_LINES, hvdcLine), target));
     }
 
     @Override
@@ -213,11 +205,6 @@ public class VscConverterStationsController extends AbstractEquipmentTableContro
 
     public void goToVscConverterStation(VscConverterStation station) {
         goToItem(station);
-    }
-
-    @Override
-    Route ownRoute(VscConverterStation station) {
-        return sceneModel.routes().table(Page.NETWORK_TABLE_VSC_CONVERTER_STATIONS, station);
     }
 
     @Override

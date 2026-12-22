@@ -9,7 +9,6 @@ package com.powsybl.powsybldesktop.ui.limitscaling;
 
 import com.powsybl.commons.PowsyblException;
 import com.powsybl.contingency.list.ContingencyList;
-import com.powsybl.iidm.network.Container;
 import com.powsybl.iidm.network.LimitType;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.powsybldesktop.contingency.ContingencyElements;
@@ -26,6 +25,7 @@ import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.controls.FileChooserPreferences;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.ui.window.SceneView;
 import com.powsybl.powsybldesktop.utils.Messages;
@@ -230,13 +230,8 @@ public class LimitScalingsController extends AbstractDisposableController implem
     }
 
     private Hyperlink equipmentLink(AffectedLimit item) {
-        Hyperlink link = new Hyperlink(item.equipment().getNameOrId());
-        link.getStyleClass().add("container-link");
-        link.setOnAction(_ -> {
-            Container<?> container = NetworkSearch.containerOf(item.equipment());
-            sceneModel.navigate(sceneModel.routes().container(container));
-        });
-        return link;
+        return Links.create(item.equipment().getNameOrId(),
+                target -> sceneModel.open(sceneModel.routes().container(NetworkSearch.containerOf(item.equipment())), target));
     }
 
     @Override

@@ -16,6 +16,7 @@ import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.network.detail.EquipmentDetails;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import javafx.beans.binding.Bindings;
 import javafx.event.ActionEvent;
 import javafx.scene.Node;
@@ -67,7 +68,7 @@ public final class CreateDialog {
             parametersModel.guiParametersChanged();
         }
         if (openDetails.isSelected()) {
-            created.ifPresent(identifiable -> EquipmentDetails.open(sceneModel, identifiable));
+            created.ifPresent(identifiable -> EquipmentDetails.open(sceneModel, identifiable, OpenTarget.CURRENT_TAB));
         }
         return created;
     }

@@ -13,8 +13,6 @@ import com.powsybl.iidm.network.Ground;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.VoltageLevel;
-import com.powsybl.powsybldesktop.navigation.Page;
-import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.edit.Injections;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
@@ -65,7 +63,7 @@ public class GroundsController extends AbstractEquipmentTableController<Ground> 
         TableColumnSupport.configureContainerColumn(voltageLevelColumn,
                 ground -> Optional.of(ground.getTerminal().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         TableColumnSupport.configureConnectedColumn(connectedColumn, Ground::getTerminal, terminal -> mainModel.setUpdate(terminal.getVoltageLevel()));
         TableColumnSupport.configureComponentColumn(connectedComponentColumn,
                 ground -> ground.getTerminal().getBusView().getBus(), Bus::getConnectedComponent);
@@ -118,11 +116,6 @@ public class GroundsController extends AbstractEquipmentTableController<Ground> 
 
     public void goToGround(Ground ground) {
         goToItem(ground);
-    }
-
-    @Override
-    Route ownRoute(Ground ground) {
-        return sceneModel.routes().table(Page.NETWORK_TABLE_GROUNDS, ground);
     }
 
     @Override

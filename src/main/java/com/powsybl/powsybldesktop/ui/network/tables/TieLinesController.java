@@ -16,7 +16,6 @@ import com.powsybl.iidm.network.TieLine;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.navigation.Page;
-import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.network.NetworkTieLines;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.search.NetworkSearch;
@@ -24,6 +23,7 @@ import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
 import com.powsybl.powsybldesktop.ui.network.detail.EquipmentDetails;
 import com.powsybl.powsybldesktop.ui.network.edit.EditMenus;
 import com.powsybl.powsybldesktop.ui.network.search.SearchBoxController;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.violations.Loading;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.fxml.FXML;
@@ -118,7 +118,7 @@ public class TieLinesController extends AbstractEquipmentTableController<TieLine
                 tieLine -> Optional.of(tieLine.getTerminal1().getVoltageLevel()),
                 tieLine -> Optional.of(tieLine.getTerminal2().getVoltageLevel()), this::containerCell);
         nameColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getNameOrId()));
-        TableColumnSupport.configureDetailNameColumn(nameColumn, item -> EquipmentDetails.open(sceneModel, item));
+        TableColumnSupport.configureDetailNameColumn(nameColumn, (item, target) -> EquipmentDetails.openFromRow(sceneModel, item, target));
         pairingKeyColumn.setCellValueFactory(cellData -> new ReadOnlyStringWrapper(cellData.getValue().getPairingKey()));
         TableColumnSupport.configureTwoSidedLinkColumn(boundaryLineColumn,
                 TieLine::getBoundaryLine1, TieLine::getBoundaryLine2, this::boundaryLineLink);
@@ -165,17 +165,9 @@ public class TieLinesController extends AbstractEquipmentTableController<TieLine
     }
 
     private Hyperlink boundaryLineLink(BoundaryLine boundaryLine, TieLine item) {
-        Hyperlink link = new Hyperlink(boundaryLine.getNameOrId());
-        link.getStyleClass().add("container-link");
-        link.setOnAction(_ -> {
-            if (isEmbedded()) {
-                sceneModel.navigate(sceneModel.routes().container(boundaryLine.getTerminal().getVoltageLevel(), ContainerTab.BOUNDARY_LINES));
-            } else {
-                sceneModel.replace(ownRoute(item));
-                sceneModel.navigate(sceneModel.routes().table(Page.NETWORK_TABLE_BOUNDARY_LINES, boundaryLine));
-            }
-        });
-        return link;
+        return Links.create(boundaryLine.getNameOrId(), target -> sceneModel.openFromRow(item, isEmbedded()
+                ? sceneModel.routes().container(boundaryLine.getTerminal().getVoltageLevel(), ContainerTab.BOUNDARY_LINES)
+                : sceneModel.routes().table(Page.NETWORK_TABLE_BOUNDARY_LINES, boundaryLine), target));
     }
 
     @Override
@@ -232,11 +224,6 @@ public class TieLinesController extends AbstractEquipmentTableController<TieLine
 
     public void goToTieLine(TieLine tieLine) {
         goToItem(tieLine);
-    }
-
-    @Override
-    Route ownRoute(TieLine tieLine) {
-        return sceneModel.routes().table(Page.NETWORK_TABLE_TIE_LINES, tieLine);
     }
 
     @Override

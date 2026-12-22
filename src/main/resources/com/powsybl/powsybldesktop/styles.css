@@ -484,6 +484,11 @@
 
 /* ===== Substations view (SubstationsController) ===== */
 
+/* the tree's toggle button lies there */
+.substations-tabs > .tab-header-area {
+    -fx-padding: 0 0 0 48px;
+}
+
 /* Catch-all tree group ("no area", "no substation", "no subnetwork"), as opposed to an actual area/subnetwork. */
 .substations-tree-group-placeholder {
     -fx-text-fill: -color-fg-muted;

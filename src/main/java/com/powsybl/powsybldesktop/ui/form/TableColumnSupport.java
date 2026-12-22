@@ -16,7 +16,9 @@ import com.powsybl.iidm.network.TapChanger;
 import com.powsybl.iidm.network.Terminal;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.controls.CopyButtons;
+import com.powsybl.powsybldesktop.ui.window.Links;
 import com.powsybl.powsybldesktop.utils.Messages;
+import com.powsybl.powsybldesktop.utils.OpenTarget;
 import com.powsybl.powsybldesktop.violations.Loading;
 import com.powsybl.powsybldesktop.violations.ViolationTexts;
 import com.powsybl.powsybldesktop.violations.VoltageRange;
@@ -907,8 +909,8 @@ public final class TableColumnSupport {
 
     // The name of an equipment with a detail view, after an info button opening it and a button copying its id (its
     // name from the button's menu). Unlike editing controls, the buttons stay enabled while the network is busy: the
-    // (non-modal) detail view has its own busy lock.
-    public static <S extends Identifiable<?>> void configureDetailNameColumn(TableColumn<S, String> column, Consumer<S> onDetail) {
+    // detail view has its own busy lock.
+    public static <S extends Identifiable<?>> void configureDetailNameColumn(TableColumn<S, String> column, BiConsumer<S, OpenTarget> onDetail) {
         column.setCellFactory(_ -> new NameTableCell<>(onDetail));
     }
 
@@ -925,12 +927,12 @@ public final class TableColumnSupport {
 
     // The info button opening a detail view and the button copying the id (the name from its menu), before content
     // (e.g. a container link), for name columns whose cells aren't plain text (see configureDetailNameColumn).
-    public static HBox withDetailAndCopyButtons(Node content, Identifiable<?> item, Runnable onDetail) {
+    public static HBox withDetailAndCopyButtons(Node content, Identifiable<?> item, Consumer<OpenTarget> onDetail) {
         return buttonsBox(content, () -> item, onDetail);
     }
 
     // onDetail null: no info button
-    private static HBox buttonsBox(Node content, Supplier<? extends Identifiable<?>> item, Runnable onDetail) {
+    private static HBox buttonsBox(Node content, Supplier<? extends Identifiable<?>> item, Consumer<OpenTarget> onDetail) {
         HBox box = new HBox(4);
         if (onDetail != null) {
             box.getChildren().add(detailButton(onDetail));
@@ -940,13 +942,13 @@ public final class TableColumnSupport {
         return box;
     }
 
-    private static Button detailButton(Runnable onDetail) {
+    private static Button detailButton(Consumer<OpenTarget> onDetail) {
         Button infoButton = new Button();
         infoButton.setGraphic(new FontIcon("mdi2i-information-outline"));
         // tells EditLockTest this button opens a view, not an editing dialog
         infoButton.getStyleClass().addAll("icon-button", CopyButtons.NON_EDITING_BUTTON);
         infoButton.setTooltip(new Tooltip(Messages.get("detail.open.tooltip")));
-        infoButton.setOnAction(_ -> onDetail.run());
+        Links.install(infoButton, onDetail);
         return infoButton;
     }
 
@@ -954,11 +956,11 @@ public final class TableColumnSupport {
         private final Label label = new Label();
         private final HBox box;
 
-        NameTableCell(Consumer<S> onDetail) {
+        NameTableCell(BiConsumer<S, OpenTarget> onDetail) {
             Supplier<S> item = () -> getTableRow() == null ? null : getTableRow().getItem();
-            box = buttonsBox(label, item, onDetail == null ? null : () -> {
+            box = buttonsBox(label, item, onDetail == null ? null : target -> {
                 if (item.get() != null) {
-                    onDetail.accept(item.get());
+                    onDetail.accept(item.get(), target);
                 }
             });
         }
