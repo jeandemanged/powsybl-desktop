@@ -35,6 +35,7 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.HeaderBar;
+import javafx.scene.layout.HeaderDragType;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
@@ -117,6 +118,9 @@ final class BrowserWindow extends AbstractDisposableController {
         newTab.setOnAction(_ -> browser.newTab(this));
         HBox tabs = new HBox(tabLine, newTab);
         tabs.getStyleClass().add("browser-tabs");
+        // it covers the title bar, whose background moves the window: so does what is left around the tabs, never nothing
+        // (its padding, see styles.css)
+        HeaderBar.setDragType(tabs, HeaderDragType.DRAGGABLE);
         if (!Platform.isSupported(ConditionalFeature.EXTENDED_WINDOW)) {
             return tabs;
         }

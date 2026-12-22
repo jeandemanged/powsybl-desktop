@@ -469,6 +469,8 @@
 
 .browser-tabs {
     -fx-alignment: center-left;
+    /* always some room to move the window from, however many tabs */
+    -fx-padding: 0 48px 0 0;
     -fx-background-color: -color-bg-subtle;
 }
 

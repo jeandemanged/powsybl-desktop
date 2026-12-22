@@ -25,6 +25,8 @@ import javafx.scene.control.TableView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.HeaderBar;
+import javafx.scene.layout.HeaderDragType;
 import javafx.scene.web.WebView;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
@@ -186,6 +188,25 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
 
         assertEquals(List.of(Page.REPORTS, Page.LOGS, Page.NETWORKS), pages(window()));
         assertEquals(Page.NETWORKS, shownPage());
+    }
+
+    // the title bar where the platform has the tabs in it, unlike the headless one
+    @Test
+    void theWindowIsMovedFromBesideTheTabsHoweverManyThereAre() {
+        BrowserWindow window = browser.windows().getFirst();
+        for (int i = 0; i < 3; i++) {
+            Node newTab = lookup("#newTabButton").query();
+            Node bar = newTab.getParent();
+            double barEnd = bar.localToScene(bar.getLayoutBounds()).getMaxX();
+            assertEquals(HeaderDragType.DRAGGABLE, HeaderBar.getDragType(bar));
+            assertTrue(newTab.localToScene(newTab.getLayoutBounds()).getMaxX() <= barEnd - 40, "no room left");
+            assertNull(HeaderBar.getDragType(lookup("#tabLine").query()));
+            interact(() -> {
+                for (int j = 0; j < 8; j++) {
+                    browser.newTab(window);
+                }
+            });
+        }
     }
 
     @Test
