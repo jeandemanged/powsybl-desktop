@@ -47,7 +47,6 @@ import com.powsybl.powsybldesktop.ui.network.tables.BusesBusViewController;
 import com.powsybl.powsybldesktop.ui.network.tables.DisconnectedElementsController;
 import com.powsybl.powsybldesktop.ui.network.tables.FlowViolationsController;
 import com.powsybl.powsybldesktop.ui.network.tables.GeneratorsController;
-import com.powsybl.powsybldesktop.ui.network.tables.GeographicalTagsController;
 import com.powsybl.powsybldesktop.ui.network.tables.GroundsController;
 import com.powsybl.powsybldesktop.ui.network.tables.HvdcLinesController;
 import com.powsybl.powsybldesktop.ui.network.tables.LccConverterStationsController;
@@ -125,8 +124,6 @@ final class Pages {
                 });
         register(Page.DISCONNECTED_ELEMENTS, "ui/network/tables/disconnected-elements-view.fxml", DisconnectedElementsController::setSceneModel,
                 (controller, routes, route) -> controller.show(routes.contingencyOf(route)));
-        register(Page.GEOGRAPHICAL_TAGS, "ui/network/tables/geographical-tags-view.fxml", GeographicalTagsController::setSceneModel,
-                (controller, routes, route) -> controller.show((Substation) routes.objectOf(route)));
         registerView(Page.MAP, "ui/map/map-view.fxml");
         registerView(Page.CONTINGENCIES, "ui/contingency/contingencies-view.fxml");
         registerView(Page.LIMIT_SCALINGS, "ui/limitscaling/limit-scalings-view.fxml");

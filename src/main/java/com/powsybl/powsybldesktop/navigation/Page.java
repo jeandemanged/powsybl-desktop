@@ -52,7 +52,6 @@ public enum Page {
     NETWORK_TABLE_VIOLATIONS("violations", "main.toolbar.violations", true),
     FLOW_VIOLATIONS("flow-violations", "violations.page", true),
     DISCONNECTED_ELEMENTS("disconnected-elements", "securityAnalysisResults.column.disconnectedElements", true),
-    GEOGRAPHICAL_TAGS("geographical-tags", "substations.column.geographicalTags", true),
     REPORTS("reports", "main.toolbar.reports", false),
     PARAMETERS("parameters", "desktop.common.parameters", false),
     EQUIPMENT("equipment", "detail.open.tooltip", true),
