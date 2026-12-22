@@ -9,6 +9,7 @@ package com.powsybl.powsybldesktop.rao;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.powsybl.commons.extensions.Extension;
 import com.powsybl.openrao.commons.OpenRaoException;
 import com.powsybl.openrao.commons.Unit;
@@ -73,6 +74,8 @@ public final class CracCreationParametersSupport {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String GROUP_SEPARATOR = " + ";
+    private static final String POLES = "poles";
+    private static final String EIC = "eic";
 
     private CracCreationParametersSupport() {
     }
@@ -89,12 +92,30 @@ public final class CracCreationParametersSupport {
         }
     }
 
+    /**
+     * Reads OpenRAO's JSON, from before OpenRAO 7.6 too: an internal HVDC's pole now needs an EIC, a missing one read as
+     * blank.
+     */
     public static CracCreationParameters fromJson(JsonNode node) {
+        JsonNode migrated = node.deepCopy();
+        addMissingPoleEics(migrated);
         try {
-            return JsonCracCreationParameters.read(new ByteArrayInputStream(MAPPER.writeValueAsBytes(node)));
+            return JsonCracCreationParameters.read(new ByteArrayInputStream(MAPPER.writeValueAsBytes(migrated)));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    // the poles of the flow-based constraint document's internal HVDCs, the only "poles" of the format
+    private static void addMissingPoleEics(JsonNode node) {
+        if (node.get(POLES) instanceof JsonNode poles && poles.isArray()) {
+            poles.forEach(pole -> {
+                if (pole instanceof ObjectNode poleObject && !poleObject.has(EIC)) {
+                    poleObject.put(EIC, "");
+                }
+            });
+        }
+        node.forEach(CracCreationParametersSupport::addMissingPoleEics);
     }
 
     // ----- all formats: default monitored line side -----
@@ -434,12 +455,12 @@ public final class CracCreationParametersSupport {
     // ----- flow-based constraint document: internal HVDCs -----
 
     /**
-     * Rows: HVDC EIC, HVDC code, pole id, converter node, converter station; a row per converter.
+     * Rows: HVDC EIC, HVDC code, pole id, pole EIC (optional), converter node, converter station; a row per converter.
      */
     public static List<List<String>> hvdcConvertersRows(FbConstraintCracCreationParameters parameters) {
         List<List<String>> rows = new ArrayList<>();
         parameters.getInternalHvdcs().forEach(hvdc -> hvdc.poles().forEach(pole -> pole.converters()
-                .forEach(converter -> rows.add(List.of(hvdc.eic(), hvdc.code(), pole.id(), converter.node(), converter.station())))));
+                .forEach(converter -> rows.add(List.of(hvdc.eic(), hvdc.code(), pole.id(), pole.eic(), converter.node(), converter.station())))));
         return rows;
     }
 
@@ -461,14 +482,24 @@ public final class CracCreationParametersSupport {
 
     /**
      * Sets the internal HVDCs of both tables at once, grouped by HVDC (EIC and code) and pole, in the order they appear.
+     * A pole's EIC, which OpenRAO's CRAC creation doesn't use, is the one its converter rows give, blank if none.
      */
     public static void setInternalHvdcs(FbConstraintCracCreationParameters parameters, List<List<String>> converterRows, List<List<String>> lineRows) {
         Map<PoleKey, List<HvdcConverter>> converters = new LinkedHashMap<>();
+        Map<PoleKey, String> poleEics = new HashMap<>();
         Map<PoleKey, List<HvdcLine>> lines = new LinkedHashMap<>();
         for (int i = 0; i < converterRows.size(); i++) {
             List<String> row = converterRows.get(i);
-            converters.computeIfAbsent(new PoleKey(required(row, 0, i), required(row, 1, i), required(row, 2, i)), _ -> new ArrayList<>())
-                    .add(new HvdcConverter(required(row, 3, i), required(row, 4, i)));
+            PoleKey key = new PoleKey(required(row, 0, i), required(row, 1, i), required(row, 2, i));
+            String poleEic = cell(row, 3);
+            if (!poleEic.isEmpty()) {
+                String known = poleEics.putIfAbsent(key, poleEic);
+                if (known != null && !known.equals(poleEic)) {
+                    throw invalid(i, Messages.get("cracCreation.hvdc.poleEic", key.pole(), known));
+                }
+            }
+            converters.computeIfAbsent(key, _ -> new ArrayList<>())
+                    .add(new HvdcConverter(required(row, 4, i), required(row, 5, i)));
         }
         for (int i = 0; i < lineRows.size(); i++) {
             List<String> row = lineRows.get(i);
@@ -478,9 +509,10 @@ public final class CracCreationParametersSupport {
         }
         Map<HvdcKey, List<HvdcPole>> poles = new LinkedHashMap<>();
         converters.forEach((key, poleConverters) -> poles.computeIfAbsent(new HvdcKey(key.eic(), key.code()), _ -> new ArrayList<>())
-                .add(new HvdcPole(key.pole(), poleConverters, lines.getOrDefault(key, List.of()))));
+                .add(new HvdcPole(key.pole(), poleEics.getOrDefault(key, ""), poleConverters, lines.getOrDefault(key, List.of()))));
+        // the market area and the multi-terminal and bipolar flags aren't written in OpenRAO's JSON (7.6.1)
         parameters.setInternalHvdcs(poles.entrySet().stream()
-                .map(entry -> new InternalHvdc(entry.getKey().eic(), entry.getKey().code(), entry.getValue()))
+                .map(entry -> new InternalHvdc(entry.getKey().eic(), entry.getKey().code(), entry.getValue(), null, false, false))
                 .toList());
     }
 

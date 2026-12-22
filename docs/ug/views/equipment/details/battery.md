@@ -28,7 +28,9 @@ See [Connection](index.md#connection-section).
 
 ### Voltage Regulation
 
-See [Voltage Regulation](index.md#voltage-regulation-section). Modes **Voltage** and **Reactive Power**; **Reactive Power** needs a remote regulated terminal.
+See [Voltage Regulation](index.md#voltage-regulation-section). Modes **Voltage**, **Reactive Power** and **Reactive Power per Active Power (tan φ)**; **Reactive Power** needs a
+remote regulated terminal, **Reactive Power per Active Power** a local one, its **Slope** being the tan φ: the target
+Q is then the slope times the target P.
 
 ## Other tabs
 

@@ -27,17 +27,21 @@ import com.powsybl.openrao.raoapi.parameters.RaoParameters;
 import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.NetworkStudy;
 import com.powsybl.powsybldesktop.logs.LogsModel.LogEntry;
+import com.powsybl.powsybldesktop.rao.CnecEdits;
 import com.powsybl.powsybldesktop.rao.RaoResultAndReport;
+import com.powsybl.powsybldesktop.rao.RaoResults;
 import com.powsybl.powsybldesktop.rao.RaoRun;
 import com.powsybl.powsybldesktop.rao.RaoTestCases;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityAnalysisMode;
 import com.powsybl.powsybldesktop.sensitivity.SensitivityFactorMatrix;
+import com.powsybl.powsybldesktop.sensitivity.SensitivityResultRows;
 import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.security.SecurityAnalysisResult;
 import com.powsybl.security.limitscaling.LimitScaling;
 import com.powsybl.sensitivity.SensitivityAnalysisResult;
 import com.powsybl.sensitivity.SensitivityFunctionType;
 import com.powsybl.sensitivity.SensitivityState;
+import com.powsybl.sensitivity.SensitivityStateStatus;
 import com.powsybl.sensitivity.SensitivityValue;
 import com.powsybl.sensitivity.SensitivityVariableSet;
 import com.powsybl.sensitivity.SensitivityVariableType;
@@ -108,8 +112,9 @@ class StudyTest {
         study14.getSensitivityFactorMatrices().add(matrix);
         study14.getSensitivityVariableSets().add(glsk);
         SensitivityAnalysisResult sensitivityResult = new SensitivityAnalysisResult(matrix.factors(),
-                List.of(new SensitivityAnalysisResult.SensitivityStateStatus(SensitivityState.postContingency("L1-2-1"), SensitivityAnalysisResult.Status.FAILURE)),
-                List.of("L1-2-1"), List.of(), List.of(new SensitivityValue(0, -1, -1, 0.25, 12)));
+                List.of(new SensitivityStateStatus(SensitivityState.postContingency("L1-2-1"),
+                        List.of(new SensitivityStateStatus.ComponentStatus(0, 0, LoadFlowResult.ComponentResult.Status.FAILED, "")))),
+                List.of("L1-2-1"), List.of(), List.of(new SensitivityValue(0, -1, -1, 0.25, 12)), true);
         study14.setSensitivityAnalysisResult(sensitivityResult, List.of(matrix), true);
         mainModel.getParametersModel().loadFlowParametersProperty().getValue().setDc(true);
         mainModel.addReport(ReportNode.newRootReportNode().withAllResourceBundlesFromClasspath().withMessageTemplate("desktop.loadFlow").build());
@@ -147,8 +152,8 @@ class StudyTest {
         assertEquals(List.of(matrix), restored14.getSensitivityAnalysisMatrices());
         assertTrue(restored14.isSensitivityAnalysisDc());
         assertEquals(0.25, restored14.getSensitivityAnalysisResult().getPreContingencyValues().getFirst().getValue());
-        assertEquals(SensitivityAnalysisResult.Status.FAILURE,
-                restored14.getSensitivityAnalysisResult().getStateStatus(SensitivityState.postContingency("L1-2-1")));
+        assertEquals(SensitivityResultRows.Status.FAILURE,
+                SensitivityResultRows.status(restored14.getSensitivityAnalysisResult().getStateStatuses().getFirst()));
         assertNull(restored.getStudy(restored.getNetworks().getLast()).getSensitivityAnalysisResult());
         assertNull(restored.getStudy(restored.getNetworks().getLast()).getLoadFlowResult());
         assertTrue(restored.getParametersModel().loadFlowParametersProperty().getValue().isDc());
@@ -217,8 +222,8 @@ class StudyTest {
         NetworkStudy study = mainModel.getStudy(mainModel.getNetworks().getFirst());
         Crac crac = study.getCrac();
         FlowCnec cnec = crac.getFlowCnec("L1 curative");
-        double flowA = study.getRaoResult().getFlow(crac.getInstant("curative"), study.getRaoCrac().getFlowCnec("L1 curative"), TwoSides.ONE, Unit.AMPERE);
-        double flowMw = study.getRaoResult().getFlow(crac.getInstant("curative"), study.getRaoCrac().getFlowCnec("L1 curative"), TwoSides.ONE, Unit.MEGAWATT);
+        double flowA = RaoResults.flows(study.getRaoResult()).orElseThrow().getFlow(crac.getInstant("curative"), study.getRaoCrac().getFlowCnec("L1 curative"), TwoSides.ONE, Unit.AMPERE);
+        double flowMw = RaoResults.flows(study.getRaoResult()).orElseThrow().getFlow(crac.getInstant("curative"), study.getRaoCrac().getFlowCnec("L1 curative"), TwoSides.ONE, Unit.MEGAWATT);
 
         List<String> warnings = new ArrayList<>();
         NetworkStudy restored = saveAndRestore(mainModel, tempDir.resolve("study.psbx"), EnumSet.allOf(Study.Part.class), warnings);
@@ -227,7 +232,7 @@ class StudyTest {
         Crac restoredCrac = restored.getCrac();
         assertEquals(crac.getId(), restoredCrac.getId());
         assertEquals(crac.getCnecs().size(), restoredCrac.getCnecs().size());
-        assertEquals(cnec.getThresholds().size(), restoredCrac.getFlowCnec("L1 curative").getThresholds().size());
+        assertEquals(CnecEdits.thresholds(cnec), CnecEdits.thresholds(restoredCrac.getFlowCnec("L1 curative")));
         assertEquals(List.of("a report line"), restored.getCracCreationReport());
         // up to date, on a CRAC of its own
         assertFalse(restored.isRaoResultOutdated());
@@ -240,8 +245,8 @@ class StudyTest {
                 result.getActivatedNetworkActionsDuringState(resultCrac.getState(RaoTestCases.CONTINGENCY, resultCrac.getInstant("curative"))));
         FlowCnec resultCnec = resultCrac.getFlowCnec("L1 curative");
         // OpenRAO's JSON rounds them to 2 decimals
-        assertEquals(flowA, result.getFlow(resultCrac.getInstant("curative"), resultCnec, TwoSides.ONE, Unit.AMPERE), 0.01);
-        assertEquals(flowMw, result.getFlow(resultCrac.getInstant("curative"), resultCnec, TwoSides.ONE, Unit.MEGAWATT), 0.01);
+        assertEquals(flowA, RaoResults.flows(result).orElseThrow().getFlow(resultCrac.getInstant("curative"), resultCnec, TwoSides.ONE, Unit.AMPERE), 0.01);
+        assertEquals(flowMw, RaoResults.flows(result).orElseThrow().getFlow(resultCrac.getInstant("curative"), resultCnec, TwoSides.ONE, Unit.MEGAWATT), 0.01);
 
         // an edit of the restored CRAC outdates it
         restored.cracEdited();

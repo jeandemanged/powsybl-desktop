@@ -15,7 +15,7 @@ A link to the voltage level, and the generator symbol with the solved values and
 | Field | Editor | Meaning |
 |---|---|---|
 | **Energy Source** | Choice box | `HYDRO`, `NUCLEAR`, `WIND`, `THERMAL`, `SOLAR` or `OTHER`. |
-| **Condenser** | Read-only | Whether the generator is a synchronous condenser. |
+| **Condenser** | Check box | Whether the generator can work as a synchronous condenser. |
 | **Rated S** | Text field | Rated apparent power (MVA). |
 
 ### Connection
@@ -36,7 +36,9 @@ See [Connection](index.md#connection-section).
 
 ### Voltage Regulation
 
-See [Voltage Regulation](index.md#voltage-regulation-section). Modes **Voltage** and **Reactive Power**; **Reactive Power** needs a remote regulated terminal.
+See [Voltage Regulation](index.md#voltage-regulation-section). Modes **Voltage**, **Reactive Power** and **Reactive Power per Active Power (tan φ)**; **Reactive Power** needs a
+remote regulated terminal, **Reactive Power per Active Power** a local one, its **Slope** being the tan φ: the target
+Q is then the slope times the target P.
 
 ## Other tabs
 

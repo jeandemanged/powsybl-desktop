@@ -256,7 +256,10 @@ Edits run `onEdit()` (`mainModel.setUpdate`).
   the id, or offering id or name when there is a name; the networks details pane).
 
 Show IIDM attributes as IIDM holds them, not the tables' simplified columns, and only the values IIDM accepts for the
-type (e.g. regulation modes per `VoltageRegulationUtils`).
+type (e.g. regulation modes per `VoltageRegulationUtils`). In the reactive power per active power (tan φ) mode of
+generators and batteries (powsybl-core 7.5, local only), the target Q is the slope times the target P:
+`VoltageRegulations.regulatingTargetQ` / `ownTargetQ` show it and `setRegulatingTargetQ` refuses editing it. The
+creation forms leave that mode out (no slope field).
 
 The selected network's details are not a separate view but the networks view's details pane (`NetworksController`):
 its fields (id and name editable, the id through IIDM's `setId`, for subnetworks too), then tabs reusing

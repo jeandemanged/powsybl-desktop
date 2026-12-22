@@ -40,7 +40,7 @@ public final class CracElements {
     }
 
     /**
-     * All the remedial actions of {@code crac}: its network actions and range actions. OpenRAO 7.5.1's
+     * All the remedial actions of {@code crac}: its network actions and range actions. OpenRAO 7.6.1's
      * {@code Crac.getRemedialActions} leaves out the counter-trade range actions.
      */
     public static Stream<RemedialAction<?>> remedialActions(Crac crac) {

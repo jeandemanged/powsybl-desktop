@@ -46,7 +46,7 @@ import java.util.stream.Collectors;
  * change replaces the action by a new one with the same usage rules ({@link RangeActionEdits#change}), applied at once
  * (Enter or focus loss for the text fields, each edit for the tables) and told {@code onEdited}; a refused change is told
  * and the fields reverted (the tables kept as typed, to be fixed). Its usage rules are replaced likewise
- * ({@link UsageRulesPane}, {@link UsageRuleEdits#set}). A counter-trade, which OpenRAO 7.5.1 can't remove, is read-only.
+ * ({@link UsageRulesPane}, {@link UsageRuleEdits#set}). A counter-trade, which OpenRAO 7.6.1 can't remove, is read-only.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
@@ -221,7 +221,7 @@ final class RangeActionForm {
             rangesEditor.setRows(RangeActionEdits.rangeRows(spec.ranges()));
             keysEditor.setRows(RangeActionEdits.keyRows(spec.elements()));
             connectedAreasEditor.setRows(RangeActionEdits.connectedAreaRows(spec.connectedAreas()));
-            // OpenRAO 7.5.1 can't remove a counter-trade, so can't replace it
+            // OpenRAO 7.6.1 can't remove a counter-trade, so can't replace it
             boolean editable = type != Type.COUNTER_TRADE;
             for (TextField field : textFields()) {
                 field.setEditable(editable);

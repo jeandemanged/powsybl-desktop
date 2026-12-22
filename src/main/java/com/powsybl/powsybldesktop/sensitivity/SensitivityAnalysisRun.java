@@ -23,11 +23,7 @@ import com.powsybl.sensitivity.SensitivityAnalysisResult;
 import com.powsybl.sensitivity.SensitivityAnalysisRunParameters;
 import com.powsybl.sensitivity.SensitivityFactor;
 import com.powsybl.sensitivity.SensitivityVariableSet;
-import com.powsybl.sensitivity.json.JsonSensitivityAnalysisParameters;
 
-import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -179,14 +175,7 @@ public final class SensitivityAnalysisRun {
      * AC or DC as {@code mode} says.
      */
     public static SensitivityAnalysisParameters copyParameters(SensitivityAnalysisParameters parameters, SensitivityAnalysisMode mode) {
-        byte[] json;
-        try {
-            json = JsonSensitivityAnalysisParameters.createObjectMapper().writeValueAsBytes(parameters);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-        SensitivityAnalysisParameters copy = JsonSensitivityAnalysisParameters.read(new ByteArrayInputStream(json));
-        copy.setLoadFlowParameters(parameters.getLoadFlowParameters().copy());
+        SensitivityAnalysisParameters copy = parameters.copy();
         copy.getLoadFlowParameters().setDc(mode.isDc(parameters.getLoadFlowParameters()));
         return copy;
     }

@@ -10,6 +10,7 @@ package com.powsybl.powsybldesktop.ui.network.detail;
 import com.powsybl.iidm.network.Battery;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
+import com.powsybl.powsybldesktop.network.VoltageRegulations;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailSections;
@@ -70,7 +71,7 @@ public class BatteryDetailController extends AbstractEquipmentDetailController<B
 
     private ReactiveLimitsPane.OperatingPoints operatingPoints() {
         // generator convention, the terminal's being load convention
-        return new ReactiveLimitsPane.OperatingPoints(equipment.getTargetP(), equipment.getLocalTargetQ(),
+        return new ReactiveLimitsPane.OperatingPoints(equipment.getTargetP(), VoltageRegulations.ownTargetQ(equipment),
                 -equipment.getTerminal().getP(), -equipment.getTerminal().getQ());
     }
 }

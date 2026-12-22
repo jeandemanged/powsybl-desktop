@@ -8,6 +8,7 @@
 package com.powsybl.powsybldesktop.sensitivity;
 
 import com.powsybl.contingency.ContingencyContext;
+import com.powsybl.sensitivity.SensitivityAnalysisResult;
 import com.powsybl.sensitivity.SensitivityFactor;
 import com.powsybl.sensitivity.SensitivityFunctionType;
 import com.powsybl.sensitivity.SensitivityVariableSet;
@@ -24,6 +25,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
@@ -108,6 +110,34 @@ class SensitivityFactorsIOTest {
                 .sorted(Comparator.comparing(WeightedSensitivityVariable::getId))
                 .map(variable -> variable.getId() + "=" + variable.getWeight())
                 .toList());
+    }
+
+    // as saved before powsybl-core 7.5 (result version 1.2): a status per state, read as a single component's
+    @Test
+    void resultOfVersion12IsReadWithItsStatuses() throws IOException {
+        Path path = folder.resolve("result.json");
+        Files.writeString(path, """
+                {
+                  "version" : "1.2",
+                  "sensitivityFactors" : [ {
+                    "functionType" : "BRANCH_ACTIVE_POWER_1", "functionId" : "l", "variableType" : "INJECTION_ACTIVE_POWER",
+                    "variableId" : "g", "variableSet" : false, "contingencyContextType" : "ALL"
+                  } ],
+                  "sensitivityValues" : [ { "factorIndex" : 0, "value" : 1.0, "functionReference" : 2.0 } ],
+                  "stateStatus" : [
+                    { "contingencyId" : null, "operatorStrategyId" : null, "status" : "SUCCESS" },
+                    { "contingencyId" : "c1", "operatorStrategyId" : null, "status" : "FAILURE" },
+                    { "contingencyId" : "c2", "operatorStrategyId" : null, "status" : "NO_IMPACT" } ],
+                  "contingencyIds" : [ "c1", "c2" ],
+                  "operatorStrategyIds" : [ ]
+                }
+                """);
+
+        SensitivityAnalysisResult result = SensitivityFactorsIO.readResult(path);
+
+        assertTrue(result.isComputationComplete());
+        assertEquals(List.of(SensitivityResultRows.Status.SUCCESS, SensitivityResultRows.Status.FAILURE, SensitivityResultRows.Status.NO_IMPACT),
+                result.getStateStatuses().stream().map(SensitivityResultRows::status).toList());
     }
 
     @Test

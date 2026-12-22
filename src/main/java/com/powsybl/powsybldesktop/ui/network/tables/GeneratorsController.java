@@ -124,7 +124,7 @@ public class GeneratorsController extends AbstractEquipmentTableController<Gener
                 Generator::isRegulating, (generator, on) -> VoltageRegulations.setRegulating(generator, RegulationMode.VOLTAGE, on));
 
         TableColumnSupport.configureChoiceColumn(regulationModeColumn, VoltageRegulations::mode, VoltageRegulations::setMode,
-                List.of(RegulationMode.VOLTAGE, RegulationMode.REACTIVE_POWER), VoltageRegulations.MODE_FORMAT);
+                List.of(RegulationMode.VOLTAGE, RegulationMode.REACTIVE_POWER, RegulationMode.REACTIVE_POWER_PER_ACTIVE_POWER), VoltageRegulations.MODE_FORMAT);
 
         targetVColumn.setCellValueFactory(cellData -> new ReadOnlyObjectWrapper<>(cellData.getValue().getRegulatingTargetV()));
         TableColumnSupport.configureDoubleColumn(targetVColumn, format(GuiParameters.Quantity.VOLTAGE));

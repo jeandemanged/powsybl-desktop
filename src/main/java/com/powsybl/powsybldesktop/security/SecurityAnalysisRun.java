@@ -24,12 +24,9 @@ import com.powsybl.security.SecurityAnalysis;
 import com.powsybl.security.SecurityAnalysisParameters;
 import com.powsybl.security.SecurityAnalysisReport;
 import com.powsybl.security.SecurityAnalysisRunParameters;
-import com.powsybl.security.json.JsonSecurityAnalysisParameters;
 import com.powsybl.security.limitscaling.LimitScaling;
 import com.powsybl.security.monitor.StateMonitor;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -131,11 +128,7 @@ public final class SecurityAnalysisRun {
      * A copy of {@code parameters}, so that a run doesn't see the parameters window's in-place edits made meanwhile.
      */
     public static SecurityAnalysisParameters copyParameters(SecurityAnalysisParameters parameters) {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        JsonSecurityAnalysisParameters.write(parameters, out);
-        SecurityAnalysisParameters copy = JsonSecurityAnalysisParameters.read(new ByteArrayInputStream(out.toByteArray()));
-        copy.setLoadFlowParameters(parameters.getLoadFlowParameters().copy());
-        return copy;
+        return parameters.copy();
     }
 
     /**

@@ -205,7 +205,9 @@ public final class InjectionCreations {
             form.section("desktop.common.column.voltageRegulation");
             List<RegulationMode> modes = new ArrayList<>();
             modes.add(null);
-            modes.addAll(DetailSections.values(RegulationMode.class));
+            // not the tan φ mode, whose slope the form doesn't ask for
+            DetailSections.values(RegulationMode.class).stream().filter(regulationMode -> regulationMode != RegulationMode.REACTIVE_POWER_PER_ACTIVE_POWER)
+                    .forEach(modes::add);
             mode = form.choice("desktop.common.column.regulationMode", modes, VoltageRegulations.MODE_FORMAT, defaultMode, false);
             regulating = form.check("desktop.common.column.regulating", defaultMode != null);
             targetV = form.number("desktop.common.column.targetV", DetailForm.KV, Double.NaN, false);

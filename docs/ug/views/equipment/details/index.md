@@ -73,7 +73,8 @@ Depending on the equipment kind:
   each group the current, active power and apparent power limits: permanent limit and temporary limits (**Name**,
   **Value**, **Acceptable Duration**, **Fictitious**), with the side's present value. When enabled
   [limit scalings](../../inputs/limit_scalings.md) scale a selected group's limits in the base case, a read-only **Scaled Value**
-  column shows the scaled limits next to the original ones (not for boundary lines: see the tie line instead).
+  column shows the scaled limits next to the original ones (for a boundary line paired in a tie line: see the tie line
+  instead).
 
   ![The Limits tab of a line](../../../_generated/images/details-line-limits.png)
 
@@ -111,9 +112,9 @@ terminal (text fields).
 |---|---|---|
 | **Defined** | Read-only | Whether the equipment has a voltage regulation. The delete button next to it (**Remove the voltage regulation**) removes it. |
 | **Regulating** | Check box | Whether the regulation is active. |
-| **Regulation Mode** | Choice box | **Voltage**, **Reactive Power** or **Voltage per Reactive Power**, depending on the equipment. |
+| **Regulation Mode** | Choice box | **Voltage**, **Reactive Power**, **Voltage per Reactive Power** or **Reactive Power per Active Power (tan φ)**, depending on the equipment. |
 | **Target Value**, **Target Deadband** | Text field | In kV or MVar, depending on the mode. |
-| **Slope** | Text field | In kV/MVar. |
+| **Slope** | Text field | In kV/MVar, or the tan φ (MVar/MW) in the **Reactive Power per Active Power** mode. |
 | **Regulated Terminal** | Link | **Local**, or a link to the voltage level of the remote regulated terminal. The pencil button (**Choose the regulated terminal**) opens a terminal picker; **Regulate locally** comes back to the local terminal. |
 | **Regulated Bus Voltage** | Read-only | Solved voltage of the regulated bus (kV). |
 

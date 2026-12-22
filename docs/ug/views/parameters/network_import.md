@@ -13,5 +13,8 @@ tooltip the parameter's name and default value. Depending on the parameter, the 
 text field (comma separated for a list). Clearing a field, or setting it back to the default, restores the default
 value. A format without parameters shows "This format has no parameters."
 
+UCTE's **Post processors** field, a list of names, shows the installed post-processors in its tooltip and when empty
+(none come with the application).
+
 The parameters of each format are documented in the
 [PowSyBl grid exchange formats documentation](https://powsybl.readthedocs.io/projects/powsybl-core/en/latest/grid_exchange_formats/index.html).

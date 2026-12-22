@@ -47,8 +47,8 @@ import java.util.function.Consumer;
  * Flow violations follow PowSyBl's {@code LimitViolationDetection}: on every selected operational limits group, a
  * temporary limit violation when a temporary limit is crossed, a permanent limit violation otherwise. Limits are the
  * ones of the given {@link LimitsComputer}, scaled by the enabled limit scalings, and so are loadings. Boundary lines
- * aren't checked by PowSyBl, nor supported by its {@link LimitsComputer}s, so unpaired ones are checked here on their
- * unmodified limits; paired ones are covered by their tie line.
+ * aren't checked by PowSyBl, so unpaired ones are checked here, on their limits as {@link #limits} gives
+ * them (scaled like Open Load Flow's security analysis does); paired ones are covered by their tie line.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
@@ -99,7 +99,7 @@ public final class NetworkViolations {
             }
         });
         network.getBoundaryLineStream(BoundaryLineFilter.UNPAIRED).forEach(boundaryLine ->
-                checkFlows(boundaryLine, ThreeSides.ONE, boundaryLine.getTerminal(), type -> unmodifiedLimits(boundaryLine, type),
+                checkFlows(boundaryLine, ThreeSides.ONE, boundaryLine.getTerminal(), type -> limits(limitsComputer, boundaryLine, type, ThreeSides.ONE),
                         flowConsumer, loadingConsumer));
         flowViolations.replaceAll((_, violations) -> violations.stream().sorted(FlowViolation.SEVERITY).toList());
 
@@ -110,15 +110,25 @@ public final class NetworkViolations {
         return new NetworkViolations(Map.copyOf(flowViolations), Map.copyOf(voltageViolations), Map.copyOf(loadings));
     }
 
-    private interface LimitsGetter {
-        Collection<LimitsContainer<LoadingLimits>> limits(LimitType type);
+    /**
+     * The limits of {@code equipment} on {@code side} as {@code limitsComputer} computes them, for a boundary line its
+     * unmodified ones if {@code limitsComputer} gives none: PowSyBl's own computers (e.g.
+     * {@link LimitsComputer#NO_MODIFICATIONS}) don't handle boundary lines, unlike {@code LimitScalings.limitsComputer}'s.
+     */
+    public static Collection<LimitsContainer<LoadingLimits>> limits(LimitsComputer<Identifiable<?>, LoadingLimits> limitsComputer,
+                                                                    Identifiable<?> equipment, LimitType type, ThreeSides side) {
+        Collection<LimitsContainer<LoadingLimits>> limits = limitsComputer.computeLimits(equipment, type, side, false);
+        if (limits.isEmpty() && equipment instanceof BoundaryLine boundaryLine && side == ThreeSides.ONE) {
+            return boundaryLine.getAllSelectedOperationalLimitsGroups().stream()
+                    .<LimitsContainer<LoadingLimits>>mapMulti((group, downstream) -> group.getLoadingLimits(type)
+                            .ifPresent(groupLimits -> downstream.accept(new IdenticalLimitsContainer<>(groupLimits, group.getId()))))
+                    .toList();
+        }
+        return limits;
     }
 
-    private static Collection<LimitsContainer<LoadingLimits>> unmodifiedLimits(BoundaryLine boundaryLine, LimitType type) {
-        return boundaryLine.getAllSelectedOperationalLimitsGroups().stream()
-                .<LimitsContainer<LoadingLimits>>mapMulti((group, downstream) -> group.getLoadingLimits(type)
-                        .ifPresent(limits -> downstream.accept(new IdenticalLimitsContainer<>(limits, group.getId()))))
-                .toList();
+    private interface LimitsGetter {
+        Collection<LimitsContainer<LoadingLimits>> limits(LimitType type);
     }
 
     private static void checkFlows(Identifiable<?> equipment, ThreeSides side, Terminal terminal, LimitsGetter limitsGetter,

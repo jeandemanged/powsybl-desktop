@@ -8,9 +8,11 @@
 package com.powsybl.powsybldesktop.sensitivity;
 
 import com.powsybl.contingency.ContingencyContext;
+import com.powsybl.loadflow.LoadFlowResult;
 import com.powsybl.sensitivity.SensitivityAnalysisResult;
 import com.powsybl.sensitivity.SensitivityFactor;
 import com.powsybl.sensitivity.SensitivityState;
+import com.powsybl.sensitivity.SensitivityStateStatus;
 import com.powsybl.sensitivity.SensitivityValue;
 
 import java.util.ArrayList;
@@ -28,10 +30,19 @@ import java.util.Map;
 public final class SensitivityResultRows {
 
     /**
+     * A state's status, from its components' load flow statuses in the result (see {@link #status}).
+     */
+    public enum Status {
+        SUCCESS,
+        FAILURE,
+        NO_IMPACT
+    }
+
+    /**
      * The pre-contingency state or a post-contingency one, and its status: only post-contingency states have one in
      * the result, a failed base case failing the whole analysis.
      */
-    public record State(SensitivityState state, SensitivityAnalysisResult.Status status) {
+    public record State(SensitivityState state, Status status) {
         public boolean preContingency() {
             return state.contingencyId() == null;
         }
@@ -50,15 +61,36 @@ public final class SensitivityResultRows {
      * The pre-contingency state then the post-contingency ones, in the result's order.
      */
     public static List<State> states(SensitivityAnalysisResult result) {
-        Map<SensitivityState, SensitivityAnalysisResult.Status> statuses = new HashMap<>();
-        result.getStateStatuses().forEach(status -> statuses.put(status.getState(), status.getStatus()));
+        Map<SensitivityState, Status> statuses = new HashMap<>();
+        result.getStateStatuses().forEach(status -> statuses.put(status.getState(), status(status)));
         List<State> states = new ArrayList<>();
-        states.add(new State(SensitivityState.PRE_CONTINGENCY, SensitivityAnalysisResult.Status.SUCCESS));
+        states.add(new State(SensitivityState.PRE_CONTINGENCY, Status.SUCCESS));
         for (String contingencyId : result.getContingencyIds()) {
             SensitivityState state = SensitivityState.postContingency(contingencyId);
-            states.add(new State(state, statuses.getOrDefault(state, SensitivityAnalysisResult.Status.SUCCESS)));
+            states.add(new State(state, statuses.getOrDefault(state, Status.SUCCESS)));
         }
         return states;
+    }
+
+    /**
+     * The status of a state from its components' load flow statuses (powsybl-core 7.5, Open Load Flow writing one, for
+     * the main component): no impact when none was computed, failed when one wasn't, else a success. Results saved
+     * before read back the same: SUCCESS as converged, FAILURE as failed and NO_IMPACT as not computed.
+     */
+    public static Status status(SensitivityStateStatus status) {
+        List<LoadFlowResult.ComponentResult.Status> statuses = status.getComponentsLoadFlowStatusList().stream()
+                .map(SensitivityStateStatus.ComponentStatus::status).toList();
+        if (!statuses.isEmpty() && statuses.stream().allMatch(componentStatus -> componentStatus == LoadFlowResult.ComponentResult.Status.NO_CALCULATION)) {
+            return Status.NO_IMPACT;
+        }
+        return statuses.stream().anyMatch(SensitivityResultRows::failed) ? Status.FAILURE : Status.SUCCESS;
+    }
+
+    private static boolean failed(LoadFlowResult.ComponentResult.Status status) {
+        return switch (status) {
+            case CONVERGED, NO_CALCULATION -> false;
+            case MAX_ITERATION_REACHED, FAILED -> true;
+        };
     }
 
     /**

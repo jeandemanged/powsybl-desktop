@@ -50,7 +50,7 @@
         <TabPane tabClosingPolicy="UNAVAILABLE" VBox.vgrow="ALWAYS">
             <tabs>
                 <Tab text="%about.tab.versions">
-                    <TableView fx:id="versionsTableView" prefHeight="215.0" prefWidth="780.0">
+                    <TableView fx:id="versionsTableView" prefHeight="245.0" prefWidth="780.0">
                         <columns>
                             <TableColumn fx:id="moduleNameColumn" prefWidth="210.0" text="%about.column.moduleName"/>
                             <TableColumn fx:id="versionColumn" prefWidth="150.0" text="%about.column.version"/>
@@ -63,7 +63,7 @@
                     </TableView>
                 </Tab>
                 <Tab text="%about.tab.java">
-                    <TableView fx:id="javaTableView" prefHeight="215.0" prefWidth="780.0">
+                    <TableView fx:id="javaTableView" prefHeight="245.0" prefWidth="780.0">
                         <columns>
                             <TableColumn fx:id="javaPropertyColumn" prefWidth="210.0" text="%about.column.property"/>
                             <TableColumn fx:id="javaValueColumn" prefWidth="570.0" text="%about.column.value"/>
@@ -74,7 +74,7 @@
                     </TableView>
                 </Tab>
                 <Tab text="%about.tab.thirdParty">
-                    <TextArea fx:id="thirdPartyTextArea" editable="false" prefHeight="215.0" prefWidth="780.0"
+                    <TextArea fx:id="thirdPartyTextArea" editable="false" prefHeight="245.0" prefWidth="780.0"
                               style="-fx-font-family: monospace;"/>
                 </Tab>
             </tabs>

@@ -54,7 +54,7 @@ elements and thresholds for each monitored state.
 | Field | Editor | Description |
 |---|---|---|
 | **ICS Cost Up**, **ICS Cost Down** | Number | Activation costs of the upward and downward ICS (intraday congestion management) remedial actions. |
-| **Internal HVDC Converters** | Table: **HVDC EIC**, **HVDC Code**, **Pole**, **Converter Node**, **Converter Station** | The converters of the internal HVDCs' poles, a row per converter. |
+| **Internal HVDC Converters** | Table: **HVDC EIC**, **HVDC Code**, **Pole**, **Pole EIC (optional)**, **Converter Node**, **Converter Station** | The converters of the internal HVDCs' poles, a row per converter. A pole's EIC, given on any of its rows, must be the same on all of them. |
 | **Internal HVDC Lines** | Table: **HVDC EIC**, **HVDC Code**, **Pole**, **Line**, **From**, **To** | The lines of the internal HVDCs' poles, a row per line. |
 
 The rows of both HVDC tables sharing an HVDC (EIC and code) and a pole make one pole of one internal HVDC.

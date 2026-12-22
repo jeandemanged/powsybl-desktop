@@ -38,7 +38,7 @@ import java.util.Set;
  * The edits of a remedial action's usage rules, which tell when the RAO may use it: at an instant, after a contingency,
  * on a CNEC's constraint, on a flow constraint in a country. OpenRAO can't change the rules of a remedial action: a
  * change replaces the action by a new one, as {@link NetworkActionEdits} and {@link RangeActionEdits} do for their
- * other changes, so that OpenRAO keeps the CRAC's states consistent; a counter-trade, which OpenRAO 7.5.1 can't remove,
+ * other changes, so that OpenRAO keeps the CRAC's states consistent; a counter-trade, which OpenRAO 7.6.1 can't remove,
  * keeps its rules. The rules are checked beforehand as OpenRAO's adders check them, with messages of their own.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}

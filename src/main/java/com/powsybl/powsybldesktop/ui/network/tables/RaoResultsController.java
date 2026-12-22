@@ -27,6 +27,7 @@ import com.powsybl.powsybldesktop.core.MainModel;
 import com.powsybl.powsybldesktop.core.NetworkStudy;
 import com.powsybl.powsybldesktop.parameters.GuiParameters;
 import com.powsybl.powsybldesktop.rao.RaoResultRows;
+import com.powsybl.powsybldesktop.rao.RaoResults;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
 import com.powsybl.powsybldesktop.ui.controls.TableAutoFitLimiter;
 import com.powsybl.powsybldesktop.ui.form.TableColumnSupport;
@@ -336,11 +337,11 @@ public class RaoResultsController extends AbstractDisposableController implement
     }
 
     private static String summary(RaoResult result, Crac crac, boolean dc) {
-        String status = Messages.get(result.getComputationStatus() == ComputationStatus.PARTIAL_FAILURE ? "raoResults.status.partialFailure" : "raoResults.status.completed");
+        String status = Messages.get(RaoResults.status(result) == ComputationStatus.PARTIAL_FAILURE ? "raoResults.status.partialFailure" : "raoResults.status.completed");
         String security = crac.getFlowCnecs().isEmpty() ? ""
                 : Messages.get(result.isSecure(PhysicalParameter.FLOW) ? "raoResults.flowsSecure" : "raoResults.flowsNotSecure");
         return Messages.get("raoResults.summary", status, security, Messages.get(dc ? "raoResults.mode.dc" : "raoResults.mode.ac"),
-                Objects.toString(result.getExecutionDetails(), ""));
+                RaoResults.executionDetails(result).orElse(""));
     }
 
     // a column per virtual cost, the result's own

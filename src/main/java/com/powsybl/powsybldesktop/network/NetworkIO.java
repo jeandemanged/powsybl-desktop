@@ -16,6 +16,9 @@ import com.powsybl.iidm.network.Exporters;
 import com.powsybl.iidm.network.Importer;
 import com.powsybl.iidm.network.Network;
 import com.powsybl.iidm.network.NetworkFactory;
+import com.powsybl.ucte.converter.UcteExportPostProcessor;
+import com.powsybl.ucte.converter.UcteExporter;
+import com.powsybl.ucte.converter.UcteImportPostProcessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,7 +28,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Properties;
+import java.util.ServiceLoader;
+import java.util.function.Function;
 import java.util.stream.Stream;
 
 /**
@@ -38,6 +44,9 @@ public final class NetworkIO {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(NetworkIO.class);
     private static final List<String> IIDM_FORMATS = List.of("XIIDM", "BIIDM", "JIIDM");
+
+    // UcteImporter.POST_PROCESSORS, package-private
+    private static final String UCTE_IMPORT_POST_PROCESSORS = "ucte.import.post-processors";
 
     private NetworkIO() {
     }
@@ -153,5 +162,21 @@ public final class NetworkIO {
         DataSource dataSource = Exporters.createDataSource(path);
         exporter.export(network, parameters, dataSource, reportNode);
         return reportNode;
+    }
+
+    /**
+     * The names a format parameter listing post-processors can hold, when the format doesn't declare them as its
+     * possible values: UCTE's (powsybl-core 7.5) are found, as the importer and exporter do, through ServiceLoader.
+     */
+    public static Optional<List<String>> postProcessorNames(String parameterName) {
+        return switch (parameterName) {
+            case UCTE_IMPORT_POST_PROCESSORS -> Optional.of(names(UcteImportPostProcessor.class, UcteImportPostProcessor::getName));
+            case UcteExporter.POST_PROCESSORS -> Optional.of(names(UcteExportPostProcessor.class, UcteExportPostProcessor::getName));
+            default -> Optional.empty();
+        };
+    }
+
+    private static <S> List<String> names(Class<S> service, Function<S, String> name) {
+        return ServiceLoader.load(service, service.getClassLoader()).stream().map(ServiceLoader.Provider::get).map(name).sorted().toList();
     }
 }

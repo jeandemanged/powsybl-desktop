@@ -10,6 +10,7 @@ package com.powsybl.powsybldesktop.ui.network.detail;
 import com.powsybl.iidm.network.HvdcLine;
 import com.powsybl.iidm.network.VoltageLevel;
 import com.powsybl.iidm.network.VscConverterStation;
+import com.powsybl.iidm.network.regulation.RegulationMode;
 import com.powsybl.powsybldesktop.navigation.ContainerNavigationState;
 import com.powsybl.powsybldesktop.ui.form.DetailForm;
 import com.powsybl.powsybldesktop.ui.form.DetailSections;
@@ -27,6 +28,9 @@ import java.util.List;
  */
 public class VscConverterStationDetailController extends AbstractEquipmentDetailController<VscConverterStation> {
 
+    // IIDM's settable modes for a VSC converter station (VoltageRegulationUtils): reactive power only with a remote terminal
+    private static final List<RegulationMode> REGULATION_MODES = List.of(RegulationMode.VOLTAGE, RegulationMode.REACTIVE_POWER);
+
     @Override
     protected List<VoltageLevel> voltageLevels() {
         return List.of(equipment.getTerminal().getVoltageLevel());
@@ -42,8 +46,7 @@ public class VscConverterStationDetailController extends AbstractEquipmentDetail
         HvdcDetails.converterStation(form, equipment, sceneModel);
         DetailSections.connection(form, "detail.section.connection", equipment::getTerminal);
         DetailSections.localTargets(form, equipment, true);
-        // IIDM's settable modes for a VSC converter station are a generator's (VoltageRegulationUtils)
-        DetailSections.voltageRegulation(form, "desktop.common.column.voltageRegulation", equipment, GeneratorDetailController.REGULATION_MODES, sceneModel);
+        DetailSections.voltageRegulation(form, "desktop.common.column.voltageRegulation", equipment, REGULATION_MODES, sceneModel);
     }
 
     @Override

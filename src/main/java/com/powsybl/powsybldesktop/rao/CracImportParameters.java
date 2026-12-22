@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * The CRAC creation parameters an import needs, by format (OpenRAO 7.5.1): a CIM CRAC, an NC profile set and a
+ * The CRAC creation parameters an import needs, by format (OpenRAO 7.6.1): a CIM CRAC, an NC profile set and a
  * flow-based constraint document hold several time stamps, the one to import is required; NC also requires its
  * capacity calculation region. The other parameters of the formats (aligned range action groups, busbar changes,
  * voltage CNECs, curative instants...) come from an OpenRAO CRAC creation parameters JSON file, if any.
@@ -56,7 +56,7 @@ public final class CracImportParameters {
 
     /**
      * A copy of {@code parameters}, through their JSON, so that a dialog can edit it. The time stamps are copied as they
-     * are: OpenRAO 7.5.1's JSON serializers write them with a literal 'Z' without converting them to UTC, which would
+     * are: OpenRAO 7.6.1's JSON serializers write them with a literal 'Z' without converting them to UTC, which would
      * shift those of another offset.
      */
     public static CracCreationParameters copy(CracCreationParameters parameters) {

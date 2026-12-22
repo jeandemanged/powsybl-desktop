@@ -8,6 +8,7 @@
 package com.powsybl.powsybldesktop.limitscaling;
 
 import com.powsybl.contingency.ContingencyContext;
+import com.powsybl.iidm.network.BoundaryLineFilter;
 import com.powsybl.iidm.network.DetectionKind;
 import com.powsybl.iidm.network.Identifiable;
 import com.powsybl.iidm.network.LoadingLimits;
@@ -25,7 +26,7 @@ import java.util.function.Consumer;
 
 /**
  * The limits a limit scaling changes in a network, whatever its contingency context, for the editor's preview.
- * Unpaired boundary lines are left out: like {@code NetworkViolations}, PowSyBl's limits computers don't handle them.
+ * Unpaired boundary lines included, as {@link LimitScalings#limitsComputer} scales them.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
@@ -59,6 +60,7 @@ public final class AffectedLimits {
                 collect(transformer, side, scaling, computer, affected::add);
             }
         });
+        network.getBoundaryLineStream(BoundaryLineFilter.UNPAIRED).forEach(boundaryLine -> collect(boundaryLine, ThreeSides.ONE, scaling, computer, affected::add));
         affected.sort(Comparator.comparing((AffectedLimit a) -> a.equipment().getId()).thenComparing(AffectedLimit::side));
         return affected;
     }

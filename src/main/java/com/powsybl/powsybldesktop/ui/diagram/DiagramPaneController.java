@@ -107,6 +107,7 @@ public class DiagramPaneController {
             #svgContainer .sld-wire.sld-feeder-disconnected, #svgContainer .sld-wire.sld-feeder-disconnected-connected { stroke: %3$s; }
             #svgContainer .sld-grid { stroke: %3$s; }
             #svgContainer .nad-text-nodes, #svgContainer .nad-unknown { fill: %2$s; }
+            #svgContainer .nad-generator-type { fill: %1$s; }
             #svgContainer .nad-text-nodes foreignObject { color: %2$s; }
             #svgContainer .nad-text-edges { stroke: %3$s; }
             #svgContainer .nad-edge-infos text, #svgContainer .nad-edge-label text { stroke: %1$s; }
@@ -268,6 +269,8 @@ public class DiagramPaneController {
      * on every page load; a caller following theme changes calls it again. Exports are unaffected: they draw the SVG
      * alone, on white.
      */
+    // on the classpath, JSObject resolves to JDK 25's jdk.jsobject, deprecated for removal, rather than JavaFX's own copy
+    @SuppressWarnings("removal")
     public void applyTheme(AppTheme theme) {
         if (theme == null || webView.getEngine().getLoadWorker().getState() != Worker.State.SUCCEEDED) {
             return;

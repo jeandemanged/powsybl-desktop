@@ -19,6 +19,8 @@ import com.powsybl.openrao.data.crac.api.cnec.FlowCnec;
 import com.powsybl.openrao.data.crac.api.rangeaction.PstRangeAction;
 import com.powsybl.openrao.data.crac.api.rangeaction.RangeAction;
 import com.powsybl.openrao.data.raoresult.api.RaoResult;
+import com.powsybl.openrao.data.raoresult.api.extension.CostResult;
+import com.powsybl.openrao.data.raoresult.api.extension.FlowResult;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -26,13 +28,15 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.DoubleSupplier;
+import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.function.ToDoubleFunction;
 
 /**
  * The rows of the RAO Results view, from a {@link RaoResult} and the CRAC it refers to: its flow CNECs (the RAO computes
  * neither angles nor voltages), the remedial actions it activated, state by state, and its costs, instant by instant.
- * A value the result doesn't hold (a state whose computation failed, an instant not optimized) is NaN.
+ * A value the result doesn't hold (a state whose computation failed, an instant not optimized, a result without flows
+ * or costs: see {@link RaoResults}) is NaN.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
@@ -76,6 +80,7 @@ public final class RaoResultRows {
      */
     public static List<CnecRow> cnecRows(RaoResult result, Crac crac, Unit unit) {
         Instant preventive = crac.getPreventiveInstant();
+        Optional<FlowResult> flows = RaoResults.flows(result);
         return crac.getFlowCnecs().stream()
                 .sorted(Comparator.comparing(FlowCnec::getState, STATE_ORDER).thenComparing(FlowCnec::getId))
                 .map(cnec -> {
@@ -84,12 +89,12 @@ public final class RaoResultRows {
                     boolean afterPreventive = instant.comesAfter(preventive);
                     return new CnecRow(cnec, side,
                             cnec.getLowerBound(side, unit).orElse(Double.NaN), cnec.getUpperBound(side, unit).orElse(Double.NaN),
-                            value(() -> result.getFlow(null, cnec, side, unit)),
-                            afterPreventive ? value(() -> result.getFlow(preventive, cnec, side, unit)) : Double.NaN,
-                            value(() -> result.getFlow(instant, cnec, side, unit)),
-                            value(() -> result.getMargin(null, cnec, unit)),
-                            afterPreventive ? value(() -> result.getMargin(preventive, cnec, unit)) : Double.NaN,
-                            value(() -> result.getMargin(instant, cnec, unit)));
+                            value(flows, flow -> flow.getFlow(null, cnec, side, unit)),
+                            afterPreventive ? value(flows, flow -> flow.getFlow(preventive, cnec, side, unit)) : Double.NaN,
+                            value(flows, flow -> flow.getFlow(instant, cnec, side, unit)),
+                            value(flows, flow -> flow.getMargin(null, cnec, unit)),
+                            afterPreventive ? value(flows, flow -> flow.getMargin(preventive, cnec, unit)) : Double.NaN,
+                            value(flows, flow -> flow.getMargin(instant, cnec, unit)));
                 })
                 .toList();
     }
@@ -124,17 +129,22 @@ public final class RaoResultRows {
         List<Instant> instants = new ArrayList<>();
         instants.add(null);
         instants.addAll(crac.getSortedInstants());
+        Optional<CostResult> costs = RaoResults.costs(result);
+        List<String> virtualCostNames = costs.map(cost -> cost.getVirtualCostNames().stream().sorted().toList()).orElse(List.of());
         return instants.stream().map(instant -> {
             Map<String, Double> virtualCosts = new LinkedHashMap<>();
-            result.getVirtualCostNames().stream().sorted()
-                    .forEach(name -> virtualCosts.put(name, value(() -> result.getVirtualCost(instant, name))));
-            return new CostRow(instant, value(() -> result.getFunctionalCost(instant)), value(() -> result.getVirtualCost(instant)), virtualCosts);
+            virtualCostNames.forEach(name -> virtualCosts.put(name, value(costs, cost -> cost.getVirtualCost(instant, name))));
+            return new CostRow(instant, value(costs, cost -> cost.getFunctionalCost(instant)), value(costs, cost -> cost.getVirtualCost(instant)), virtualCosts);
         }).toList();
     }
 
-    private static double value(DoubleSupplier supplier) {
+    // NaN when the result has no such extension or no such value
+    private static <E> double value(Optional<E> extension, ToDoubleFunction<E> getter) {
+        if (extension.isEmpty()) {
+            return Double.NaN;
+        }
         try {
-            return supplier.getAsDouble();
+            return getter.applyAsDouble(extension.get());
         } catch (OpenRaoException _) {
             return Double.NaN;
         }

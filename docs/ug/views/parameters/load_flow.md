@@ -37,7 +37,7 @@ value Open Load Flow refuses reverts to the previous one.
 | Shunt Voltage Control | **Shunt Compensators Voltage Control** | Check box | Enable shunt compensator voltage control. |
 | Phase Control | **Phase Shifters Regulation** | Check box | Enable phase shifter transformer active power/flow regulation. |
 | Voltage Init | **Voltage Initialization Mode** | Choice: `UNIFORM_VALUES`, `DC_VALUES`, `PREVIOUS_VALUES`, `VOLTAGE_MAGNITUDE`, `FULL_VOLTAGE` | The initial voltages: the last two values compute them by a preprocessing step (Open Load Flow's voltage initialization override). |
-| HVDC | **HVDC AC Emulation** | Check box | Simulate HVDC lines in AC emulation mode. |
+| HVDC | **HVDC AC Emulation** | Check box | Simulate HVDC lines in AC emulation mode, in DC sensitivity analyses too. |
 | Performance | **Component Mode** | Choice: `MAIN_CONNECTED`, `ALL_CONNECTED`, `MAIN_SYNCHRONOUS` | Which connected or synchronous components of the network to compute. |
 | Debug | **Debug Directory** | Text field | Directory where debug files are written; empty for none. |
 

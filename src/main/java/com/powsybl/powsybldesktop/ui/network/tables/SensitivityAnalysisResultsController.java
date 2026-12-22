@@ -278,7 +278,7 @@ public class SensitivityAnalysisResultsController extends AbstractDisposableCont
         if (result == null || state == null || matrix == null) {
             tableView.setPlaceholder(noResultPlaceholder);
             rows.clear();
-        } else if (state.status() == SensitivityAnalysisResult.Status.FAILURE) {
+        } else if (state.status() == SensitivityResultRows.Status.FAILURE) {
             tableView.setPlaceholder(failedPlaceholder);
             rows.clear();
         } else {

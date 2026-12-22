@@ -41,7 +41,7 @@ resources package. Tables, editors and detail views: [editing.md](editing.md); d
   reports shown in it use the same words. Before adding or changing a key whose text is not purely about
   powsybl-desktop itself (equipment, electrical quantities, computations, parameters), look up the term in the
   report bundles shipped by the dependencies: `com/powsybl/commons/reports_fr.properties` (powsybl-commons, covers
-  `core.*` for all powsybl-core modules) and `com/powsybl/openloadflow/reports_fr.properties` (powsybl-open-loadflow),
+  `core.*` for all powsybl-core modules) and `com/powsybl/openloadflow/lf/reports_fr.properties` and `com/powsybl/na/network/reports_fr.properties` (Open Load Flow, in powsybl-network-analysis),
   e.g. `unzip -p ~/.m2/repository/com/powsybl/powsybl-commons/<version>/powsybl-commons-<version>.jar com/powsybl/commons/reports_fr.properties`
   (resolve `<version>` with `mvn -o dependency:tree`). Re-check when bumping dependency versions or adding a PowSyBl
   dependency that ships `reports*.properties`.
@@ -117,7 +117,9 @@ resources package. Tables, editors and detail views: [editing.md](editing.md); d
 - `styles.css` adjusts the themes' metrics for a data-heavy desktop app: every table's column titles are centered, and every table, tree and list is dense
   (AtlantaFX's `dense` values: 2em rows; lists include the combo box popups and the pickers' checklists), and toolbar buttons and separators are compacted so that the main toolbar fits a usual
   window width. In-cell editors (`.table-cell .text-field`/`.choice-box`) are drawn as bordered fields, which the
-  themes make transparent, so that editable cells stand out; the edit flashes are an outline around a tint. Its
+  themes make transparent, so that editable cells stand out; the edit flashes are an outline around a tint. It
+  lifts the themes' 600px maximum width of dialogs, except alerts: a dialog opens as wide as its content asks; one
+  holding a table or long text is also `setResizable(true)` (a JavaFX dialog is not by default). Its
   `.root` maps the few Modena variables ControlsFX's stylesheets use to theme colors.
 - Code that mimics a theme's metrics (`FullRowMenuItems`' padding copies the AtlantaFX `.menu-item` padding) must
   follow it on an AtlantaFX upgrade; `TableAutoFitLimiter.fitSample` measures its sample inside a `table-row-cell`

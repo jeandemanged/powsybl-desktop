@@ -16,6 +16,10 @@ when one looks wrong, snapshot it rather than reason from the source (see
     `onEquipmentClick`, `onEquipmentContextMenu`, `onBackgroundContextMenu`;
   - `ui/map/map.js` → `…/ui/map/MapController.java`: `requestTile`, `cancelTile`, `onTileLoad`, `hitTest`,
     `onMapClick`, `onMapContextMenu`, `onViewChanged`, `onPlace`, `onEditChanged`, `onEditContextMenu`, `openLink`.
+- Leave the `JSObject` removal warnings as they are: on the classpath, `netscape.javascript.JSObject` resolves to JDK 25's
+  `jdk.jsobject` module, deprecated for removal, rather than JavaFX's own copy (`org.openjfx:jdk-jsobject`), which is
+  not deprecated and is what runs. Each use carries `@SuppressWarnings("removal")` with a comment saying so; don't
+  rewrite the calls or hide the JDK module from `javac` (`--limit-modules`) to get rid of them.
 - A callback's exception would only become a script error: callbacks wrap their body in `UnexpectedErrors.guard` (see
   [architecture](architecture.md#notifications)); a new one must too.
 - Java → JS is `webEngine.executeScript(...)` calling the scripts' global functions.
