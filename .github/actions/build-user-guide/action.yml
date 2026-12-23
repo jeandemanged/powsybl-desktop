@@ -47,7 +47,8 @@ runs:
           "instopt_adjustpath 0" > texlive.profile
         if [ "$RUNNER_OS" = Windows ]; then
           curl -fsSL -o install-tl.zip "$repository/install-tl.zip"
-          unzip -q install-tl.zip
+          # the JDK's jar: the Windows runners have no unzip
+          jar xf install-tl.zip
           cd install-tl-2*
           cmd //c "install-tl-windows.bat -no-gui -no-interaction -repository $repository -profile ..\\texlive.profile"
           tlmgr="$texdir/bin/windows/tlmgr.bat"
