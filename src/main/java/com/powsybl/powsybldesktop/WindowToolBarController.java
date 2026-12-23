@@ -13,6 +13,7 @@ import com.powsybl.powsybldesktop.navigation.NavigationHistory;
 import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.navigation.Route;
 import com.powsybl.powsybldesktop.ui.AbstractDisposableController;
+import com.powsybl.powsybldesktop.ui.controls.CollapsingToolBar;
 import com.powsybl.powsybldesktop.ui.controls.FullRowMenuItems;
 import com.powsybl.powsybldesktop.ui.notification.NotificationsController;
 import com.powsybl.powsybldesktop.ui.parameters.ParametersController;
@@ -26,8 +27,6 @@ import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.powsybldesktop.utils.OpenTarget;
 import com.powsybl.powsybldesktop.utils.UserGuide;
 import javafx.beans.binding.Bindings;
-import javafx.beans.property.ObjectProperty;
-import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
@@ -42,12 +41,10 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SeparatorMenuItem;
-import javafx.scene.control.SplitMenuButton;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.ContextMenuEvent;
-import org.kordamp.ikonli.javafx.FontIcon;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -65,7 +62,7 @@ import java.util.function.Supplier;
 
 /**
  * A window's toolbar, acting on its selected tab: history, network, pages, computations, and the application's menu.
- * Its entries leading to a page are {@link Links links}.
+ * Its entries leading to a page are {@link Links links}. A button with an arrow opens a menu, one without opens a page.
  *
  * @author Damien Jeandemange {@literal <damien.jeandemange at artelys.com>}
  */
@@ -80,9 +77,13 @@ public class WindowToolBarController extends AbstractDisposableController {
             Page.NETWORK_TABLE_VSC_CONVERTER_STATIONS, Page.NETWORK_TABLE_LCC_CONVERTER_STATIONS, Page.NETWORK_TABLE_GROUNDS);
     private static final List<Page> OTHER_TABLES = List.of(Page.NETWORK_TABLE_AREAS, Page.NETWORK_TABLE_OVERLOAD_MANAGEMENT_SYSTEMS,
             Page.NETWORK_TABLE_VOLTAGE_ANGLE_LIMITS);
+    private static final List<Page> INPUTS = List.of(Page.CONTINGENCIES, Page.LIMIT_SCALINGS, Page.SENSITIVITY_FACTORS, Page.CRAC);
     private static final List<Page> RESULTS = List.of(Page.NETWORK_TABLE_COMPONENTS, Page.NETWORK_TABLE_VIOLATIONS,
             Page.NETWORK_TABLE_SECURITY_ANALYSIS_RESULTS, Page.NETWORK_TABLE_SENSITIVITY_ANALYSIS_RESULTS, Page.NETWORK_TABLE_RAO_RESULTS);
+    private static final List<Page> DIAGNOSTICS = List.of(Page.REPORTS, Page.LOGS);
 
+    @FXML
+    private CollapsingToolBar toolBar;
     @FXML
     private Button backwardButton;
     @FXML
@@ -98,15 +99,17 @@ public class WindowToolBarController extends AbstractDisposableController {
     @FXML
     private Button mapButton;
     @FXML
-    private SplitMenuButton inputsButton;
+    private MenuButton inputsButton;
+    @FXML
+    private MenuButton runButton;
     @FXML
     private MenuButton resultsButton;
     @FXML
     private MenuButton tablesButton;
     @FXML
-    private SplitMenuButton parametersButton;
+    private MenuButton parametersButton;
     @FXML
-    private SplitMenuButton diagnosticsButton;
+    private MenuButton diagnosticsButton;
     @FXML
     private ToggleButton notificationsButton;
     @FXML
@@ -128,7 +131,6 @@ public class WindowToolBarController extends AbstractDisposableController {
     private final BrowserWindow window;
     private final MainModel mainModel;
     private final UserGuide userGuide = UserGuide.locate();
-    private final ObjectProperty<Page> shownPage = new SimpleObjectProperty<>();
     private Parent notificationsView;
     private NotificationsController notificationsController;
 
@@ -143,19 +145,17 @@ public class WindowToolBarController extends AbstractDisposableController {
         installLink(networksButton, () -> page(Page.NETWORKS));
         installLink(substationsButton, () -> page(Page.SUBSTATIONS));
         installLink(mapButton, () -> page(Page.MAP));
-        initLastUsedPageButton(inputsButton, List.of(
-                new MenuPage(Page.CONTINGENCIES, "mdi2f-flash-off"),
-                new MenuPage(Page.LIMIT_SCALINGS, "mdi2t-tune-vertical"),
-                new MenuPage(Page.SENSITIVITY_FACTORS, "mdi2m-matrix"),
-                new MenuPage(Page.CRAC, "mdi2s-shield-alert-outline")));
-        initLastUsedPageButton(diagnosticsButton, List.of(
-                new MenuPage(Page.REPORTS, "mdi2f-file-check"),
-                new MenuPage(Page.LOGS, "mdi2f-file-alert")));
-        RESULTS.forEach(page -> resultsButton.getItems().add(pageItem(page, resultsButton::hide)));
-        TABLES.forEach(page -> tablesButton.getItems().add(pageItem(page, tablesButton::hide)));
+        addPages(tablesButton, TABLES);
         tablesButton.getItems().add(new SeparatorMenuItem());
-        OTHER_TABLES.forEach(page -> tablesButton.getItems().add(pageItem(page, tablesButton::hide)));
+        addPages(tablesButton, OTHER_TABLES);
+        addPages(inputsButton, INPUTS);
+        addPages(resultsButton, RESULTS);
+        addPages(diagnosticsButton, DIAGNOSTICS);
         initParametersMenu();
+        toolBar.setCollapsibleGroups(List.of(
+                List.of(diagnosticsButton, parametersButton),
+                List.of(networksButton, substationsButton, mapButton, tablesButton),
+                List.of(inputsButton, runButton, resultsButton)));
         networkButton.setOnShowing(_ -> updateNetworkItems());
         // for the button to open its menu at all
         updateNetworkItems();
@@ -196,8 +196,6 @@ public class WindowToolBarController extends AbstractDisposableController {
         forwardButton.disableProperty().bind(Bindings.isEmpty(history.getFuture()));
         tabListeners.listen(sceneModel.networkProperty(), (_, _, _) -> updateNetworkButton());
         updateNetworkButton();
-        tabListeners.listen(history.getPast(), (ListChangeListener<Route>) _ -> updateShownPage());
-        updateShownPage();
     }
 
     private SceneModel sceneModel() {
@@ -206,13 +204,6 @@ public class WindowToolBarController extends AbstractDisposableController {
 
     private NavigationHistory history() {
         return sceneModel().getHistory();
-    }
-
-    private void updateShownPage() {
-        Route current = history().getCurrent();
-        if (current != null) {
-            shownPage.set(mainModel.getRoutes().pageOf(current));
-        }
     }
 
     private Route page(Page page) {
@@ -227,37 +218,16 @@ public class WindowToolBarController extends AbstractDisposableController {
         Links.install(node, target -> open(route.get(), target));
     }
 
+    private void addPages(MenuButton button, List<Page> pages) {
+        pages.forEach(page -> button.getItems().add(pageItem(page, button::hide)));
+    }
+
     private MenuItem pageItem(Page page, Runnable hideMenu) {
         return Links.menuItem(FullRowMenuItems.create(Messages.get(page.labelKey()), null), hideMenu, target -> open(page(page), target));
     }
 
-    private record MenuPage(Page page, String iconLiteral) {
-    }
-
-    /**
-     * Fills a split button's menu with pages; the button itself opens the last one used.
-     */
-    private void initLastUsedPageButton(SplitMenuButton button, List<MenuPage> pages) {
-        ObjectProperty<MenuPage> lastUsed = new SimpleObjectProperty<>(pages.getFirst());
-        shownPage.subscribe(shown -> pages.stream().filter(page -> page.page() == shown).findFirst().ifPresent(lastUsed::set));
-        Tooltip tooltip = new Tooltip();
-        button.setTooltip(tooltip);
-        lastUsed.subscribe(page -> {
-            button.setGraphic(new FontIcon(page.iconLiteral()));
-            tooltip.setText(Messages.get(page.page().labelKey()));
-        });
-        installLink(button, () -> page(lastUsed.get().page()));
-        for (MenuPage page : pages) {
-            CustomMenuItem item = FullRowMenuItems.create(Messages.get(page.page().labelKey()), new FontIcon(page.iconLiteral()));
-            button.getItems().add(Links.menuItem(item, button::hide, target -> {
-                lastUsed.set(page);
-                open(page(page.page()), target);
-            }));
-        }
-    }
-
+    // the page's tabs
     private void initParametersMenu() {
-        installLink(parametersButton, () -> page(Page.PARAMETERS));
         int index = 0;
         for (List<String> group : ParametersController.tabTitleGroups()) {
             if (index > 0) {

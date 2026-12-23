@@ -111,6 +111,9 @@ root's `styles.css` and logo), and the window title is `MainModel.APP_TITLE`.
 - `…/Browser.java` owns the windows and tabs, `…/Pages.java` the view of each page: see [windows.md](windows.md).
 - `…/WindowToolBarController.java` is each window's toolbar and its ☰ menu, shown left of the tabs; its **Run** actions are in `…/Computations.java`,
   saving and loading studies in `ui/study/StudyCommands`.
+- In that toolbar, a button with an arrow opens a menu and one without opens a page: no split button, no button whose
+  icon or target changes. It is a `ui/controls/CollapsingToolBar`: when narrow, its groups lose their texts in turn
+  rather than overflowing. A new button there needs an icon, and its place in `setCollapsibleGroups`.
 - A language change reloads every window and tab, with the same `MainModel`
   (see [windows.md](windows.md#language-reload)).
 

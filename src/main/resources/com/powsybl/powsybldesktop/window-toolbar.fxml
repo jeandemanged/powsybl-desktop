@@ -8,11 +8,12 @@
   SPDX-License-Identifier: MPL-2.0
 -->
 
+<?import com.powsybl.powsybldesktop.ui.controls.CollapsingToolBar?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 <?import org.kordamp.ikonli.javafx.*?>
 
-<ToolBar xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1">
+<CollapsingToolBar fx:id="toolBar" xmlns="http://javafx.com/javafx/17.0.12" xmlns:fx="http://javafx.com/fxml/1">
     <!-- the application's menu, left of the tabs -->
     <fx:define>
         <MenuButton fx:id="menuButton" minWidth="-Infinity" mnemonicParsing="false" styleClass="button-icon, flat, no-arrow">
@@ -41,6 +42,7 @@
             </items>
         </MenuButton>
     </fx:define>
+    <!-- a button with an arrow opens a menu, one without opens a page: no split button, doing both -->
     <items>
         <Button fx:id="backwardButton" mnemonicParsing="false" onAction="#onNavigateBackward">
             <graphic>
@@ -82,9 +84,18 @@
                 <FontIcon iconLiteral="mdi2e-earth" iconSize="16" />
             </graphic>
         </Button>
+        <MenuButton fx:id="tablesButton" mnemonicParsing="false" text="%main.toolbar.tables">
+            <graphic>
+                <FontIcon iconLiteral="mdi2t-table-multiple" iconSize="16" />
+            </graphic>
+        </MenuButton>
         <Separator orientation="VERTICAL" />
-        <SplitMenuButton fx:id="inputsButton" mnemonicParsing="false" text="%main.toolbar.inputs" />
-        <MenuButton mnemonicParsing="false" text="%main.toolbar.run">
+        <MenuButton fx:id="inputsButton" mnemonicParsing="false" text="%main.toolbar.inputs">
+            <graphic>
+                <FontIcon iconLiteral="mdi2c-clipboard-list-outline" iconSize="16" />
+            </graphic>
+        </MenuButton>
+        <MenuButton fx:id="runButton" mnemonicParsing="false" text="%main.toolbar.run">
             <graphic>
                 <FontIcon iconLiteral="mdi2p-play" iconSize="16" />
             </graphic>
@@ -100,21 +111,17 @@
                 <FontIcon iconLiteral="mdi2c-chart-box-outline" iconSize="16" />
             </graphic>
         </MenuButton>
-        <Separator orientation="VERTICAL" />
-        <MenuButton fx:id="tablesButton" mnemonicParsing="false" text="%main.toolbar.tables">
+        <Region HBox.hgrow="ALWAYS" />
+        <MenuButton fx:id="diagnosticsButton" mnemonicParsing="false" text="%main.toolbar.diagnostics">
             <graphic>
-                <FontIcon iconLiteral="mdi2t-table-multiple" iconSize="16" />
+                <FontIcon iconLiteral="mdi2s-stethoscope" iconSize="16" />
             </graphic>
         </MenuButton>
-        <Separator orientation="VERTICAL" />
-        <SplitMenuButton fx:id="parametersButton" mnemonicParsing="false" text="%desktop.common.parameters">
+        <MenuButton fx:id="parametersButton" mnemonicParsing="false" text="%desktop.common.parameters">
             <graphic>
                 <FontIcon iconLiteral="mdi2c-cog" iconSize="16" />
             </graphic>
-        </SplitMenuButton>
-        <Separator orientation="VERTICAL" />
-        <SplitMenuButton fx:id="diagnosticsButton" mnemonicParsing="false" text="%main.toolbar.diagnostics" />
-        <Region HBox.hgrow="ALWAYS" />
+        </MenuButton>
         <ToggleButton fx:id="notificationsButton" mnemonicParsing="false" onAction="#onNotifications">
             <graphic>
                 <FontIcon iconLiteral="mdi2c-chat-outline" iconSize="16" />
@@ -124,4 +131,4 @@
             </tooltip>
         </ToggleButton>
     </items>
-</ToolBar>
+</CollapsingToolBar>

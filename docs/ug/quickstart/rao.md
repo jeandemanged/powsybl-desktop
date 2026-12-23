@@ -10,7 +10,7 @@ It starts from the network loaded in the [first tutorial](load_network.md).
 
 ## Create a CRAC
 
-1. In the main toolbar, click the small arrow of **Inputs**, then **CRAC**.
+1. In the main toolbar, click **Inputs**, then **CRAC**.
 2. Click **New**, then **OK**.
 
 ![Creating an empty CRAC](../_generated/images/quickstart-rao-new-crac.png)
