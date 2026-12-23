@@ -158,6 +158,17 @@ jobs:
           path: user-guide
           if-no-files-found: error
 
+      # What user-guide-pages publishes: the Linux HTML, with the PDF beside it
+      - name: Add the PDF to the site
+        if: matrix.platform == 'linux'
+        run: cp docs/ug/_build/latex/powsybl-desktop-user-guide.pdf docs/ug/_build/html/
+
+      - uses: actions/upload-pages-artifact@v5
+        if: matrix.platform == 'linux'
+        with:
+          path: docs/ug/_build/html
+          retention-days: 7
+
   release:
     needs: [prep, package]
     runs-on: ubuntu-latest
@@ -205,3 +216,17 @@ jobs:
               echo "Deleting old pre-release: $old_tag"
               gh release delete "$old_tag" --repo "${{ github.repository }}" --yes --cleanup-tag
             done
+
+  # The user's guide online, that of the latest release: once it is out
+  user-guide-pages:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
