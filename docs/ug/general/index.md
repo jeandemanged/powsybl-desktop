@@ -66,6 +66,9 @@ be used meanwhile, for instance to look up a value. Enter confirms, Escape cance
 
 ![The main toolbar](../_generated/images/general-main-toolbar.png)
 
+A button with an arrow opens a menu; one without opens a view. When the window is too narrow for all the texts, buttons show
+only their icon: hover over one for its name.
+
 From left to right:
 
 | Button                                                       | Action                                                                                                         |
@@ -75,12 +78,12 @@ From left to right:
 | **Networks**                                                 | Open the [Networks](../views/network/networks.md) view.                                                                |
 | **Substations**                                              | Open the [Substations](../views/diagrams/substations.md) view.                                                          |
 | **Map**                                                      | Open the [Map](../views/diagrams/map.md).                                                                               |
-| **Inputs**                                                   | Open the analysis inputs: [Contingencies](../views/inputs/contingencies.md), [Limit Scalings](../views/inputs/limit_scalings.md) or [Sensitivity Factors](../views/inputs/sensitivity_factors.md) or [CRAC](../views/inputs/crac.md). The button opens the last one used, shown by its icon and tooltip; its small arrow lists all four. |
+| **Tables**                                                   | Open an [equipment table](../views/equipment/tables/index.md).                                                 |
+| **Inputs**                                                   | Open the analysis inputs: [Contingencies](../views/inputs/contingencies.md), [Limit Scalings](../views/inputs/limit_scalings.md), [Sensitivity Factors](../views/inputs/sensitivity_factors.md) or [CRAC](../views/inputs/crac.md). |
 | **Run**                                                      | Run a **Load Flow**, a **Security Analysis**, a **Sensitivity Analysis** or a **Remedial Action Optimization** on the selected network. |
 | **Results**                                                  | Open the [Load Flow Results](../views/results/loadflow_results.md), [Load Flow Violations](../views/results/violations.md), [Security Analysis Results](../views/results/security_analysis_results.md), [Sensitivity Analysis Results](../views/results/sensitivity_analysis_results.md), or [Remedial Action Optimization Results](../views/results/rao_results.md). |
-| **Tables**                                                   | Open an [equipment table](../views/equipment/tables/index.md).                                                 |
-| **Parameters**                                               | Open the [Parameters](../views/parameters/index.md) view; its small arrow opens it at a given tab.             |
-| **Diagnostics**                                              | Open the [Reports](../views/diagnostics/reports.md) or the [Logs](../views/diagnostics/logs.md). Like **Inputs**, the button opens the last one used, the Reports at first; its small arrow lists both. |
+| **Diagnostics**                                              | Open the [Reports](../views/diagnostics/reports.md) or the [Logs](../views/diagnostics/logs.md). |
+| **Parameters**                                               | Open the [Parameters](../views/parameters/index.md) view at the tab chosen. |
 | Speech bubble, at the right end                              | Show or hide the [notifications panel](#notifications).                                                        |
 
 ## Menu

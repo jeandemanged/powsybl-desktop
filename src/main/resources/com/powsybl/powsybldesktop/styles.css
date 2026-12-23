@@ -125,17 +125,12 @@
     -fx-padding: 6px 8px 6px 8px;
 }
 
-.tool-bar > .container > .menu-button > .label,
-.tool-bar > .container > .split-menu-button > .label {
+.tool-bar > .container > .menu-button > .label {
     -fx-padding: 6px 4px 6px 8px;
 }
 
 .tool-bar > .container > .menu-button > .arrow-button {
     -fx-padding: 6px 8px 6px 0;
-}
-
-.tool-bar > .container > .split-menu-button > .arrow-button {
-    -fx-padding: 6px 8px 6px 8px;
 }
 
 .tool-bar > .container > .separator:vertical {

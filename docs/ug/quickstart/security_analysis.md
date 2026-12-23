@@ -7,7 +7,7 @@ It starts from the network loaded in the [first tutorial](load_network.md).
 
 ## Define the contingencies
 
-1. In the main toolbar, click the small arrow of **Inputs**, then **Contingencies**.
+1. In the main toolbar, click **Inputs**, then **Contingencies**.
 2. Click **Add**, then **Line Criterion**.
 
 ![Adding a contingency list](../_generated/images/quickstart-sa-add-contingencies.png)

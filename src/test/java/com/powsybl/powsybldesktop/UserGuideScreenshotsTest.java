@@ -922,7 +922,7 @@ class UserGuideScreenshotsTest extends AbstractHeadlessApplicationTest {
     }
 
     private void openInput(String key) {
-        clickOn(lookup("#inputsButton").lookup(".arrow-button").queryAs(Node.class), Motion.HORIZONTAL_FIRST);
+        clickOn("#inputsButton", Motion.HORIZONTAL_FIRST);
         clickOn(shown(Messages.get(key)), Motion.HORIZONTAL_FIRST);
         WaitForAsyncUtils.waitForFxEvents();
     }

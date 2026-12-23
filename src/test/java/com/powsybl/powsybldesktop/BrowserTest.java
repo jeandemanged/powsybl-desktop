@@ -16,10 +16,12 @@ import com.powsybl.powsybldesktop.core.Routes;
 import com.powsybl.powsybldesktop.navigation.ContainerTab;
 import com.powsybl.powsybldesktop.navigation.Page;
 import com.powsybl.powsybldesktop.navigation.Route;
+import com.powsybl.powsybldesktop.ui.parameters.ParametersController;
 import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.testutil.SubnetworksTestFactory;
 import com.powsybl.powsybldesktop.ui.theme.AppTheme;
 import com.powsybl.powsybldesktop.utils.Await;
+import com.powsybl.powsybldesktop.utils.Messages;
 import com.powsybl.powsybldesktop.utils.OpenTarget;
 import javafx.application.ColorScheme;
 import javafx.css.PseudoClass;
@@ -27,6 +29,9 @@ import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
@@ -187,6 +192,34 @@ class BrowserTest extends AbstractHeadlessApplicationTest {
             interact(AppTheme.DEFAULT::apply);
         }
         assertEquals(List.of(), unseen);
+    }
+
+    @Test
+    void wholeToolBarFitsTheDefaultWindow() {
+        for (Locale language : List.of(Locale.ENGLISH, Locale.FRENCH)) {
+            interact(() -> browser.setLanguage(language));
+            for (String query : List.of("#networksButton", "#tablesButton", "#inputsButton", "#resultsButton", "#diagnosticsButton",
+                    "#parametersButton", "#notificationsButton")) {
+                Node button = lookup(query).query();
+                Bounds bounds = button.localToScene(button.getLayoutBounds());
+                assertTrue(bounds.getWidth() > 0 && bounds.getMaxX() <= button.getScene().getWidth(), language + " " + query);
+            }
+        }
+    }
+
+    @Test
+    void parametersMenuOpensTheTabChosen() {
+        List<String> titles = ParametersController.tabTitles();
+        int index = titles.indexOf(Messages.get("desktop.common.loadFlow"));
+        MenuButton button = lookup("#parametersButton").query();
+        List<MenuItem> entries = button.getItems().stream().filter(item -> !(item instanceof SeparatorMenuItem)).toList();
+        assertEquals(titles.size(), entries.size());
+
+        interact(entries.get(index)::fire);
+
+        assertEquals(Page.PARAMETERS, shownPage());
+        TabPane tabs = lookup("#tabPane").query();
+        assertEquals(titles.get(index), tabs.getSelectionModel().getSelectedItem().getText());
     }
 
     private List<String> unseenHovers(AppTheme theme) {

@@ -9,7 +9,7 @@ It starts from the network loaded in the [first tutorial](load_network.md), with
 
 ## Define the sensitivity factors
 
-1. In the main toolbar, click the small arrow of **Inputs**, then **Sensitivity Factors**.
+1. In the main toolbar, click **Inputs**, then **Sensitivity Factors**.
 2. Click **Add**, then **Factor matrix**.
 
 ![Adding a factor matrix](../_generated/images/quickstart-sensi-add-matrix.png)
