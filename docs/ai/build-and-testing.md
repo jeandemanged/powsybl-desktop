@@ -208,7 +208,10 @@ How to use it (VS Code, IntelliJ IDEA, command line) is in the README's develope
 `.github/workflows/ci.yml`: on every branch push (no pull request or tag trigger), `mvn -B clean install
 -DforkCount=1C` on Windows, Ubuntu and macOS with Temurin 25. In parallel, the `user-guide` jobs build the user's guide
 on the same three platforms, and `user-guide-artifact` merges them into one `user-guide` artifact with a `windows`,
-`linux` and `macos` folder, each holding `html/` and the PDF (from the platforms that succeeded).
+`linux` and `macos` folder, each holding `html/` and the PDF (from the platforms that succeeded). On `main` only,
+`user-guide-pages` publishes the Linux HTML, with the PDF at its root, to GitHub Pages, whether or not the other platforms'
+guides could be built (macOS runners are often unavailable: GitHub then cancels their jobs after 15 minutes)
+(<https://jeandemanged.github.io/powsybl-desktop/>). It needs the repository's Settings > Pages > Source to be "GitHub Actions".
 `.github/workflows/package-release.yml` (manual dispatch only, from the Actions tab; it publishes only when dispatched on `main`):
 derives a semver version from the Maven one (`X.Y.Z-SNAPSHOT` becomes `X.Y.Z-beta.YYYYMMDD.<short sha>`, a non-SNAPSHOT
 version is used as is), tags the commit `v<version>`, builds the user's guide and runs the three packaging scripts on Windows, Linux and macOS (Apple
