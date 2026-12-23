@@ -62,7 +62,7 @@ load flow from the toolbar, and browse the results in the equipment tables, diag
 
 The user's guide, with step-by-step load flow, security analysis, sensitivity analysis and remedial action
 optimization tutorials, is [online](https://jeandemanged.github.io/powsybl-desktop/) ([PDF](https://jeandemanged.github.io/powsybl-desktop/powsybl-desktop-user-guide.pdf)) for the latest
-development version, and in the application under _☰ > Help > User's Guide (PDF)_ or _(HTML)_ for the installed one. Its sources are in [`docs/ug`](docs/ug).
+release, and in the application under _☰ > Help > User's Guide (PDF)_ or _(HTML)_ for the installed one. Its sources are in [`docs/ug`](docs/ug).
 
 ## What it can do
 
@@ -283,7 +283,7 @@ with the downloaded JavaFX jmods, archives each one as `powsybl-desktop-<version
 publishes them as a GitHub release. The version is semver, derived from the Maven one: `0.1.0-SNAPSHOT` gives
 `0.1.0-beta.YYYYMMDD.<short sha>`. Each packaging job builds
 its own platform's user's guide first, so that it is shipped in the app-image; the release also gets a
-`…-user-guide.zip` asset with the HTML and PDF of all three platforms, a folder per platform. Every push is also built and tested on
+`…-user-guide.zip` asset with the HTML and PDF of all three platforms, a folder per platform, and the
+Linux one is published to GitHub Pages. Every push is also built and tested on
 the same three platforms by `.github/workflows/ci.yml`, which also builds the user's guide on each of them: the HTML
-and PDF are downloadable from the run as a single `user-guide` artifact, with a folder per platform. A push to `main` also
-publishes the Linux one to GitHub Pages.
+and PDF are downloadable from the run as a single `user-guide` artifact, with a folder per platform.

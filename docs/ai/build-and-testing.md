@@ -101,6 +101,10 @@ Tests mirror the main package layout under `src/test/java/com/powsybl/powsybldes
 - Surefire's `argLine` is `-Duser.language=en -Duser.country=US` (a JVM arg, so that assertions on English UI strings
   are stable). It replaces the parent's `@{argLine} -XX:+EnableDynamicAgentLoading`: adding a Java agent (JaCoCo,
   Mockito's inline mock maker) requires putting `@{argLine}` back.
+- Each fork has its own JavaFX native library cache (`javafx.cachedir` in surefire's `argLine`, under `target/`). In the
+  default shared one (`~/.openjfx/cache`), empty on a CI runner, a fork could delete a library another was still writing
+  (`NativeLibLoader` checks files outside its lock): `UnsatisfiedLinkError: Can't load library`, then every UI test of
+  that fork failing with `NoClassDefFoundError` (`OSPango`, `GlyphLayoutManager`).
 - Test classes run in parallel across forked JVMs (`forkCount` `0.5C`, one per two cores: at `1C` a many-core dev box
   times out UI tests; CI passes `-DforkCount=1C` as runners have few cores; override with `-DforkCount=N`,
   `-DforkCount=1` for a serial run). Don't enable JUnit's in-JVM parallel execution: a JVM has a
@@ -208,10 +212,7 @@ How to use it (VS Code, IntelliJ IDEA, command line) is in the README's develope
 `.github/workflows/ci.yml`: on every branch push (no pull request or tag trigger), `mvn -B clean install
 -DforkCount=1C` on Windows, Ubuntu and macOS with Temurin 25. In parallel, the `user-guide` jobs build the user's guide
 on the same three platforms, and `user-guide-artifact` merges them into one `user-guide` artifact with a `windows`,
-`linux` and `macos` folder, each holding `html/` and the PDF (from the platforms that succeeded). On `main` only,
-`user-guide-pages` publishes the Linux HTML, with the PDF at its root, to GitHub Pages, whether or not the other platforms'
-guides could be built (macOS runners are often unavailable: GitHub then cancels their jobs after 15 minutes)
-(<https://jeandemanged.github.io/powsybl-desktop/>). It needs the repository's Settings > Pages > Source to be "GitHub Actions".
+`linux` and `macos` folder, each holding `html/` and the PDF (from the platforms that succeeded).
 `.github/workflows/package-release.yml` (manual dispatch only, from the Actions tab; it publishes only when dispatched on `main`):
 derives a semver version from the Maven one (`X.Y.Z-SNAPSHOT` becomes `X.Y.Z-beta.YYYYMMDD.<short sha>`, a non-SNAPSHOT
 version is used as is), tags the commit `v<version>`, builds the user's guide and runs the three packaging scripts on Windows, Linux and macOS (Apple
@@ -222,6 +223,9 @@ deletes all but the newest 5 such releases and their tags. Each packaging job al
 uploads its guide (`user-guide-<platform>`), and the release job zips them into one
 `powsybl-desktop-<version>-user-guide.zip` asset (`user-guide/{windows,linux,macos}`, each with `html/` and the
 PDF); it downloads the app archives by the `powsybl-desktop-*` pattern so that the guide's files stay out of `dist`.
+Once the release is out, `user-guide-pages` publishes its Linux HTML guide, with the PDF at its root, to GitHub Pages
+(<https://jeandemanged.github.io/powsybl-desktop/>), which so documents the latest release, not `main`. It needs the
+repository's Settings > Pages > Source to be "GitHub Actions".
 Both build the guide with the composite action `.github/actions/build-user-guide`: Python 3.12, TeX Live from its
 official installer (`install-tl`, scheme-basic plus the collections Sphinx's LaTeX needs, in `~/texlive`, cached per OS
 with a key changing with the action file), the screenshots, then `sphinx -M html` with warnings as errors and

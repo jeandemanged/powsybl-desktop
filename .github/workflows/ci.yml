@@ -60,17 +60,6 @@ jobs:
           path: target/user-guide
           if-no-files-found: error
 
-      # What user-guide-pages publishes: the Linux HTML, with the PDF beside it
-      - name: Add the PDF to the site
-        if: matrix.platform == 'linux' && github.ref == 'refs/heads/main'
-        run: cp docs/ug/_build/latex/powsybl-desktop-user-guide.pdf docs/ug/_build/html/
-
-      - uses: actions/upload-pages-artifact@v5
-        if: matrix.platform == 'linux' && github.ref == 'refs/heads/main'
-        with:
-          path: docs/ug/_build/html
-          retention-days: 7
-
   # A single "user-guide" artifact with a folder per platform, from the platforms that could build it
   user-guide-artifact:
     needs: user-guide
@@ -82,22 +71,3 @@ jobs:
           name: user-guide
           pattern: user-guide-*
           delete-merged: true
-
-  # The guide of main, online. Even without the other platforms' guides: macOS runners are often unavailable.
-  user-guide-pages:
-    needs: user-guide
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    # one deployment at a time, never interrupted
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5

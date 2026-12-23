@@ -499,8 +499,10 @@
                 <configuration>
                     <!-- must be a JVM arg, not systemPropertyVariables: Locale.getDefault() is cached
                          from user.language/user.country at JVM bootstrap, before System.setProperty
-                         calls made after startup could take effect -->
-                    <argLine>-Duser.language=en -Duser.country=US</argLine>
+                         calls made after startup could take effect.
+                         A JavaFX native library cache per fork: JavaFX extracts its libraries to a directory
+                         shared by all JVMs, where a fork may delete the file another one is still writing -->
+                    <argLine>-Duser.language=en -Duser.country=US -Djavafx.cachedir=${project.build.directory}/openjfx-cache/${surefire.forkNumber}</argLine>
                     <groups>${surefire.groups}</groups>
                     <excludedGroups>${surefire.excludedGroups}</excludedGroups>
                 </configuration>
