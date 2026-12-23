@@ -83,7 +83,9 @@ jobs:
         run: |
           curl -fsSL -o javafx-jmods.zip \
             "https://download2.gluonhq.com/openjfx/${JAVAFX_VERSION}/openjfx-${JAVAFX_VERSION}_${{ matrix.jmods_os }}_bin-jmods.zip"
-          unzip -q javafx-jmods.zip -d javafx-jmods
+          # the JDK's jar: the Windows runners have no unzip
+          mkdir javafx-jmods
+          (cd javafx-jmods && jar xf ../javafx-jmods.zip)
           # Locate the extracted *.jmod directory rather than hardcoding it, since the zip's
           # internal folder name is version-specific (e.g. "javafx-jmods-27/").
           jmods_dir="$(dirname "$(find javafx-jmods -name '*.jmod' | head -n1)")"
