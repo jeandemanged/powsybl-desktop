@@ -13,6 +13,8 @@ import com.powsybl.powsybldesktop.ui.testutil.AbstractHeadlessApplicationTest;
 import com.powsybl.powsybldesktop.ui.window.SceneModel;
 import com.powsybl.powsybldesktop.utils.Messages;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.ComboBox;
@@ -43,13 +45,23 @@ class MemoryControllerTest extends AbstractHeadlessApplicationTest {
         controller = loader.getController();
         maxHeapCombo = (ComboBox<Integer>) root.lookup("#maxHeapCombo");
         controller.setSceneModel(new SceneModel(new MainModel()));
-        stage.setScene(new Scene(root));
+        stage.setScene(new Scene(root, 800, 600));
         stage.show();
     }
 
     @AfterEach
     void tearDown() {
         interact(controller::dispose);
+    }
+
+    @Test
+    void contentIsCenteredAndNotStretched() {
+        Node content = lookup("#content").query();
+        Bounds bounds = content.localToScene(content.getLayoutBounds());
+
+        assertEquals(400, bounds.getCenterX(), 1);
+        assertEquals(300, bounds.getCenterY(), 1);
+        assertTrue(lookup("#usageBar").query().getLayoutBounds().getWidth() < 400);
     }
 
     @Test
